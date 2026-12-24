@@ -73,7 +73,7 @@ async fn handle_message(
             .map_err(app_err)?;
         let msg = if created {
             format!(
-                "Halo {}! 👋 Akunmu sudah dibuat.\nCoba ketik: kopi 18rb",
+                "Halo {}! 👋 Akunmu sudah dibuat.\nSelamat datang di Northstar ✦ catat keuangan cukup lewat chat.\nCoba ketik: kopi 18rb",
                 user.display_name
             )
         } else {

@@ -1,5 +1,6 @@
-# PRD — Personal Cash Tracker (Dashboard + Bot Telegram & WhatsApp)
+# PRD — Northstar (Personal Cash Tracker: Dashboard + Bot Telegram & WhatsApp)
 
+> Nama produk: **Northstar** · Bot: `@northstar_money_bot`
 > Versi: 1.1 · Tanggal: 24 Des 2026 · Referensi: cashtracker.id (dashboard)
 > Scope: **Dashboard web + bot chat**. Landing page **tidak** termasuk.
 

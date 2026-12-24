@@ -1,6 +1,6 @@
-# Cash Tracker
+# Northstar ✦
 
-Aplikasi pencatat keuangan multi-user. Catat transaksi lewat bot Telegram dengan bahasa natural (mis. `kopi 18rb, parkir 5rb`), lalu lihat dan kelola datanya di dashboard web, termasuk grup bersama (keluarga/pasangan). Spesifikasi lengkap ada di [PRD.md](PRD.md).
+Northstar adalah aplikasi pencatat keuangan multi-user. Bot Telegram: [@northstar_money_bot](https://t.me/northstar_money_bot). Catat transaksi lewat bot Telegram dengan bahasa natural (mis. `kopi 18rb, parkir 5rb`), lalu lihat dan kelola datanya di dashboard web, termasuk grup bersama (keluarga/pasangan). Spesifikasi lengkap ada di [PRD.md](PRD.md).
 
 ## Arsitektur
 

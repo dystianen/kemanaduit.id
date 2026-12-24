@@ -46,7 +46,7 @@ const expiry = (iso: string) => {
 }
 
 const shareUrl = (i: Invite) =>
-  `https://t.me/share/url?url=${encodeURIComponent(i.url)}&text=${encodeURIComponent('Gabung ke grup CashTracker kita')}`
+  `https://t.me/share/url?url=${encodeURIComponent(i.url)}&text=${encodeURIComponent('Gabung ke grup Northstar kita')}`
 
 /** URL inputs per invite token (for the clipboard fallback). */
 const urlInputs = new Map<string, HTMLInputElement>()

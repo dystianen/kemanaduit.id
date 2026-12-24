@@ -8,20 +8,16 @@ withDefaults(defineProps<{ size?: number }>(), { size: 40 })
     :style="{ width: `${size}px`, height: `${size}px` }"
     aria-hidden="true"
   >
-    <svg :width="size * 0.55" :height="size * 0.55" viewBox="0 0 24 24" fill="none">
+    <!-- Northstar: a four-point star with a longer north ray, plus a small companion star. -->
+    <svg :width="size * 0.6" :height="size * 0.6" viewBox="0 0 24 24" fill="none">
       <path
-        d="M4 16.5 9.5 11l3.5 3.5L20 7.5"
-        stroke="currentColor"
-        stroke-width="2.6"
-        stroke-linecap="round"
-        stroke-linejoin="round"
+        d="M11 1.5c.45 5.6 2.4 8.3 7.5 9.5-5.1 1.2-7.05 3.9-7.5 9.5-.45-5.6-2.4-8.3-7.5-9.5 5.1-1.2 7.05-3.9 7.5-9.5Z"
+        fill="currentColor"
       />
       <path
-        d="M15 7.5h5v5"
-        stroke="currentColor"
-        stroke-width="2.6"
-        stroke-linecap="round"
-        stroke-linejoin="round"
+        d="M19.5 15.5c.2 1.9.8 2.8 2.5 3.2-1.7.4-2.3 1.3-2.5 3.2-.2-1.9-.8-2.8-2.5-3.2 1.7-.4 2.3-1.3 2.5-3.2Z"
+        fill="currentColor"
+        opacity="0.7"
       />
     </svg>
   </span>

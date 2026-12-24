@@ -1,6 +1,6 @@
 use crate::{domain::transactions::TxView, util::format_rupiah};
 
-pub const HELP_TEXT: &str = "Cara pakai:\n\
+pub const HELP_TEXT: &str = "✦ Northstar · catat keuangan lewat chat\n\nCara pakai:\n\
 Ketik transaksi kapan saja, contohnya:\n\
 • kopi 18rb\n\
 • makan siang 25 ribu pake gopay\n\

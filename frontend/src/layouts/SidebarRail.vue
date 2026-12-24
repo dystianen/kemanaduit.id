@@ -16,7 +16,7 @@ const route = useRoute()
     <RouterLink
       :to="{ name: 'overview' }"
       class="mb-6 rounded-[30%]"
-      aria-label="CashTracker — Overview"
+      aria-label="Northstar — Overview"
     >
       <AppLogo :size="44" />
     </RouterLink>

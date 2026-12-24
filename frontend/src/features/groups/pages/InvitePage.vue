@@ -118,7 +118,7 @@ async function join() {
           {{ preview.data.value.group_name }}
         </h1>
         <p class="mt-2 max-w-xs text-[15px] leading-relaxed text-fg-muted">
-          Catat dan pantau keuangan bersama di CashTracker.
+          Catat dan pantau keuangan bersama di Northstar.
         </p>
 
         <div class="mt-8 flex w-full flex-col gap-4">

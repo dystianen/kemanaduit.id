@@ -25,7 +25,7 @@ function done() {
   <PublicLayout>
     <GlassCard padding="lg" class="flex flex-col items-center text-center">
       <AppLogo :size="56" />
-      <h1 class="mt-6 text-[28px] leading-tight text-fg">Masuk ke CashTracker</h1>
+      <h1 class="mt-6 text-[28px] leading-tight text-fg">Masuk ke Northstar</h1>
       <p class="mt-2 max-w-xs text-[15px] leading-relaxed text-fg-muted">
         Catat pengeluaran lewat chat Telegram, pantau semuanya di sini.
       </p>

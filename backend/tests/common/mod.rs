@@ -165,7 +165,17 @@ impl TestApp {
     }
 }
 
+/// A text message without a `date` (0), so the bot falls back to its clock.
 pub fn tg_text(update_id: i64, tg_user_id: i64, text: &str) -> Value {
+    tg_text_dated(update_id, tg_user_id, text, 0)
+}
+
+/// A text message sent at `at` (Telegram `message.date`, unix seconds).
+pub fn tg_text_at(update_id: i64, tg_user_id: i64, text: &str, at: DateTime<Utc>) -> Value {
+    tg_text_dated(update_id, tg_user_id, text, at.timestamp())
+}
+
+fn tg_text_dated(update_id: i64, tg_user_id: i64, text: &str, date: i64) -> Value {
     json!({
         "update_id": update_id,
         "message": {
@@ -173,7 +183,7 @@ pub fn tg_text(update_id: i64, tg_user_id: i64, text: &str) -> Value {
             "from": {"id": tg_user_id, "first_name": "Tester"},
             "chat": {"id": tg_user_id, "type": "private"},
             "text": text,
-            "date": 1_800_000_000
+            "date": date
         }
     })
 }

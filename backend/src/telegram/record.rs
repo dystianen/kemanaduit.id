@@ -1,4 +1,4 @@
-use chrono::{DateTime, Duration, Utc};
+use chrono::{DateTime, Duration, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 
 use super::{
@@ -26,12 +26,27 @@ pub fn app_err(e: AppError) -> anyhow::Error {
     anyhow::anyhow!("{e:?}")
 }
 
+/// Name of the user's active group when it is a shared group (bot replies
+/// mention it so entries do not land in the wrong group unnoticed).
+async fn shared_group_name(state: &AppState, user: &User) -> anyhow::Result<Option<String>> {
+    let all = groups::list_for_user(&state.pool, user.id)
+        .await
+        .map_err(app_err)?;
+    Ok(all
+        .into_iter()
+        .find(|g| g.id == user.active_group_id && !g.is_personal)
+        .map(|g| g.name))
+}
+
+/// Records the transactions in `text`. `occurred_on` is the date the message
+/// was sent (in the user's timezone); `now` drives expiry and "today" totals.
 pub async fn handle_text(
     state: &AppState,
     user: &User,
     chat_id: i64,
     text: &str,
     now: DateTime<Utc>,
+    occurred_on: NaiveDate,
 ) -> anyhow::Result<()> {
     let gid = user.active_group_id;
     groups::require_member(&state.pool, gid, user.id)
@@ -43,16 +58,26 @@ pub async fn handle_text(
         categories: &cats,
         wallets: &wals,
     };
-    let today = today_in(&user.timezone, now);
 
     let mut saved = Vec::new();
+    let mut skipped = Vec::new();
     let mut prompts_to_send = Vec::new();
     for outcome in parse_message(text, &ctx) {
-        let ParseOutcome::Parsed(p) = outcome else {
-            continue;
+        let p = match outcome {
+            ParseOutcome::Parsed(p) => p,
+            ParseOutcome::NoAmount { raw } => {
+                let raw = raw.trim();
+                if !raw.is_empty() {
+                    skipped.push(raw.to_string());
+                }
+                continue;
+            }
         };
         if p.category_id.is_none() {
-            let payload = serde_json::to_value(&p)?;
+            let payload = serde_json::to_value(CategoryPayload {
+                tx: p.clone(),
+                occurred_on,
+            })?;
             let expires_at = now + Duration::hours(PROMPT_TTL_HOURS);
             let id = prompts::create(
                 &state.pool,
@@ -76,7 +101,7 @@ pub async fn handle_text(
                 category_id: p.category_id,
                 wallet_id: p.wallet_id,
                 note: p.note,
-                occurred_on: today,
+                occurred_on,
                 source: Source::Telegram,
                 raw_text: Some(p.raw),
                 created_by: user.id,
@@ -94,16 +119,19 @@ pub async fn handle_text(
             .await?;
         return Ok(());
     }
+    let group = shared_group_name(state, user).await?;
+    let group_line = format::group_line(group.as_deref());
     if !saved.is_empty() {
+        let today = today_in(&user.timezone, now);
         let expense = reports::totals(&state.pool, gid, today, today)
             .await
             .map_err(app_err)?
             .expense;
+        let mut text = format::recorded(&saved, expense);
+        text.push_str(&format::skipped_line(&skipped));
+        text.push_str(&group_line);
         let kb = (saved.len() == 1).then(|| keyboards::tx_actions(saved[0].id));
-        state
-            .bot
-            .send_message(chat_id, &format::recorded(&saved, expense), kb)
-            .await?;
+        state.bot.send_message(chat_id, &text, kb).await?;
     }
     if !prompts_to_send.is_empty() {
         let cats = categories::list(&state.pool, gid).await.map_err(app_err)?;
@@ -114,7 +142,7 @@ pub async fn handle_text(
                 p.note.as_str()
             };
             let text = format!(
-                "Masuk kategori apa?\n{note} — {}",
+                "Masuk kategori apa?\n{note} — {}{group_line}",
                 crate::util::format_rupiah(p.amount)
             );
             let kb = keyboards::category_picker(&cats, p.kind, |c| Callback::PromptCategory(id, c));
@@ -126,6 +154,21 @@ pub async fn handle_text(
 
 const PROMPT_TTL_HOURS: i64 = 24;
 const PROMPT_EXPIRED: &str = "Pertanyaan ini sudah kedaluwarsa";
+
+/// Payload of a category prompt: the parsed item plus the message date.
+#[derive(Serialize, Deserialize)]
+struct CategoryPayload {
+    tx: ParsedTx,
+    occurred_on: NaiveDate,
+}
+
+/// Prompts stored before `occurred_on` existed hold a bare `ParsedTx`.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum StoredCategoryPayload {
+    Current(CategoryPayload),
+    Legacy(ParsedTx),
+}
 
 #[derive(Serialize, Deserialize)]
 struct KeywordPayload {
@@ -173,8 +216,9 @@ pub async fn handle_prompt_category(
         return Ok(Some(PROMPT_EXPIRED.into()));
     };
     let gid = prompt.group_id;
-    let p: ParsedTx = match serde_json::from_value(prompt.payload) {
-        Ok(p) => p,
+    let (p, occurred_on) = match serde_json::from_value(prompt.payload) {
+        Ok(StoredCategoryPayload::Current(c)) => (c.tx, c.occurred_on),
+        Ok(StoredCategoryPayload::Legacy(p)) => (p, today_in(&user.timezone, now)),
         Err(e) => {
             tracing::warn!(prompt_id, error = %e, "malformed category prompt payload");
             return Ok(Some(PROMPT_EXPIRED.into()));
@@ -189,7 +233,7 @@ pub async fn handle_prompt_category(
             category_id: Some(category_id),
             wallet_id: p.wallet_id,
             note: p.note.clone(),
-            occurred_on: today_in(&user.timezone, now),
+            occurred_on,
             source: Source::Telegram,
             raw_text: Some(p.raw.clone()),
             created_by: user.id,
@@ -198,7 +242,7 @@ pub async fn handle_prompt_category(
     .await
     {
         Ok(t) => t,
-        Err(AppError::Validation(_)) => return Ok(Some("Kategori tidak valid".into())),
+        Err(AppError::Validation(msg)) => return Ok(Some(msg)),
         Err(e) => return Err(app_err(e)),
     };
     let line = format!("✅ {}", format::tx_line(&tx));
@@ -211,6 +255,7 @@ pub async fn handle_prompt_category(
         wallets: &wals,
     };
     let keyword = learnable_keyword(&p.note, &ctx)
+        .filter(|kw| kw.chars().count() <= categories::MAX_KEYWORD_CHARS)
         .filter(|kw| !cats.iter().any(|c| c.keywords.iter().any(|k| k == kw)));
     let Some(keyword) = keyword else {
         state

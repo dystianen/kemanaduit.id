@@ -58,3 +58,18 @@ pub fn recorded(txs: &[TxView], today_expense: i64) -> String {
         }
     }
 }
+
+/// `"\nDilewati (tanpa nominal): a, b"`, or empty when nothing was skipped.
+pub fn skipped_line(raws: &[String]) -> String {
+    if raws.is_empty() {
+        return String::new();
+    }
+    format!("\nDilewati (tanpa nominal): {}", raws.join(", "))
+}
+
+/// `"\n📁 Grup: <name>"` for a shared group, empty for the Personal group.
+pub fn group_line(shared_group: Option<&str>) -> String {
+    shared_group
+        .map(|name| format!("\n📁 Grup: {name}"))
+        .unwrap_or_default()
+}

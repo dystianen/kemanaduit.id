@@ -2,7 +2,7 @@ mod common;
 
 use cash_tracker::telegram::client::{InlineButton, SentKind};
 use chrono::{NaiveDate, TimeZone, Utc};
-use common::{tg_callback, tg_text, TestApp};
+use common::{tg_callback, tg_text, tg_text_at, TestApp};
 use sqlx::PgPool;
 
 const TG: i64 = 4242;
@@ -341,4 +341,69 @@ async fn tc_with_no_categories_answers_without_edit(pool: PgPool) {
     assert!(sent
         .iter()
         .any(|s| s.kind == SentKind::Answer && s.text == "Belum ada kategori untuk jenis ini"));
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn backlog_message_is_filed_on_its_own_date(pool: PgPool) {
+    let app = TestApp::new(pool.clone());
+    app.send_update(tg_text(1, TG, "/start")).await;
+    // Delivered today (25 Dec WIB) but sent yesterday (24 Dec WIB).
+    app.set_now(Utc.with_ymd_and_hms(2026, 12, 25, 3, 0, 0).unwrap());
+    let sent_at = Utc.with_ymd_and_hms(2026, 12, 24, 3, 0, 0).unwrap();
+    app.send_update(tg_text_at(2, TG, "kopi 18rb", sent_at))
+        .await;
+    let d: NaiveDate = sqlx::query_scalar("SELECT occurred_on FROM transactions")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(d, NaiveDate::from_ymd_opt(2026, 12, 24).unwrap());
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn items_without_amount_are_listed_as_skipped(pool: PgPool) {
+    let app = TestApp::new(pool.clone());
+    app.send_update(tg_text(1, TG, "/start")).await;
+    app.bot.take();
+    app.send_update(tg_text(2, TG, "kopi 18rb, parkir, tisu"))
+        .await;
+    let sent = app.bot.take();
+    assert_eq!(sent.len(), 1);
+    assert!(sent[0].text.starts_with("✅ "));
+    assert!(
+        sent[0]
+            .text
+            .ends_with("\nDilewati (tanpa nominal): parkir, tisu"),
+        "{}",
+        sent[0].text
+    );
+    assert_eq!(tx_count(&pool).await, 1);
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn recorded_in_shared_group_names_the_group(pool: PgPool) {
+    let app = TestApp::new(pool.clone());
+    app.send_update(tg_text(1, TG, "/start")).await;
+    app.bot.take();
+    app.send_update(tg_text(2, TG, "kopi 18rb")).await;
+    let personal = app.bot.take();
+    assert!(!personal[0].text.contains("📁"), "{}", personal[0].text);
+
+    let uid: i64 = sqlx::query_scalar("SELECT id FROM users")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let g = cash_tracker::domain::groups::create_shared(&pool, uid, "Rumah")
+        .await
+        .unwrap();
+    cash_tracker::domain::users::set_active_group(&pool, uid, g.id)
+        .await
+        .unwrap();
+    app.send_update(tg_text(3, TG, "kopi 18rb")).await;
+    let sent = app.bot.take();
+    assert!(sent[0].text.starts_with("✅ "));
+    assert!(
+        sent[0].text.ends_with("\n📁 Grup: Rumah"),
+        "{}",
+        sent[0].text
+    );
 }

@@ -1,3 +1,5 @@
+use chrono::{DateTime, Utc};
+
 use super::{
     callbacks::Callback,
     commands::{self, Command},
@@ -8,7 +10,7 @@ use super::{
 use crate::{
     domain::{
         categories, groups,
-        period::Period,
+        period::{today_in, Period},
         sessions, transactions,
         users::{self, TelegramIdentity},
     },
@@ -45,7 +47,7 @@ pub async fn handle_update(state: &AppState, update: Update) -> anyhow::Result<(
         let (Some(from), Some(text)) = (msg.from.as_ref(), msg.text.as_deref()) else {
             return Ok(());
         };
-        return handle_message(state, from, msg.chat.id, text).await;
+        return handle_message(state, from, msg.chat.id, text, msg.date).await;
     }
     Ok(())
 }
@@ -55,8 +57,14 @@ async fn handle_message(
     from: &TgUser,
     chat_id: i64,
     text: &str,
+    sent_unix: i64,
 ) -> anyhow::Result<()> {
     let now = (state.clock)();
+    // When the user sent it (Telegram `message.date`); the clock only if absent.
+    let sent_at = (sent_unix > 0)
+        .then(|| DateTime::<Utc>::from_timestamp(sent_unix, 0))
+        .flatten()
+        .unwrap_or(now);
     let command = commands::parse(text);
 
     if command == Some(Command::Start) {
@@ -115,7 +123,8 @@ async fn handle_message(
         return Ok(());
     }
 
-    record::handle_text(state, &user, chat_id, text, now).await
+    let occurred_on = today_in(&user.timezone, sent_at);
+    record::handle_text(state, &user, chat_id, text, now, occurred_on).await
 }
 
 async fn dashboard_kb(state: &AppState, user_id: i64) -> anyhow::Result<super::client::Keyboard> {

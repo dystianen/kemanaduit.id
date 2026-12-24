@@ -4,7 +4,8 @@ use cash_tracker::telegram::{
     callbacks::Callback,
     client::{InlineButton, Sent, SentKind},
 };
-use common::{tg_callback, tg_text, TestApp};
+use chrono::{NaiveDate, TimeZone, Utc};
+use common::{tg_callback, tg_text, tg_text_at, TestApp};
 use sqlx::PgPool;
 
 const TG: i64 = 4242;
@@ -272,7 +273,7 @@ async fn wrong_kind_category_is_rejected(pool: PgPool) {
     .await;
     assert_eq!(tx_count(&pool).await, 0);
     let sent = app.bot.take();
-    assert!(sent.iter().any(|s| s.text == "Kategori tidak valid"));
+    assert!(sent.iter().any(|s| s.text == "Kategori tidak valid."));
 }
 
 #[test]
@@ -506,4 +507,131 @@ async fn kw_answer_keeps_tx_actions_and_missing_tx_clears_keyboard(pool: PgPool)
     let sent = app.bot.take();
     let edit = sent.iter().find(|s| s.kind == SentKind::Edit).unwrap();
     assert!(edit.kb.is_none());
+}
+
+async fn occurred_on(pool: &PgPool) -> NaiveDate {
+    sqlx::query_scalar("SELECT occurred_on FROM transactions")
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn prompted_tx_uses_message_date_not_tap_date(pool: PgPool) {
+    let app = TestApp::new(pool.clone());
+    start(&app).await;
+    // 23:50 WIB on 24 Dec.
+    let sent_at = Utc.with_ymd_and_hms(2026, 12, 24, 16, 50, 0).unwrap();
+    app.set_now(sent_at);
+    app.send_update(tg_text_at(2, TG, "bayar arisan 200rb", sent_at))
+        .await;
+    // Tapped the next morning (08:00 WIB, 25 Dec).
+    app.set_now(Utc.with_ymd_and_hms(2026, 12, 25, 1, 0, 0).unwrap());
+    let pid = prompt_id(&pool, "category").await;
+    let sosial = cat_id(&pool, "Sosial & Donasi").await;
+    app.send_update(tg_callback(
+        3,
+        TG,
+        &Callback::PromptCategory(pid, sosial).encode(),
+        77,
+    ))
+    .await;
+    assert_eq!(
+        occurred_on(&pool).await,
+        NaiveDate::from_ymd_opt(2026, 12, 24).unwrap()
+    );
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn legacy_prompt_payload_without_date_uses_today(pool: PgPool) {
+    let app = TestApp::new(pool.clone());
+    start(&app).await;
+    app.send_update(tg_text(2, TG, "bayar arisan 200rb")).await;
+    let pid = prompt_id(&pool, "category").await;
+    // Old payload shape: a bare ParsedTx.
+    sqlx::query(
+        "UPDATE pending_prompts SET payload = jsonb_build_object(            'kind', 'expense', 'amount', 200000, 'note', 'Bayar arisan',            'category_id', NULL, 'wallet_id', NULL, 'raw', 'bayar arisan 200rb')",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    app.set_now(Utc.with_ymd_and_hms(2026, 12, 25, 1, 0, 0).unwrap());
+    let sosial = cat_id(&pool, "Sosial & Donasi").await;
+    app.send_update(tg_callback(
+        3,
+        TG,
+        &Callback::PromptCategory(pid, sosial).encode(),
+        77,
+    ))
+    .await;
+    assert_eq!(tx_count(&pool).await, 1);
+    assert_eq!(
+        occurred_on(&pool).await,
+        NaiveDate::from_ymd_opt(2026, 12, 25).unwrap()
+    );
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn deleted_wallet_answer_passes_validation_message(pool: PgPool) {
+    let app = TestApp::new(pool.clone());
+    start(&app).await;
+    let gid: i64 = sqlx::query_scalar("SELECT active_group_id FROM users")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let wid: i64 = sqlx::query_scalar(
+        "INSERT INTO wallets (group_id, name, kind, aliases)          VALUES ($1, 'Gopay', 'ewallet', '{gopay}') RETURNING id",
+    )
+    .bind(gid)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    app.send_update(tg_text(2, TG, "bayar arisan 200rb pake gopay"))
+        .await;
+    let pid = prompt_id(&pool, "category").await;
+    sqlx::query("DELETE FROM wallets WHERE id = $1")
+        .bind(wid)
+        .execute(&pool)
+        .await
+        .unwrap();
+    app.bot.take();
+    let sosial = cat_id(&pool, "Sosial & Donasi").await;
+    app.send_update(tg_callback(
+        3,
+        TG,
+        &Callback::PromptCategory(pid, sosial).encode(),
+        77,
+    ))
+    .await;
+    assert_eq!(tx_count(&pool).await, 0);
+    let sent = app.bot.take();
+    assert!(
+        sent.iter()
+            .any(|s| s.kind == SentKind::Answer && s.text == "Kantong tidak valid."),
+        "{sent:?}"
+    );
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn prompt_in_shared_group_names_the_group(pool: PgPool) {
+    let app = TestApp::new(pool.clone());
+    start(&app).await;
+    let uid: i64 = sqlx::query_scalar("SELECT id FROM users")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let g = cash_tracker::domain::groups::create_shared(&pool, uid, "Rumah")
+        .await
+        .unwrap();
+    cash_tracker::domain::users::set_active_group(&pool, uid, g.id)
+        .await
+        .unwrap();
+    app.send_update(tg_text(2, TG, "bayar arisan 200rb")).await;
+    let sent = app.bot.take();
+    assert!(sent[0].text.starts_with("Masuk kategori apa?"));
+    assert!(
+        sent[0].text.ends_with("\n📁 Grup: Rumah"),
+        "{}",
+        sent[0].text
+    );
 }

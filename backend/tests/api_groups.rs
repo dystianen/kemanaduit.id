@@ -150,8 +150,9 @@ async fn invite_flow(pool: PgPool) {
     assert_eq!(active, gid);
     assert_eq!(preview_status(&app, &token).await, "used");
 
-    let (st, _) = accept(&app, &token, &c).await;
+    let (st, body) = accept(&app, &token, &c).await;
     assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(body["message"], "Link undangan sudah tidak berlaku.");
 
     let (_, list) = app
         .request(
@@ -311,4 +312,66 @@ async fn member_leave_204(pool: PgPool) {
         )
         .await;
     assert_eq!(st, StatusCode::NOT_FOUND);
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn revoke_via_other_group_404(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let (_, a) = app.login(1, "Ani").await;
+    let g1 = new_group(&app, &a, "Satu").await;
+    let g2 = new_group(&app, &a, "Dua").await;
+    let (_, inv) = new_invite(&app, g1, &a).await;
+    let token = inv["token"].as_str().unwrap().to_string();
+    let (st, _) = app
+        .request(
+            Method::DELETE,
+            &format!("/api/groups/{g2}/invites/{token}"),
+            None,
+            Some(&a),
+        )
+        .await;
+    assert_eq!(st, StatusCode::NOT_FOUND);
+    assert_eq!(preview_status(&app, &token).await, "valid");
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn accept_unknown_token_404(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let (_, a) = app.login(1, "Ani").await;
+    assert_eq!(accept(&app, "nope", &a).await.0, StatusCode::NOT_FOUND);
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn member_cannot_rename_403(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let (_, a) = app.login(1, "Ani").await;
+    let (_, b) = app.login(2, "Budi").await;
+    let gid = new_group(&app, &a, "Keluarga").await;
+    let (_, inv) = new_invite(&app, gid, &a).await;
+    accept(&app, inv["token"].as_str().unwrap(), &b).await;
+    let (st, _) = app
+        .request(
+            Method::PATCH,
+            &format!("/api/groups/{gid}"),
+            Some(json!({"name": "X"})),
+            Some(&b),
+        )
+        .await;
+    assert_eq!(st, StatusCode::FORBIDDEN);
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn personal_group_invite_not_acceptable(pool: PgPool) {
+    let app = TestApp::new(pool.clone());
+    let (a_user, _) = app.login(1, "Ani").await;
+    let (_, b) = app.login(2, "Budi").await;
+    sqlx::query("INSERT INTO group_invites (token, group_id, created_by, expires_at) VALUES ('ptok', $1, $2, now() + interval '1 hour')")
+        .bind(a_user.active_group_id)
+        .bind(a_user.id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let (st, body) = accept(&app, "ptok", &b).await;
+    assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(body["message"], "Link undangan sudah tidak berlaku.");
 }

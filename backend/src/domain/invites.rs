@@ -156,6 +156,7 @@ pub async fn preview(pool: &PgPool, token: &str) -> AppResult<InvitePreview> {
 #[derive(FromRow)]
 struct LockedInvite {
     group_id: i64,
+    personal: bool,
     revoked: bool,
     used: bool,
     expired: bool,
@@ -166,14 +167,15 @@ struct LockedInvite {
 pub async fn accept(pool: &PgPool, token: &str, user_id: i64) -> AppResult<GroupSummary> {
     let mut tx = pool.begin().await?;
     let inv: LockedInvite = sqlx::query_as(
-        "SELECT group_id, (revoked_at IS NOT NULL) AS revoked, (used_by IS NOT NULL) AS used, \
-                (expires_at <= now()) AS expired \
-         FROM group_invites WHERE token = $1 FOR UPDATE",
+        "SELECT i.group_id, g.is_personal AS personal, (i.revoked_at IS NOT NULL) AS revoked, \
+                (i.used_by IS NOT NULL) AS used, (i.expires_at <= now()) AS expired \
+         FROM group_invites i JOIN groups g ON g.id = i.group_id \
+         WHERE i.token = $1 FOR UPDATE OF i",
     )
     .bind(token)
     .fetch_one(&mut *tx)
     .await?;
-    if inv.revoked || inv.used || inv.expired {
+    if inv.personal || inv.revoked || inv.used || inv.expired {
         return Err(AppError::Validation(
             "Link undangan sudah tidak berlaku.".into(),
         ));
@@ -190,16 +192,26 @@ pub async fn accept(pool: &PgPool, token: &str, user_id: i64) -> AppResult<Group
             "Kamu sudah menjadi anggota grup ini.".into(),
         ));
     }
-    sqlx::query("INSERT INTO group_members (group_id, user_id, role) VALUES ($1, $2, 'member')")
-        .bind(inv.group_id)
-        .bind(user_id)
-        .execute(&mut *tx)
-        .await?;
+    let inserted = sqlx::query(
+        "INSERT INTO group_members (group_id, user_id, role) VALUES ($1, $2, 'member') \
+         ON CONFLICT DO NOTHING",
+    )
+    .bind(inv.group_id)
+    .bind(user_id)
+    .execute(&mut *tx)
+    .await?;
+    if inserted.rows_affected() == 0 {
+        // tx dropped without commit: the token stays unused.
+        return Err(AppError::Validation(
+            "Kamu sudah menjadi anggota grup ini.".into(),
+        ));
+    }
     sqlx::query("UPDATE group_invites SET used_by = $2, used_at = now() WHERE token = $1")
         .bind(token)
         .bind(user_id)
         .execute(&mut *tx)
         .await?;
+    // Inline (not users::set_active_group) so it commits atomically with the membership.
     sqlx::query("UPDATE users SET active_group_id = $2 WHERE id = $1")
         .bind(user_id)
         .bind(inv.group_id)

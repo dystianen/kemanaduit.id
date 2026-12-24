@@ -9,7 +9,7 @@ use cash_tracker::{
     state::AppState,
     telegram::{
         client::{BotApi, HttpBotApi, NoopBotApi},
-        polling,
+        notify, polling,
     },
 };
 use sqlx::postgres::PgPoolOptions;
@@ -76,6 +76,9 @@ async fn main() -> anyhow::Result<()> {
         bot,
         clock: Arc::new(chrono::Utc::now),
     };
+    if mode != TelegramMode::Off {
+        tokio::spawn(notify::run(state.clone()));
+    }
     if let Some(api) = polling_api {
         tokio::spawn(polling::run(state.clone(), api));
     }

@@ -37,6 +37,8 @@
   --color-on-accent: #121212;
   --color-income: #c9ee5b;
   --color-expense: #ff8a7a;
+  /* Budget nearly used up (80%+). */
+  --color-warn: #ffc46b;
   --color-chart-1: #d4f75c;
   /* Neutral dashed comparison line. */
   --color-chart-2: rgb(244 244 242 / 0.45);

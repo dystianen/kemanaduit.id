@@ -1,3 +1,4 @@
+pub mod budgets;
 pub mod categories;
 pub mod groups;
 pub mod identity_migration;
@@ -6,6 +7,7 @@ pub mod key_check;
 pub mod maintenance;
 pub mod period;
 pub mod prompts;
+pub mod reminders;
 pub mod reports;
 pub mod seed;
 pub mod sessions;

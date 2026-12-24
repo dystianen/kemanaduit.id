@@ -1,0 +1,441 @@
+//! Budgets and scheduled messages on Telegram: `/budget`, `/pengingat`,
+//! budget alerts after recording, and the daily reminder / weekly summary
+//! scheduler.
+
+use chrono::{DateTime, Datelike, Duration, NaiveDate, Timelike, Utc, Weekday};
+use chrono_tz::Tz;
+
+use super::record::app_err;
+use crate::{
+    domain::{
+        budgets::{self, BudgetAlert},
+        categories, groups,
+        period::{self, Period},
+        reminders, reports,
+        transactions::TxView,
+        types::TxKind,
+        users::{self, User},
+    },
+    error::AppError,
+    i18n::{
+        bot::{self, Text},
+        Lang,
+    },
+    parser::amount::parse_amount_token,
+    state::AppState,
+    util::format_rupiah,
+};
+
+/// Local hour (Monday) at which the weekly summary goes out.
+pub const WEEKLY_HOUR: u32 = 8;
+
+fn short_date(lang: Lang, d: NaiveDate) -> String {
+    format!(
+        "{:02} {}",
+        d.day(),
+        bot::month_short(lang, d.month0() as usize)
+    )
+}
+
+fn range_label(lang: Lang, from: NaiveDate, to: NaiveDate) -> String {
+    format!(
+        "{} – {} {}",
+        short_date(lang, from),
+        short_date(lang, to),
+        to.year()
+    )
+}
+
+fn month_range(user: &User, today: NaiveDate) -> (NaiveDate, NaiveDate) {
+    period::range(
+        Period::Month,
+        today,
+        u32::try_from(user.period_start_day).unwrap_or(1),
+    )
+}
+
+fn pct(spent: i64, budget: i64) -> i64 {
+    if budget <= 0 {
+        return 0;
+    }
+    i64::try_from((spent as i128) * 100 / (budget as i128)).unwrap_or(i64::MAX)
+}
+
+pub fn alert_text(lang: Lang, a: &BudgetAlert) -> String {
+    bot::budget_alert(
+        lang,
+        &a.icon,
+        &a.name,
+        a.threshold,
+        &format_rupiah(a.spent),
+        &format_rupiah(a.budget),
+    )
+}
+
+/// Checks the budgets touched by freshly recorded transactions and returns
+/// the alert lines (empty when nothing crossed a threshold). Only spending
+/// dated in the current monthly period counts.
+pub async fn budget_alerts(
+    state: &AppState,
+    user: &User,
+    gid: i64,
+    txs: &[TxView],
+) -> anyhow::Result<Vec<String>> {
+    let today = period::today_in(&user.timezone, (state.clock)());
+    let (from, to) = month_range(user, today);
+    let mut seen = Vec::new();
+    let mut lines = Vec::new();
+    for tx in txs {
+        let Some(cat) = tx.category.as_ref() else {
+            continue;
+        };
+        if tx.kind != TxKind::Expense
+            || tx.occurred_on < from
+            || tx.occurred_on > to
+            || seen.contains(&cat.id)
+        {
+            continue;
+        }
+        seen.push(cat.id);
+        if let Some(a) = budgets::check(&state.pool, gid, cat.id, from, to)
+            .await
+            .map_err(app_err)?
+        {
+            lines.push(alert_text(user.language, &a));
+        }
+    }
+    Ok(lines)
+}
+
+/// Sends budget alerts for a transaction recorded outside the bot (dashboard)
+/// to the author's Telegram chat. Failures are logged, never returned.
+pub async fn alert_after_web_create(state: &AppState, user: &User, gid: i64, tx: &TxView) {
+    let Some(chat_id) = user.telegram_id else {
+        return;
+    };
+    match budget_alerts(state, user, gid, std::slice::from_ref(tx)).await {
+        Ok(lines) if !lines.is_empty() => {
+            if let Err(e) = state
+                .bot
+                .send_message(chat_id, &lines.join("\n"), None)
+                .await
+            {
+                tracing::warn!(error = %e, "budget alert send failed");
+            }
+        }
+        Ok(_) => {}
+        Err(e) => tracing::warn!(error = %e, "budget alert check failed"),
+    }
+}
+
+async fn active_group_name(state: &AppState, user: &User) -> anyhow::Result<String> {
+    Ok(groups::list_for_user(&state.pool, user.id)
+        .await
+        .map_err(app_err)?
+        .into_iter()
+        .find(|g| g.id == user.active_group_id)
+        .map(|g| g.name)
+        .unwrap_or_default())
+}
+
+/// Budget list of the active group for the current monthly period.
+pub async fn budget_list_text(state: &AppState, user: &User) -> anyhow::Result<String> {
+    let lang = user.language;
+    let today = period::today_in(&user.timezone, (state.clock)());
+    let (from, to) = month_range(user, today);
+    let list = budgets::status(&state.pool, user.active_group_id, from, to)
+        .await
+        .map_err(app_err)?;
+    if list.is_empty() {
+        return Ok(Text::NoBudgets.get(lang).to_string());
+    }
+    let name = active_group_name(state, user).await?;
+    let mut text = bot::budgets_title(lang, &name, &range_label(lang, from, to));
+    text.push('\n');
+    for b in &list {
+        let left = (b.spent < b.budget).then(|| format_rupiah(b.budget - b.spent));
+        text.push('\n');
+        text.push_str(&bot::budget_line(
+            lang,
+            &b.icon,
+            &b.name,
+            &format_rupiah(b.spent),
+            &format_rupiah(b.budget),
+            pct(b.spent, b.budget),
+            left.as_deref(),
+        ));
+    }
+    Ok(text)
+}
+
+/// `/budget` lists budgets; `/budget <category> <amount|off>` sets or clears one.
+pub async fn budget_command(
+    state: &AppState,
+    user: &User,
+    chat_id: i64,
+    arg: Option<&str>,
+) -> anyhow::Result<()> {
+    let text = match arg.map(str::trim).filter(|a| !a.is_empty()) {
+        None => budget_list_text(state, user).await?,
+        Some(a) => set_budget_from_text(state, user, a).await?,
+    };
+    state.bot.send_message(chat_id, &text, None).await?;
+    Ok(())
+}
+
+async fn set_budget_from_text(state: &AppState, user: &User, arg: &str) -> anyhow::Result<String> {
+    let lang = user.language;
+    let Some((name, value)) = arg.rsplit_once(char::is_whitespace) else {
+        return Ok(Text::BudgetUsage.get(lang).to_string());
+    };
+    let name = name.trim();
+    let value = value.trim().to_lowercase();
+    let amount = match value.as_str() {
+        "off" | "hapus" | "0" | "-" | "none" | "remove" => None,
+        v => match parse_amount_token(v) {
+            Some(a) => Some(a),
+            None => return Ok(Text::BudgetUsage.get(lang).to_string()),
+        },
+    };
+    let gid = user.active_group_id;
+    let cats = categories::list(&state.pool, gid).await.map_err(app_err)?;
+    let wanted = name.to_lowercase();
+    let Some(cat) = cats.iter().find(|c| c.name.to_lowercase() == wanted) else {
+        return Ok(bot::budget_category_not_found(lang, name));
+    };
+    if cat.kind != TxKind::Expense {
+        return Ok(Text::BudgetNotExpense.get(lang).to_string());
+    }
+    match budgets::set(&state.pool, gid, cat.id, amount).await {
+        Ok(c) => Ok(match c.monthly_budget {
+            Some(a) => bot::budget_set(lang, &c.name, &format_rupiah(a)),
+            None => bot::budget_cleared(lang, &c.name),
+        }),
+        Err(AppError::Validation(msg)) => Ok(msg.render(lang)),
+        Err(e) => Err(app_err(e)),
+    }
+}
+
+/// `/pengingat`: show settings, or `on`/`off`/`<hour>`/`mingguan on|off`.
+pub async fn reminder_command(
+    state: &AppState,
+    user: &User,
+    chat_id: i64,
+    arg: Option<&str>,
+) -> anyhow::Result<()> {
+    let lang = user.language;
+    let mut patch = users::ProfilePatch::default();
+    if let Some(a) = arg
+        .map(|a| a.trim().to_lowercase())
+        .filter(|a| !a.is_empty())
+    {
+        let words: Vec<&str> = a.split_whitespace().collect();
+        let on = |w: &str| matches!(w, "on" | "nyala" | "aktif" | "ya");
+        let off = |w: &str| matches!(w, "off" | "mati" | "nonaktif" | "tidak");
+        match words.as_slice() {
+            [w] if on(w) => patch.reminder_enabled = Some(true),
+            [w] if off(w) => patch.reminder_enabled = Some(false),
+            ["mingguan" | "weekly", w] if on(w) => patch.weekly_summary = Some(true),
+            ["mingguan" | "weekly", w] if off(w) => patch.weekly_summary = Some(false),
+            [w] => {
+                let hour = w
+                    .split(':')
+                    .next()
+                    .and_then(|h| h.parse::<i16>().ok())
+                    .filter(|h| (0..=23).contains(h));
+                match hour {
+                    Some(h) => {
+                        patch.reminder_hour = Some(h);
+                        patch.reminder_enabled = Some(true);
+                    }
+                    None => {
+                        state
+                            .bot
+                            .send_message(chat_id, Text::ReminderInvalid.get(lang), None)
+                            .await?;
+                        return Ok(());
+                    }
+                }
+            }
+            _ => {
+                state
+                    .bot
+                    .send_message(chat_id, Text::ReminderInvalid.get(lang), None)
+                    .await?;
+                return Ok(());
+            }
+        }
+    }
+    let user = users::update_profile(&state.pool, &state.crypto, user.id, patch)
+        .await
+        .map_err(app_err)?;
+    let text = bot::reminder_status(
+        lang,
+        user.reminder_enabled,
+        user.reminder_hour,
+        user.weekly_summary,
+    );
+    state.bot.send_message(chat_id, &text, None).await?;
+    Ok(())
+}
+
+/// What one scheduler pass sent.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct TickStats {
+    pub reminders: u32,
+    pub weekly: u32,
+}
+
+/// One scheduler pass at `now`: sends due daily reminders and weekly
+/// summaries. Each user is handled independently; one failure does not stop
+/// the others.
+pub async fn tick(state: &AppState, now: DateTime<Utc>) -> anyhow::Result<TickStats> {
+    let mut stats = TickStats::default();
+    let ids = reminders::candidates(&state.pool).await.map_err(app_err)?;
+    for id in ids {
+        let user = match users::get(&state.pool, &state.crypto, id).await {
+            Ok(u) => u,
+            Err(e) => {
+                tracing::warn!(user_id = id, error = ?e, "scheduler: load user failed");
+                continue;
+            }
+        };
+        match tick_user(state, &user, now).await {
+            Ok(s) => {
+                stats.reminders += s.reminders;
+                stats.weekly += s.weekly;
+            }
+            Err(e) => tracing::warn!(user_id = id, error = %e, "scheduler: user failed"),
+        }
+    }
+    Ok(stats)
+}
+
+async fn tick_user(state: &AppState, user: &User, now: DateTime<Utc>) -> anyhow::Result<TickStats> {
+    let mut stats = TickStats::default();
+    let Some(chat_id) = user.telegram_id else {
+        return Ok(stats);
+    };
+    let tz: Tz = user.timezone.parse().unwrap_or(chrono_tz::Asia::Jakarta);
+    let local = now.with_timezone(&tz);
+    let today = local.date_naive();
+    let hour = local.hour();
+
+    if user.weekly_summary
+        && today.weekday() == Weekday::Mon
+        && hour == WEEKLY_HOUR
+        && reminders::claim_weekly(&state.pool, user.id, today)
+            .await
+            .map_err(app_err)?
+    {
+        if let Some(text) = weekly_summary_text(state, user, today).await? {
+            send_logged(state, chat_id, &text).await;
+            stats.weekly += 1;
+        }
+    }
+
+    if user.reminder_enabled
+        && i16::try_from(hour).ok() == Some(user.reminder_hour)
+        && reminders::claim_reminder(&state.pool, user.id, today)
+            .await
+            .map_err(app_err)?
+        && !reminders::recorded_on(&state.pool, user.id, today)
+            .await
+            .map_err(app_err)?
+    {
+        send_logged(state, chat_id, Text::ReminderNudge.get(user.language)).await;
+        stats.reminders += 1;
+    }
+    Ok(stats)
+}
+
+/// A blocked bot or a deleted chat must not stop the scheduler.
+async fn send_logged(state: &AppState, chat_id: i64, text: &str) {
+    if let Err(e) = state.bot.send_message(chat_id, text, None).await {
+        tracing::warn!(error = %e, "scheduler: send failed");
+    }
+}
+
+/// Summary of the week before `today` (Monday–Sunday) for the active group.
+/// `None` when nothing was recorded in that week.
+pub async fn weekly_summary_text(
+    state: &AppState,
+    user: &User,
+    today: NaiveDate,
+) -> anyhow::Result<Option<String>> {
+    let lang = user.language;
+    let gid = user.active_group_id;
+    let this_monday = today - Duration::days(today.weekday().num_days_from_monday() as i64);
+    let from = this_monday - Duration::days(7);
+    let to = this_monday - Duration::days(1);
+    let totals = reports::totals(&state.pool, gid, from, to)
+        .await
+        .map_err(app_err)?;
+    if totals.income == 0 && totals.expense == 0 {
+        return Ok(None);
+    }
+    let before = reports::totals(
+        &state.pool,
+        gid,
+        from - Duration::days(7),
+        from - Duration::days(1),
+    )
+    .await
+    .map_err(app_err)?;
+    let mut text = bot::weekly_title(lang, &range_label(lang, from, to));
+    text.push_str(&format!(
+        "\n\n{}: {}\n{}: {}\n{}: {}",
+        Text::Income.get(lang),
+        format_rupiah(totals.income),
+        Text::Expense.get(lang),
+        format_rupiah(totals.expense),
+        Text::Net.get(lang),
+        super::format::signed_rupiah(totals.net),
+    ));
+    if before.expense > 0 {
+        let change =
+            (totals.expense as i128 - before.expense as i128) * 100 / before.expense as i128;
+        text.push_str("\n\n");
+        text.push_str(&bot::weekly_change(
+            lang,
+            i64::try_from(change).unwrap_or(0),
+        ));
+    }
+    let cats = reports::by_category(&state.pool, gid, TxKind::Expense, from, to)
+        .await
+        .map_err(app_err)?;
+    if !cats.is_empty() {
+        text.push_str("\n\n");
+        text.push_str(Text::WeeklyTopExpenses.get(lang));
+        for (i, c) in cats.iter().take(3).enumerate() {
+            text.push_str(&format!(
+                "\n{}. {} {}: {}",
+                i + 1,
+                c.icon,
+                c.name,
+                format_rupiah(c.total)
+            ));
+        }
+    }
+    let budgets = budget_list_text(state, user).await?;
+    if budgets != Text::NoBudgets.get(lang) {
+        text.push_str("\n\n");
+        text.push_str(&budgets);
+    }
+    Ok(Some(text))
+}
+
+/// Runs [`tick`] every minute, forever.
+pub async fn run(state: AppState) {
+    let mut every_minute = tokio::time::interval(std::time::Duration::from_secs(60));
+    every_minute.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    loop {
+        every_minute.tick().await;
+        let now = (state.clock)();
+        match tick(&state, now).await {
+            Ok(s) if s != TickStats::default() => tracing::info!(?s, "scheduler sent messages"),
+            Ok(_) => {}
+            Err(e) => tracing::warn!("scheduler tick failed: {e:?}"),
+        }
+    }
+}

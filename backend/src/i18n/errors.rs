@@ -18,6 +18,7 @@ pub enum Msg {
     UnknownTimezone,
     PeriodStartDay,
     UnknownLanguage,
+    ReminderHour,
     // Groups / invites
     GroupNameLength,
     OwnerCannotLeave,
@@ -38,6 +39,8 @@ pub enum Msg {
     KeywordTooLong,
     CategoryNameRequired,
     CategoryNameTooLong,
+    BudgetAmount,
+    BudgetIncomeCategory,
     ColorFormat,
     IconTooLong,
     CategoryNameTaken,
@@ -105,6 +108,7 @@ impl Msg {
                 "Tanggal awal periode harus 1–31.",
                 "Period start day must be 1–31.",
             ),
+            Msg::ReminderHour => ("Jam pengingat harus 0–23.", "Reminder hour must be 0–23."),
             Msg::UnknownLanguage => (
                 "Bahasa tidak dikenal. Pilih \"id\" atau \"en\".",
                 "Unknown language. Use \"id\" or \"en\".",
@@ -172,6 +176,14 @@ impl Msg {
             Msg::CategoryNameTooLong => (
                 "Nama kategori maksimal 50 karakter.",
                 "Category name can be at most 50 characters.",
+            ),
+            Msg::BudgetAmount => (
+                "Budget harus lebih dari 0 dan paling besar Rp1 triliun.",
+                "Budget must be more than 0 and at most Rp1 trillion.",
+            ),
+            Msg::BudgetIncomeCategory => (
+                "Budget hanya bisa untuk kategori pengeluaran.",
+                "Budgets are only for expense categories.",
             ),
             Msg::ColorFormat => (
                 "Warna harus berformat #RRGGBB.",

@@ -5,6 +5,7 @@ import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { withAlpha } from '@/shared/lib/color'
 import { ApiError } from '@/shared/api/client'
 import type { Category } from '@/shared/api/types'
+import { formatRupiah } from '@/shared/lib/format'
 import { splitCommaList } from '@/shared/lib/list'
 import AppInput from '@/shared/ui/AppInput.vue'
 import GlassCard from '@/shared/ui/GlassCard.vue'
@@ -91,6 +92,9 @@ async function remove(keyword: string) {
         </h3>
         <p class="text-xs text-fg-subtle tabular-nums">
           {{ t('categories.card.keywordCount', category.keywords.length) }}
+          <template v-if="category.monthly_budget">
+            · {{ t('categories.card.budget', { amount: formatRupiah(category.monthly_budget) }) }}
+          </template>
         </p>
       </div>
       <div class="-mr-1.5 flex shrink-0">

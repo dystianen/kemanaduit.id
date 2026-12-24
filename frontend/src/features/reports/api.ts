@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/vue-query'
 import { computed, toValue, type MaybeRefOrGetter } from 'vue'
 import { api, withQuery } from '@/shared/api/client'
-import type { DailyTotal, Overview, Summary, TxKind } from '@/shared/api/types'
+import type { BudgetStatus, DailyTotal, Overview, Summary, TxKind } from '@/shared/api/types'
 import type { DateRange } from '@/shared/lib/period'
 
 type Gid = MaybeRefOrGetter<number | null | undefined>
@@ -45,5 +45,18 @@ export function useDaily(
     // Keep the previous bars while the next period loads, so they tween instead of flashing.
     placeholderData: keepPreviousData,
     enabled: computed(() => id.value != null && toValue(enabled)),
+  })
+}
+
+/** Budgeted categories with their spending in the range, fullest first. */
+export function useBudgets(gid: Gid, range: MaybeRefOrGetter<DateRange>) {
+  const id = computed(() => toValue(gid))
+  const r = computed(() => ({ ...toValue(range) }))
+  return useQuery({
+    queryKey: ['budgets', id, r],
+    placeholderData: keepPreviousData,
+    queryFn: () =>
+      api<BudgetStatus[]>('GET', withQuery(`/groups/${id.value}/reports/budgets`, r.value)),
+    enabled: computed(() => id.value != null),
   })
 }

@@ -112,7 +112,16 @@
       "todayLine": "Hari ini: {amount}",
       "previous": "Periode lalu",
       "previousLine": "Periode lalu: {amount}"
-    }
+    },
+    "budgetsTitle": "Budget",
+    "budgetsPeriod": "Periode ini",
+    "budgetsEmpty": "Atur batas pengeluaran per kategori supaya tahu kapan harus mengerem.",
+    "budgetsSetup": "Atur budget",
+    "budgetsManage": "Kelola budget",
+    "budgetLeft": "sisa {amount}",
+    "budgetOver": "lewat {amount}",
+    "budgetOf": "dari {amount}",
+    "budgetAria": "{name}: {spent} dari {budget}, {pct}%"
   },
   "transactions": {
     "intro": "Riwayat semua pemasukan dan pengeluaran.",
@@ -263,7 +272,8 @@
       "addPlaceholder": "Tambah keyword…",
       "addAria": "Tambah keyword ke {name}",
       "saveAria": "Simpan keyword ke {name}",
-      "saveFailed": "Gagal menyimpan keyword. Coba lagi."
+      "saveFailed": "Gagal menyimpan keyword. Coba lagi.",
+      "budget": "budget {amount}/bln"
     },
     "form": {
       "kind": "Jenis kategori",
@@ -278,7 +288,11 @@
       "nameRequired": "Nama kategori wajib diisi.",
       "iconTooLong": "Ikon terlalu panjang.",
       "keywordsMaxCount": "Maksimal {max} keyword per kategori.",
-      "keywordMaxChars": "Keyword maksimal {max} karakter."
+      "keywordMaxChars": "Keyword maksimal {max} karakter.",
+      "budget": "Budget bulanan (opsional)",
+      "budgetPlaceholder": "Kosongkan jika tanpa budget",
+      "budgetHint": "Kamu akan diberi tahu di Telegram saat budget terpakai 80% dan 100%.",
+      "budgetInvalid": "Budget harus lebih dari 0 dan paling besar Rp1 triliun."
     }
   },
   "summary": {
@@ -436,7 +450,17 @@
     "linked": "Akun Terhubung",
     "notLinked": "Belum terhubung",
     "session": "Sesi",
-    "sessionDesc": "Keluar dari dashboard di perangkat ini."
+    "sessionDesc": "Keluar dari dashboard di perangkat ini.",
+    "reminders": {
+      "title": "Pengingat",
+      "desc": "Dikirim lewat Telegram.",
+      "daily": "Pengingat harian",
+      "dailyDesc": "Hanya dikirim kalau hari itu belum ada catatan.",
+      "hour": "Jam pengingat",
+      "weekly": "Ringkasan mingguan",
+      "weeklyDesc": "Senin pagi: total minggu lalu, kategori terbesar, dan perbandingan dengan minggu sebelumnya.",
+      "saved": "Pengingat disimpan."
+    }
   },
   "pwa": {
     "updateAvailable": "Versi baru Northstar tersedia",

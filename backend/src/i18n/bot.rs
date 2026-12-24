@@ -51,6 +51,12 @@ pub enum Text {
     LanguageName,
     LanguageSet,
     ChooseLanguage,
+    ReminderNudge,
+    ReminderInvalid,
+    NoBudgets,
+    BudgetUsage,
+    BudgetNotExpense,
+    WeeklyTopExpenses,
 }
 
 impl Text {
@@ -161,6 +167,43 @@ Type /help to see all commands.",
                 "✅ Language set to English.",
             ),
             Text::ChooseLanguage => ("Pilih bahasa:", "Choose a language:"),
+            Text::ReminderNudge => (
+                "📝 Hari ini belum ada catatan.\n\
+Ada pengeluaran yang terlewat? Kirim saja, misalnya: makan malam 35rb\n\
+\n\
+Atur pengingat: /pengingat",
+                "📝 Nothing recorded today yet.\n\
+Did you spend anything? Just send it, e.g. dinner 35k\n\
+\n\
+Reminder settings: /reminder",
+            ),
+            Text::ReminderInvalid => (
+                "Tulis jamnya (0–23), contoh: /pengingat 20\n\
+Atau: /pengingat off, /pengingat on, /pengingat mingguan off",
+                "Send the hour (0–23), e.g. /reminder 20\n\
+Or: /reminder off, /reminder on, /reminder weekly off",
+            ),
+            Text::NoBudgets => (
+                "Belum ada budget.\n\
+Atur dengan: /budget makan 2jt\n\
+Hapus dengan: /budget makan off",
+                "No budgets yet.\n\
+Set one with: /budget food 2m\n\
+Remove with: /budget food off",
+            ),
+            Text::BudgetUsage => (
+                "Format: /budget KATEGORI NOMINAL\n\
+Contoh: /budget makan 2jt\n\
+Hapus: /budget makan off",
+                "Format: /budget CATEGORY AMOUNT\n\
+Example: /budget food 2m\n\
+Remove: /budget food off",
+            ),
+            Text::BudgetNotExpense => (
+                "Budget hanya bisa untuk kategori pengeluaran.",
+                "Budgets are only for expense categories.",
+            ),
+            Text::WeeklyTopExpenses => ("Pengeluaran terbesar", "Biggest expenses"),
         };
         match lang {
             Lang::Id => id,
@@ -191,6 +234,8 @@ Ubah catatan\n\
 Lainnya\n\
 /grup: pindah grup (pribadi atau keluarga)\n\
 /gajian 25: atur tanggal mulai periode bulanan\n\
+/budget: lihat atau atur budget per kategori\n\
+/pengingat: atur pengingat harian & ringkasan mingguan\n\
 /bahasa: ganti bahasa (Indonesia / English)\n\
 /dashboard: buka dashboard";
 
@@ -216,6 +261,8 @@ Change entries\n\
 More\n\
 /group: switch group (personal or family)\n\
 /payday 25: set the day your monthly period starts\n\
+/budget: view or set category budgets\n\
+/reminder: daily reminder & weekly summary\n\
 /language: change language (English / Indonesia)\n\
 /dashboard: open the dashboard";
 
@@ -413,6 +460,155 @@ pub fn month_short(lang: Lang, month0: usize) -> &'static str {
         Lang::En => &EN,
     };
     table[month0 % 12]
+}
+
+fn on_off(lang: Lang, on: bool) -> &'static str {
+    match (lang, on) {
+        (Lang::Id, true) => "nyala",
+        (Lang::Id, false) => "mati",
+        (Lang::En, true) => "on",
+        (Lang::En, false) => "off",
+    }
+}
+
+/// `/pengingat` status (also the reply after changing it).
+pub fn reminder_status(lang: Lang, enabled: bool, hour: i16, weekly: bool) -> String {
+    let daily = if enabled {
+        format!("{} ({hour:02}:00)", on_off(lang, true))
+    } else {
+        on_off(lang, false).to_string()
+    };
+    let weekly = on_off(lang, weekly);
+    match lang {
+        Lang::Id => format!(
+            "⏰ Pengingat\n\
+Harian: {daily}\n\
+Ringkasan mingguan (Senin pagi): {weekly}\n\
+\n\
+Pengingat harian hanya dikirim kalau hari itu belum ada catatan.\n\
+\n\
+Ubah:\n\
+/pengingat 21: ganti jam\n\
+/pengingat off atau on\n\
+/pengingat mingguan off atau on"
+        ),
+        Lang::En => format!(
+            "⏰ Reminders\n\
+Daily: {daily}\n\
+Weekly summary (Monday morning): {weekly}\n\
+\n\
+The daily reminder is only sent when nothing was recorded that day.\n\
+\n\
+Change it:\n\
+/reminder 21: change the hour\n\
+/reminder off or on\n\
+/reminder weekly off or on"
+        ),
+    }
+}
+
+/// Title of the budget list.
+pub fn budgets_title(lang: Lang, group: &str, range: &str) -> String {
+    match lang {
+        Lang::Id => format!("🎯 Budget ({group})\n{range}"),
+        Lang::En => format!("🎯 Budgets ({group})\n{range}"),
+    }
+}
+
+/// One budget line: `🍜 Makan: Rp1.200.000 / Rp2.000.000 (60%)`, plus what is left.
+pub fn budget_line(
+    lang: Lang,
+    icon: &str,
+    name: &str,
+    spent: &str,
+    budget: &str,
+    pct: i64,
+    left: Option<&str>,
+) -> String {
+    let mark = if pct >= 100 {
+        "🔴"
+    } else if pct >= 80 {
+        "🟠"
+    } else {
+        "🟢"
+    };
+    let tail = match (lang, left) {
+        (Lang::Id, Some(l)) => format!("sisa {l}"),
+        (Lang::En, Some(l)) => format!("{l} left"),
+        (Lang::Id, None) => "lewat budget".to_string(),
+        (Lang::En, None) => "over budget".to_string(),
+    };
+    format!("{mark} {icon} {name}\n   {spent} / {budget} ({pct}%), {tail}")
+}
+
+pub fn budget_set(lang: Lang, name: &str, amount: &str) -> String {
+    match lang {
+        Lang::Id => format!("✅ Budget {name} diatur ke {amount} per bulan."),
+        Lang::En => format!("✅ {name} budget set to {amount} a month."),
+    }
+}
+
+pub fn budget_cleared(lang: Lang, name: &str) -> String {
+    match lang {
+        Lang::Id => format!("✅ Budget {name} dihapus."),
+        Lang::En => format!("✅ {name} budget removed."),
+    }
+}
+
+pub fn budget_category_not_found(lang: Lang, name: &str) -> String {
+    match lang {
+        Lang::Id => {
+            format!("Kategori \"{name}\" tidak ditemukan. Cek nama kategorinya di dashboard.")
+        }
+        Lang::En => {
+            format!("Category \"{name}\" not found. Check the category name in the dashboard.")
+        }
+    }
+}
+
+/// Alert appended after a transaction pushes a category over a threshold.
+pub fn budget_alert(
+    lang: Lang,
+    icon: &str,
+    name: &str,
+    threshold: i16,
+    spent: &str,
+    budget: &str,
+) -> String {
+    match (lang, threshold >= 100) {
+        (Lang::Id, true) => format!("🔴 Budget {icon} {name} sudah habis: {spent} dari {budget}."),
+        (Lang::Id, false) => {
+            format!("🟠 Budget {icon} {name} sudah terpakai {threshold}%: {spent} dari {budget}.")
+        }
+        (Lang::En, true) => {
+            format!("🔴 Your {icon} {name} budget is used up: {spent} of {budget}.")
+        }
+        (Lang::En, false) => {
+            format!("🟠 {threshold}% of your {icon} {name} budget is used: {spent} of {budget}.")
+        }
+    }
+}
+
+pub fn weekly_title(lang: Lang, range: &str) -> String {
+    match lang {
+        Lang::Id => format!("📅 Ringkasan minggu lalu\n{range}"),
+        Lang::En => format!("📅 Last week's summary\n{range}"),
+    }
+}
+
+/// Expense change vs the week before, in percent (positive = spent more).
+pub fn weekly_change(lang: Lang, pct: i64) -> String {
+    match (lang, pct.signum()) {
+        (Lang::Id, 1) => format!("📈 Pengeluaran naik {pct}% dari minggu sebelumnya."),
+        (Lang::Id, -1) => format!(
+            "📉 Pengeluaran turun {}% dari minggu sebelumnya. Mantap!",
+            -pct
+        ),
+        (Lang::Id, _) => "Pengeluaran sama dengan minggu sebelumnya.".to_string(),
+        (Lang::En, 1) => format!("📈 Spending is up {pct}% from the week before."),
+        (Lang::En, -1) => format!("📉 Spending is down {}% from the week before. Nice!", -pct),
+        (Lang::En, _) => "Spending is the same as the week before.".to_string(),
+    }
 }
 
 #[cfg(test)]

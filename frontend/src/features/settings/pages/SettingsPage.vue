@@ -21,6 +21,7 @@ import FormAlert from '@/shared/ui/FormAlert.vue'
 import GlassCard from '@/shared/ui/GlassCard.vue'
 import { useToast } from '@/shared/ui/useToast'
 import InstallAppCard from '../components/InstallAppCard.vue'
+import RemindersCard from '../components/RemindersCard.vue'
 
 const session = useSessionStore()
 const router = useRouter()
@@ -352,6 +353,8 @@ async function logout() {
           </div>
         </form>
       </GlassCard>
+
+      <RemindersCard />
 
       <GlassCard
         as="section"

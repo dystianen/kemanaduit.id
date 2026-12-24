@@ -24,6 +24,8 @@ pub struct Category {
     pub icon: String,
     pub color: String,
     pub keywords: Vec<String>,
+    /// Monthly budget (expense categories only); `None` = no budget.
+    pub monthly_budget: Option<i64>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -46,6 +48,7 @@ struct CategoryRow {
     icon: String,
     color: String,
     keywords: Vec<String>,
+    monthly_budget: Option<i64>,
 }
 
 impl CategoryRow {
@@ -60,11 +63,12 @@ impl CategoryRow {
             icon: self.icon,
             color: self.color,
             keywords: self.keywords,
+            monthly_budget: self.monthly_budget,
         })
     }
 }
 
-const SELECT: &str = "SELECT id, name, kind, icon, color, keywords FROM categories";
+const SELECT: &str = "SELECT id, name, kind, icon, color, keywords, monthly_budget FROM categories";
 
 static COLOR_RE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^#[0-9a-fA-F]{6}$").expect("static regex"));
@@ -238,7 +242,9 @@ pub async fn update(pool: &PgPool, gid: i64, id: i64, input: CategoryInput) -> A
     validate_keywords(&mut tx, gid, Some(id), &c.keywords).await?;
     sqlx::query(
         "UPDATE categories SET name = $3, kind = $4, icon = COALESCE($5, icon), \
-         color = COALESCE($6, color), keywords = $7 WHERE group_id = $1 AND id = $2",
+         color = COALESCE($6, color), keywords = $7, \
+         monthly_budget = CASE WHEN $4 = 'expense' THEN monthly_budget END \
+         WHERE group_id = $1 AND id = $2",
     )
     .bind(gid)
     .bind(id)

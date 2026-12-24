@@ -112,7 +112,16 @@
       "todayLine": "This day: {amount}",
       "previous": "Previous period",
       "previousLine": "Previous period: {amount}"
-    }
+    },
+    "budgetsTitle": "Budgets",
+    "budgetsPeriod": "This period",
+    "budgetsEmpty": "Set a spending limit per category so you know when to slow down.",
+    "budgetsSetup": "Set a budget",
+    "budgetsManage": "Manage budgets",
+    "budgetLeft": "{amount} left",
+    "budgetOver": "{amount} over",
+    "budgetOf": "of {amount}",
+    "budgetAria": "{name}: {spent} of {budget}, {pct}%"
   },
   "transactions": {
     "intro": "Your full history of income and expenses.",
@@ -263,7 +272,8 @@
       "addPlaceholder": "Add a keyword…",
       "addAria": "Add a keyword to {name}",
       "saveAria": "Save keyword to {name}",
-      "saveFailed": "Couldn't save the keyword. Please try again."
+      "saveFailed": "Couldn't save the keyword. Please try again.",
+      "budget": "budget {amount}/mo"
     },
     "form": {
       "kind": "Category type",
@@ -278,7 +288,11 @@
       "nameRequired": "Give the category a name.",
       "iconTooLong": "That icon is too long.",
       "keywordsMaxCount": "Up to {max} keywords per category.",
-      "keywordMaxChars": "Keywords can be at most {max} characters."
+      "keywordMaxChars": "Keywords can be at most {max} characters.",
+      "budget": "Monthly budget (optional)",
+      "budgetPlaceholder": "Leave empty for no budget",
+      "budgetHint": "You'll get a Telegram heads-up at 80% and 100% of the budget.",
+      "budgetInvalid": "Budget must be more than 0 and at most Rp1 trillion."
     }
   },
   "summary": {
@@ -436,7 +450,17 @@
     "linked": "Linked account",
     "notLinked": "Not linked",
     "session": "Session",
-    "sessionDesc": "Log out of the dashboard on this device."
+    "sessionDesc": "Log out of the dashboard on this device.",
+    "reminders": {
+      "title": "Reminders",
+      "desc": "Sent on Telegram.",
+      "daily": "Daily reminder",
+      "dailyDesc": "Only sent when nothing was recorded that day.",
+      "hour": "Reminder time",
+      "weekly": "Weekly summary",
+      "weeklyDesc": "Monday morning: last week's totals, top categories, and how it compares with the week before.",
+      "saved": "Reminders saved."
+    }
   },
   "pwa": {
     "updateAvailable": "A new version of Northstar is available",

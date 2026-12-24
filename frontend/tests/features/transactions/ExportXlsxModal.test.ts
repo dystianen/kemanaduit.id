@@ -6,7 +6,15 @@ import type { Category } from '@/shared/api/types'
 import { useToast } from '@/shared/ui/useToast'
 
 const categories = [
-  { id: 3, name: 'Makanan & Minuman', kind: 'expense', icon: '🍜', color: '#fff', keywords: [] },
+  {
+    id: 3,
+    name: 'Makanan & Minuman',
+    kind: 'expense',
+    icon: '🍜',
+    color: '#fff',
+    keywords: [],
+    monthly_budget: null,
+  },
 ] as unknown as Category[]
 
 function mountModal(count: number | null = 42, lowerBound = false) {

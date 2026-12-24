@@ -18,6 +18,10 @@ pub struct User {
     pub period_start_day: i16,
     pub active_group_id: i64,
     pub language: Lang,
+    pub reminder_enabled: bool,
+    /// Local hour (0..=23) of the daily reminder.
+    pub reminder_hour: i16,
+    pub weekly_summary: bool,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -37,6 +41,9 @@ pub struct ProfilePatch {
     pub timezone: Option<String>,
     pub period_start_day: Option<i16>,
     pub language: Option<Lang>,
+    pub reminder_enabled: Option<bool>,
+    pub reminder_hour: Option<i16>,
+    pub weekly_summary: Option<bool>,
 }
 
 #[derive(FromRow)]
@@ -49,6 +56,9 @@ struct UserRow {
     period_start_day: i16,
     active_group_id: Option<i64>,
     language: String,
+    reminder_enabled: bool,
+    reminder_hour: i16,
+    weekly_summary: bool,
 }
 
 pub(crate) fn decrypt_err(e: CryptoError) -> AppError {
@@ -85,12 +95,16 @@ impl UserRow {
             period_start_day: self.period_start_day,
             active_group_id,
             language: self.language.parse().unwrap_or_default(),
+            reminder_enabled: self.reminder_enabled,
+            reminder_hour: self.reminder_hour,
+            weekly_summary: self.weekly_summary,
         })
     }
 }
 
 const USER_COLS: &str = "id, display_name_enc, telegram_id_enc, telegram_username_enc, timezone, \
-                         period_start_day, active_group_id, language";
+                         period_start_day, active_group_id, language, reminder_enabled, \
+                         reminder_hour, weekly_summary";
 
 const TELEGRAM_ID_DOMAIN: &str = "telegram_id";
 
@@ -235,11 +249,19 @@ pub async fn update_profile(
             return Err(AppError::Validation(Msg::PeriodStartDay));
         }
     }
+    if let Some(h) = patch.reminder_hour {
+        if !(0..=23).contains(&h) {
+            return Err(AppError::Validation(Msg::ReminderHour));
+        }
+    }
     let row: UserRow = sqlx::query_as(&format!(
         "UPDATE users SET display_name_enc = COALESCE($2, display_name_enc), \
          timezone = COALESCE($3, timezone), \
          period_start_day = COALESCE($4, period_start_day), \
-         language = COALESCE($5, language) \
+         language = COALESCE($5, language), \
+         reminder_enabled = COALESCE($6, reminder_enabled), \
+         reminder_hour = COALESCE($7, reminder_hour), \
+         weekly_summary = COALESCE($8, weekly_summary) \
          WHERE id = $1 RETURNING {USER_COLS}"
     ))
     .bind(id)
@@ -247,6 +269,9 @@ pub async fn update_profile(
     .bind(patch.timezone)
     .bind(patch.period_start_day)
     .bind(patch.language.map(|l| l.as_str()))
+    .bind(patch.reminder_enabled)
+    .bind(patch.reminder_hour)
+    .bind(patch.weekly_summary)
     .fetch_one(pool)
     .await?;
     row.into_user(crypto)

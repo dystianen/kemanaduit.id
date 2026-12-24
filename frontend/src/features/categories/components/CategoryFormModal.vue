@@ -3,6 +3,7 @@ import { useI18n } from 'vue-i18n'
 import { ref, useId, watch } from 'vue'
 import type { Category, CategoryInput, TxKind } from '@/shared/api/types'
 import { anyLongerThan, splitCommaList } from '@/shared/lib/list'
+import { useRupiahInput } from '@/shared/lib/useRupiahInput'
 import AppButton from '@/shared/ui/AppButton.vue'
 import AppInput from '@/shared/ui/AppInput.vue'
 import FormAlert from '@/shared/ui/FormAlert.vue'
@@ -22,7 +23,8 @@ const props = withDefaults(
   }>(),
   { initial: undefined, defaultColor: null, error: null, submitting: false },
 )
-const emit = defineEmits<{ submit: [input: CategoryInput]; close: [] }>()
+/** `budget`: monthly budget for expense categories (`null` = none; always `null` for income). */
+const emit = defineEmits<{ submit: [input: CategoryInput, budget: number | null]; close: [] }>()
 const { t } = useI18n()
 
 const formId = useId()
@@ -36,6 +38,9 @@ const keywords = ref('')
 const nameError = ref<string | null>(null)
 const iconError = ref<string | null>(null)
 const keywordsError = ref<string | null>(null)
+const budgetError = ref<string | null>(null)
+const budget = useRupiahInput({ onChange: () => (budgetError.value = null) })
+const MAX_BUDGET = 1_000_000_000_000
 
 function reset() {
   const c = props.initial
@@ -44,6 +49,8 @@ function reset() {
   icon.value = c?.icon ?? ''
   color.value = c?.color ?? props.defaultColor ?? ''
   keywords.value = c?.keywords.join(', ') ?? ''
+  budget.setValue(c?.monthly_budget ?? null)
+  budgetError.value = null
   nameError.value = null
   iconError.value = null
   keywordsError.value = null
@@ -73,12 +80,15 @@ function onSubmit() {
       : anyLongerThan(list, MAX_KEYWORD_CHARS)
         ? t('categories.form.keywordMaxChars', { max: MAX_KEYWORD_CHARS })
         : null
-  if (nameError.value || iconError.value || keywordsError.value) return
+  const b = kind.value === 'expense' ? budget.value() : null
+  budgetError.value =
+    b != null && (b <= 0 || b > MAX_BUDGET) ? t('categories.form.budgetInvalid') : null
+  if (nameError.value || iconError.value || keywordsError.value || budgetError.value) return
   const input: CategoryInput = { name: name.value.trim(), kind: kind.value, keywords: list }
   // Omitted icon/colour: the server keeps the current value (or its default when creating).
   if (icon.value.trim()) input.icon = icon.value.trim()
   if (/^#[0-9a-f]{6}$/i.test(color.value)) input.color = color.value.toLowerCase()
-  emit('submit', input)
+  emit('submit', input, b)
 }
 </script>
 
@@ -155,6 +165,21 @@ function onSubmit() {
         autocomplete="off"
         :hint="t('categories.form.keywordsHint')"
         :error="keywordsError"
+      />
+
+      <AppInput
+        v-if="kind === 'expense'"
+        v-model="budget.model.value"
+        :label="t('categories.form.budget')"
+        prefix="Rp"
+        data-test="category-budget"
+        inputmode="numeric"
+        autocomplete="off"
+        :placeholder="t('categories.form.budgetPlaceholder')"
+        class="tabular-nums"
+        :hint="t('categories.form.budgetHint')"
+        :error="budgetError"
+        @input="budget.onInput"
       />
 
       <FormAlert v-if="error" :message="error" />

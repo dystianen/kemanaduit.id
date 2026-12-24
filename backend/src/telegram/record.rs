@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use super::{
     callbacks::Callback,
     client::{InlineButton, Keyboard},
-    format, keyboards,
+    format, keyboards, notify,
 };
 use crate::{
     domain::{
@@ -135,6 +135,11 @@ pub async fn handle_text(
             group.as_deref(),
         );
         text.push_str(&format::skipped_line(lang, &skipped));
+        let alerts = notify::budget_alerts(state, user, gid, &saved).await?;
+        if !alerts.is_empty() {
+            text.push_str("\n\n");
+            text.push_str(&alerts.join("\n"));
+        }
         let kb = (saved.len() == 1).then(|| keyboards::tx_actions(lang, saved[0].id));
         state.bot.send_message(chat_id, &text, kb).await?;
     }
@@ -246,13 +251,18 @@ pub async fn handle_prompt_category(
         Err(AppError::Validation(msg)) => return Ok(Some(msg.render(lang))),
         Err(e) => return Err(app_err(e)),
     };
-    let line = format::card(
+    let mut line = format::card(
         lang,
         format::recorded_header(lang, tx.kind),
         None,
         &tx,
         None,
     );
+    let alerts = notify::budget_alerts(state, user, gid, std::slice::from_ref(&tx)).await?;
+    if !alerts.is_empty() {
+        line.push_str("\n\n");
+        line.push_str(&alerts.join("\n"));
+    }
 
     let cats = categories::list(&state.pool, gid).await.map_err(app_err)?;
     let wals = wallets::refs(&state.pool, gid).await.map_err(app_err)?;

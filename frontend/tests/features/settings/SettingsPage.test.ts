@@ -20,6 +20,9 @@ const me: Me = {
   timezone: 'Asia/Jakarta',
   period_start_day: 1,
   language: 'id',
+  reminder_enabled: true,
+  reminder_hour: 20,
+  weekly_summary: true,
   active_group_id: 1,
   groups: [{ id: 1, name: 'Personal', is_personal: true, role: 'owner', member_count: 1 }],
 }
@@ -241,5 +244,30 @@ describe('SettingsPage', () => {
       expect(currentLocale()).toBe('id')
       expect(useSessionStore().me?.language).toBe('id')
     })
+  })
+
+  it('reminders: the daily switch PATCHes reminder_enabled and follows the reply', async () => {
+    fetchMock.mockImplementation(async () => json({ ...me, reminder_enabled: false }))
+    await mountPage()
+    const sw = el<HTMLButtonElement>('[data-test="switch-reminder_enabled"]')
+    expect(sw.getAttribute('aria-checked')).toBe('true')
+    expect(document.body.querySelector('[data-test="reminder-hour"]')).not.toBeNull()
+    sw.click()
+    await flushPromises()
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe('/api/me')
+    expect(init?.method).toBe('PATCH')
+    expect(JSON.parse(String(init?.body))).toEqual({ reminder_enabled: false })
+    expect(sw.getAttribute('aria-checked')).toBe('false')
+    expect(document.body.querySelector('[data-test="reminder-hour"]')).toBeNull()
+  })
+
+  it('reminders: picking an hour PATCHes reminder_hour', async () => {
+    fetchMock.mockImplementation(async () => json({ ...me, reminder_hour: 21 }))
+    await mountPage()
+    await set('[data-test="reminder-hour"]', '21')
+    await flushPromises()
+    const [, init] = fetchMock.mock.calls[0]
+    expect(JSON.parse(String(init?.body))).toEqual({ reminder_hour: 21 })
   })
 })

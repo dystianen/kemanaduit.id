@@ -7,9 +7,33 @@ import TxFormModal from '@/features/transactions/components/TxFormModal.vue'
 import type { Category, Tx, Wallet } from '@/shared/api/types'
 
 const categories: Category[] = [
-  { id: 1, name: 'Makanan', kind: 'expense', icon: '🍜', color: '#ff7a1a', keywords: [] },
-  { id: 2, name: 'Transport', kind: 'expense', icon: '🚗', color: '#ff7a1a', keywords: [] },
-  { id: 3, name: 'Gaji', kind: 'income', icon: '💰', color: '#c6f08a', keywords: [] },
+  {
+    id: 1,
+    name: 'Makanan',
+    kind: 'expense',
+    icon: '🍜',
+    color: '#ff7a1a',
+    keywords: [],
+    monthly_budget: null,
+  },
+  {
+    id: 2,
+    name: 'Transport',
+    kind: 'expense',
+    icon: '🚗',
+    color: '#ff7a1a',
+    keywords: [],
+    monthly_budget: null,
+  },
+  {
+    id: 3,
+    name: 'Gaji',
+    kind: 'income',
+    icon: '💰',
+    color: '#c6f08a',
+    keywords: [],
+    monthly_budget: null,
+  },
 ]
 const wallets: Wallet[] = [
   {
@@ -77,6 +101,9 @@ describe('TxFormModal', () => {
       timezone: 'Asia/Jakarta',
       period_start_day: 1,
       language: 'id',
+      reminder_enabled: true,
+      reminder_hour: 20,
+      weekly_summary: true,
       active_group_id: 1,
       groups: [{ id: 1, name: 'G', is_personal: true, role: 'owner', member_count: 1 }],
     }

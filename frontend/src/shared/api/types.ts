@@ -28,6 +28,12 @@ export interface Me {
   period_start_day: number
   /** UI, bot and export language. */
   language: Language
+  /** Daily Telegram reminder (only sent when nothing was recorded that day). */
+  reminder_enabled: boolean
+  /** Local hour 0..23 of the daily reminder. */
+  reminder_hour: number
+  /** Monday-morning summary of the previous week on Telegram. */
+  weekly_summary: boolean
   active_group_id: number
   groups: GroupSummary[]
 }
@@ -37,6 +43,9 @@ export interface MePatch {
   timezone?: string
   period_start_day?: number
   language?: Language
+  reminder_enabled?: boolean
+  reminder_hour?: number
+  weekly_summary?: boolean
 }
 
 /** Payload passed by the Telegram Login Widget to `data-onauth`. */
@@ -96,6 +105,18 @@ export interface Category {
   icon: string
   color: string
   keywords: string[]
+  /** Monthly budget (expense categories only); `null` = none. */
+  monthly_budget: number | null
+}
+
+/** Spending against a category budget in a date range. */
+export interface BudgetStatus {
+  category_id: number
+  name: string
+  icon: string
+  color: string
+  budget: number
+  spent: number
 }
 
 export interface CategoryInput {

@@ -65,6 +65,13 @@ pub async fn create(
         created_by: cu.user.id,
     };
     let tx = transactions::create(&state.pool, &state.crypto, gid, new).await?;
+    // Budget alerts go to the author's Telegram without delaying the response.
+    {
+        let (state, user, tx) = (state.clone(), cu.user.clone(), tx.clone());
+        tokio::spawn(async move {
+            crate::telegram::notify::alert_after_web_create(&state, &user, gid, &tx).await;
+        });
+    }
     Ok((StatusCode::CREATED, Json(tx)))
 }
 

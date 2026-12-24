@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use super::extract::{ApiQuery, CurrentUser};
 use crate::{
     domain::{
+        budgets::{self, BudgetStatus},
         groups,
         reports::{self, CategoryTotal, DailyTotal, MAX_DAILY_DAYS},
         transactions::{self, TxFilter, TxView},
@@ -135,4 +136,15 @@ pub async fn daily(
     Ok(Json(
         reports::daily(&state.pool, gid, q.kind, q.from, q.to).await?,
     ))
+}
+
+pub async fn budgets(
+    State(state): State<AppState>,
+    cu: CurrentUser,
+    Path(gid): Path<i64>,
+    ApiQuery(q): ApiQuery<RangeQuery>,
+) -> AppResult<Json<Vec<BudgetStatus>>> {
+    groups::require_member(&state.pool, gid, cu.user.id).await?;
+    reports::validate_range(q.from, q.to, None)?;
+    Ok(Json(budgets::status(&state.pool, gid, q.from, q.to).await?))
 }

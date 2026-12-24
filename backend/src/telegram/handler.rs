@@ -3,7 +3,7 @@ use chrono::{DateTime, Utc};
 use super::{
     callbacks::Callback,
     commands::{self, Command},
-    format, keyboards, queries, record,
+    format, keyboards, notify, queries, record,
     record::app_err,
     types::{CallbackQuery, TgUser, Update},
 };
@@ -128,6 +128,12 @@ async fn handle_message(
             }
             Some(Command::Bahasa(arg)) => {
                 queries::bahasa(state, &user, chat_id, arg.as_deref()).await?
+            }
+            Some(Command::Budget(arg)) => {
+                notify::budget_command(state, &user, chat_id, arg.as_deref()).await?
+            }
+            Some(Command::Pengingat(arg)) => {
+                notify::reminder_command(state, &user, chat_id, arg.as_deref()).await?
             }
         }
         return Ok(());

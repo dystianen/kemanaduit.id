@@ -57,6 +57,10 @@ pub fn router(dev_login: bool) -> Router<AppState> {
             patch(categories::update).delete(categories::delete),
         )
         .route(
+            "/groups/{gid}/categories/{id}/budget",
+            put(categories::set_budget),
+        )
+        .route(
             "/groups/{gid}/transactions",
             get(transactions::list).post(transactions::create),
         )
@@ -72,7 +76,8 @@ pub fn router(dev_login: bool) -> Router<AppState> {
         )
         .route("/groups/{gid}/reports/overview", get(reports::overview))
         .route("/groups/{gid}/reports/summary", get(reports::summary))
-        .route("/groups/{gid}/reports/daily", get(reports::daily));
+        .route("/groups/{gid}/reports/daily", get(reports::daily))
+        .route("/groups/{gid}/reports/budgets", get(reports::budgets));
     let router = if dev_login {
         router.route("/auth/dev-login", post(auth::dev_login))
     } else {

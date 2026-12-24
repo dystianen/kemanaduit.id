@@ -11,7 +11,13 @@ import ConfirmDialog from '@/shared/ui/ConfirmDialog.vue'
 import EmptyState from '@/shared/ui/EmptyState.vue'
 import Skeleton from '@/shared/ui/Skeleton.vue'
 import { useToast } from '@/shared/ui/useToast'
-import { useCategories, useCreateCategory, useDeleteCategory, useUpdateCategory } from '../api'
+import {
+  useCategories,
+  useCreateCategory,
+  useDeleteCategory,
+  useSetBudget,
+  useUpdateCategory,
+} from '../api'
 import CategoryCard from '../components/CategoryCard.vue'
 import CategoryFormModal from '../components/CategoryFormModal.vue'
 
@@ -37,7 +43,10 @@ const update = useUpdateCategory(gid)
 const formOpen = ref(false)
 const editing = ref<Category | null>(null)
 const formError = ref<string | null>(null)
-const submitting = computed(() => create.isPending.value || update.isPending.value)
+const setBudget = useSetBudget(gid)
+const submitting = computed(
+  () => create.isPending.value || update.isPending.value || setBudget.isPending.value,
+)
 const newColor = ref<string | null>(null)
 
 function openNew() {
@@ -55,11 +64,16 @@ function closeForm() {
   formOpen.value = false
 }
 
-async function onSubmit(input: CategoryInput) {
+async function onSubmit(input: CategoryInput, budget: number | null = null) {
   formError.value = null
   try {
-    if (editing.value) await update.mutateAsync({ id: editing.value.id, input })
-    else await create.mutateAsync(input)
+    const saved = editing.value
+      ? await update.mutateAsync({ id: editing.value.id, input })
+      : await create.mutateAsync(input)
+    // Switching to income clears the budget on the server; only send real changes.
+    if (saved.kind === 'expense' && (saved.monthly_budget ?? null) !== budget) {
+      await setBudget.mutateAsync({ id: saved.id, amount: budget })
+    }
     formOpen.value = false
     toast.success(t('categories.saved'))
   } catch (e) {

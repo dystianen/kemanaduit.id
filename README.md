@@ -105,6 +105,15 @@ curl -k https://localhost:8443/healthz
 
 **Pemeriksaan kunci.** Saat start, backend mencocokkan kunci dengan *canary* di tabel `app_meta`. Kalau kunci salah, backend menolak start dengan pesan "DATA_ENCRYPTION_KEY / DATA_INDEX_KEY tidak cocok dengan database", jadi tidak ada akun ganda atau data yang tak terbaca. Kunci uji dan kunci berisi satu byte berulang juga ditolak.
 
+
+## Budget & pengingat
+
+- **Budget bulanan per kategori pengeluaran**: atur di halaman Kategori (field "Budget bulanan") atau lewat bot `/budget makan 2jt` (`/budget makan off` untuk menghapus, `/budget` untuk melihat). Periode mengikuti tanggal gajian (`/gajian`). Bot memberi peringatan sekali per periode saat budget terpakai 80% dan 100%, termasuk untuk transaksi yang dicatat dari dashboard. Progresnya tampil di kartu Budget pada Ringkasan.
+- **Pengingat harian** (default jam 20:00 waktu lokal): hanya dikirim kalau hari itu belum ada catatan.
+- **Ringkasan mingguan**: Senin jam 08:00, berisi total minggu lalu, perbandingan dengan minggu sebelumnya, kategori terbesar, dan status budget.
+- Atur di Pengaturan → Pengingat, atau `/pengingat` (`/reminder`): `/pengingat 21`, `/pengingat off`, `/pengingat mingguan off`.
+- Scheduler berjalan di dalam backend (cek tiap menit) selama `TELEGRAM_MODE` bukan `off`.
+
 ## Bahasa / Language
 
 Bot, pesan error API, dan ekspor Excel tersedia dalam Bahasa Indonesia (default) dan English. Akun baru mengikuti bahasa klien Telegram (`en`/`en-*` → English) atau bahasa browser saat login web; setelah itu ganti lewat `/bahasa` (alias `/language`) di bot atau `PATCH /api/me {"language": "en"}`. Semua perintah bot menerima nama Indonesia maupun Inggris (`/saldo` = `/balance`, `/hapus` = `/delete`, …), dan parser memahami `25k`, `5m`, `45 thousand` selain `25rb`/`5jt`.

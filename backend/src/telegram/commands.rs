@@ -15,6 +15,10 @@ pub enum Command {
     Gajian(Option<String>),
     /// `/bahasa` / `/language` (None = show the picker) or with an argument.
     Bahasa(Option<String>),
+    /// `/budget` (None = list) or `/budget <category> <amount|off>`.
+    Budget(Option<String>),
+    /// `/pengingat` / `/reminder` (None = show) or with an argument.
+    Pengingat(Option<String>),
 }
 
 /// Parses `/cmd`, `/cmd@AnyBot`, with arguments for `/hapus` and `/edit`.
@@ -43,6 +47,12 @@ pub fn parse(text: &str) -> Option<Command> {
             (!args.is_empty()).then(|| args.to_string()),
         )),
         "bahasa" | "language" => Some(Command::Bahasa(
+            (!args.is_empty()).then(|| args.to_string()),
+        )),
+        "budget" | "anggaran" => Some(Command::Budget(
+            (!args.is_empty()).then(|| args.to_string()),
+        )),
+        "pengingat" | "reminder" | "reminders" => Some(Command::Pengingat(
             (!args.is_empty()).then(|| args.to_string()),
         )),
         "hapus" | "delete" => {
@@ -112,6 +122,20 @@ mod tests {
         assert_eq!(
             parse("/Language@CashBot id"),
             Some(Command::Bahasa(Some("id".into())))
+        );
+    }
+
+    #[test]
+    fn parses_budget_and_reminder() {
+        assert_eq!(parse("/budget"), Some(Command::Budget(None)));
+        assert_eq!(
+            parse("/budget makan 2jt"),
+            Some(Command::Budget(Some("makan 2jt".into())))
+        );
+        assert_eq!(parse("/pengingat"), Some(Command::Pengingat(None)));
+        assert_eq!(
+            parse("/reminder@CashBot off"),
+            Some(Command::Pengingat(Some("off".into())))
         );
     }
 

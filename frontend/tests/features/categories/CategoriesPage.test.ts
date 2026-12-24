@@ -17,9 +17,26 @@ const categories: Category[] = [
     icon: '🍜',
     color: '#94a3b8',
     keywords: ['kopi', 'makan'],
+    monthly_budget: null,
   },
-  { id: 2, name: 'Transport', kind: 'expense', icon: '🚗', color: '#94a3b8', keywords: ['bensin'] },
-  { id: 3, name: 'Gaji', kind: 'income', icon: '💰', color: '#94a3b8', keywords: ['gaji'] },
+  {
+    id: 2,
+    name: 'Transport',
+    kind: 'expense',
+    icon: '🚗',
+    color: '#94a3b8',
+    keywords: ['bensin'],
+    monthly_budget: null,
+  },
+  {
+    id: 3,
+    name: 'Gaji',
+    kind: 'income',
+    icon: '💰',
+    color: '#94a3b8',
+    keywords: ['gaji'],
+    monthly_budget: null,
+  },
 ]
 
 const json = (body: unknown, status = 200) =>
@@ -74,6 +91,9 @@ describe('CategoriesPage', () => {
       timezone: 'Asia/Jakarta',
       period_start_day: 1,
       language: 'id',
+      reminder_enabled: true,
+      reminder_hour: 20,
+      weekly_summary: true,
       active_group_id: 1,
       groups: [{ id: 1, name: 'G', is_personal: true, role: 'owner', member_count: 1 }],
     }
@@ -126,7 +146,9 @@ describe('CategoriesPage', () => {
 
   it('removing a chip PATCHes the category without that keyword', async () => {
     fetchMock.mockImplementation(async (_url, init) =>
-      init?.method === 'PATCH' ? json({ ...categories[0], keywords: ['makan'] }) : json(categories),
+      init?.method === 'PATCH'
+        ? json({ ...categories[0], keywords: ['makan'], monthly_budget: null })
+        : json(categories),
     )
     await mountPage()
     const food = card('Makanan & Minuman')
@@ -170,6 +192,51 @@ describe('CategoriesPage', () => {
     expect(dialog?.textContent).toContain(DUP)
   })
 
+  it('edit modal: setting a budget PUTs it after saving the category', async () => {
+    fetchMock.mockImplementation(async (_url, init) => {
+      if (init?.method === 'PATCH') return json(categories[0])
+      if (init?.method === 'PUT') return json({ ...categories[0], monthly_budget: 2000000 })
+      return json(categories)
+    })
+    await mountPage()
+    card('Makanan & Minuman')
+      ?.querySelector<HTMLButtonElement>('button[aria-label^="Ubah kategori"]')
+      ?.click()
+    await nextTick()
+    await nextTick()
+    const budget = document.body.querySelector<HTMLInputElement>('[data-test="category-budget"]')
+    if (!budget) throw new Error('missing budget field')
+    budget.value = '2000000'
+    budget.dispatchEvent(new Event('input'))
+    await nextTick()
+    document.body
+      .querySelector<HTMLFormElement>('form[data-test="category-form"]')
+      ?.dispatchEvent(new Event('submit', { cancelable: true }))
+    await flushPromises()
+
+    const put = requests().find((r) => r.method === 'PUT')
+    expect(put?.url).toBe('/api/groups/1/categories/1/budget')
+    expect(put?.body).toEqual({ amount: 2000000 })
+  })
+
+  it('edit modal: no budget request when the budget is unchanged', async () => {
+    fetchMock.mockImplementation(async (_url, init) =>
+      init?.method === 'PATCH' ? json(categories[0]) : json(categories),
+    )
+    await mountPage()
+    card('Makanan & Minuman')
+      ?.querySelector<HTMLButtonElement>('button[aria-label^="Ubah kategori"]')
+      ?.click()
+    await nextTick()
+    await nextTick()
+    document.body
+      .querySelector<HTMLFormElement>('form[data-test="category-form"]')
+      ?.dispatchEvent(new Event('submit', { cancelable: true }))
+    await flushPromises()
+    expect(requests().some((r) => r.method === 'PATCH')).toBe(true)
+    expect(requests().some((r) => r.method === 'PUT')).toBe(false)
+  })
+
   it('disables the keyword input and chip × buttons while the PATCH is pending', async () => {
     let resolvePatch: (r: Response) => void = () => {}
     fetchMock.mockImplementation((_url, init) =>
@@ -188,7 +255,9 @@ describe('CategoriesPage', () => {
     expect(removeButtons()).toHaveLength(2)
     expect(removeButtons().every((b) => b.disabled)).toBe(true)
 
-    resolvePatch(json({ ...categories[0], keywords: ['kopi', 'makan', 'ngopi'] }))
+    resolvePatch(
+      json({ ...categories[0], keywords: ['kopi', 'makan', 'ngopi'], monthly_budget: null }),
+    )
     await flushPromises()
     expect(input.disabled).toBe(false)
     expect(removeButtons().every((b) => !b.disabled)).toBe(true)
@@ -198,7 +267,9 @@ describe('CategoriesPage', () => {
     let current = categories
     fetchMock.mockImplementation(async (_url, init) => {
       if (init?.method === 'PATCH') {
-        current = categories.map((c) => (c.id === 3 ? { ...c, keywords: [] } : c))
+        current = categories.map((c) =>
+          c.id === 3 ? { ...c, keywords: [], monthly_budget: null } : c,
+        )
         return json(current[2])
       }
       return json(current)

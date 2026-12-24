@@ -4,9 +4,12 @@ use axum::{
     Json,
 };
 
+use serde::Deserialize;
+
 use super::extract::{ApiJson, CurrentUser};
 use crate::{
     domain::{
+        budgets,
         categories::{self, Category, CategoryInput},
         groups,
     },
@@ -52,4 +55,20 @@ pub async fn delete(
     groups::require_member(&state.pool, gid, cu.user.id).await?;
     categories::delete(&state.pool, gid, id).await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Deserialize)]
+pub struct BudgetBody {
+    /// Monthly budget in rupiah; `null` removes it.
+    amount: Option<i64>,
+}
+
+pub async fn set_budget(
+    State(state): State<AppState>,
+    cu: CurrentUser,
+    Path((gid, id)): Path<(i64, i64)>,
+    ApiJson(body): ApiJson<BudgetBody>,
+) -> AppResult<Json<Category>> {
+    groups::require_member(&state.pool, gid, cu.user.id).await?;
+    Ok(Json(budgets::set(&state.pool, gid, id, body.amount).await?))
 }

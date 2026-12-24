@@ -68,6 +68,9 @@ function setup(meId: number, role: 'owner' | 'member', activeGroupId = 5) {
     timezone: 'Asia/Jakarta',
     period_start_day: 1,
     language: 'id',
+    reminder_enabled: true,
+    reminder_hour: 20,
+    weekly_summary: true,
     active_group_id: activeGroupId,
     groups: [personal, g],
   }

@@ -38,7 +38,7 @@ function useInvalidate(gid: Gid) {
   return () => {
     const id = toValue(gid)
     return Promise.all(
-      ['transactions', 'overview', 'summary', 'daily', 'wallets'].map((k) =>
+      ['transactions', 'overview', 'summary', 'daily', 'wallets', 'budgets'].map((k) =>
         qc.invalidateQueries({ queryKey: [k, id] }),
       ),
     )

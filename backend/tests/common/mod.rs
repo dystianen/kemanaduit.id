@@ -28,6 +28,7 @@ pub struct TestApp {
     pub router: Router,
     pub pool: PgPool,
     pub bot: Arc<RecordingBotApi>,
+    pub state: AppState,
     now: Arc<Mutex<DateTime<Utc>>>,
 }
 
@@ -54,7 +55,8 @@ impl TestApp {
             clock: Arc::new(move || *clock_now.lock().unwrap_or_else(|e| e.into_inner())),
         };
         TestApp {
-            router: build_app(state),
+            router: build_app(state.clone()),
+            state,
             pool,
             bot,
             now,

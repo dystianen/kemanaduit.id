@@ -276,7 +276,7 @@ async fn profile_validation(pool: PgPool) {
             display_name: Some("Baru".into()),
             timezone: Some("Asia/Makassar".into()),
             period_start_day: Some(25),
-            language: None,
+            ..Default::default()
         },
     )
     .await

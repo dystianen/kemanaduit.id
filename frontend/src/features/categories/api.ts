@@ -20,7 +20,7 @@ function useInvalidate(gid: Gid) {
   return () => {
     const id = toValue(gid)
     return Promise.all(
-      ['categories', 'transactions', 'overview', 'summary'].map((k) =>
+      ['categories', 'transactions', 'overview', 'summary', 'budgets'].map((k) =>
         qc.invalidateQueries({ queryKey: [k, id] }),
       ),
     )
@@ -49,6 +49,16 @@ export function useDeleteCategory(gid: Gid) {
   const invalidate = useInvalidate(gid)
   return useMutation({
     mutationFn: (id: number) => api<void>('DELETE', `/groups/${toValue(gid)}/categories/${id}`),
+    onSuccess: invalidate,
+  })
+}
+
+/** Sets (`amount`) or removes (`null`) a category's monthly budget. */
+export function useSetBudget(gid: Gid) {
+  const invalidate = useInvalidate(gid)
+  return useMutation({
+    mutationFn: ({ id, amount }: { id: number; amount: number | null }) =>
+      api<Category>('PUT', `/groups/${toValue(gid)}/categories/${id}/budget`, { amount }),
     onSuccess: invalidate,
   })
 }

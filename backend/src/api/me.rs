@@ -25,6 +25,9 @@ pub async fn build_me(pool: &PgPool, user: &User) -> AppResult<Value> {
         "period_start_day": user.period_start_day,
         "active_group_id": user.active_group_id,
         "language": user.language,
+        "reminder_enabled": user.reminder_enabled,
+        "reminder_hour": user.reminder_hour,
+        "weekly_summary": user.weekly_summary,
         "groups": groups,
     }))
 }
@@ -40,6 +43,9 @@ pub struct PatchMe {
     period_start_day: Option<i16>,
     /// `"id"` or `"en"`; anything else → 422.
     language: Option<String>,
+    reminder_enabled: Option<bool>,
+    reminder_hour: Option<i16>,
+    weekly_summary: Option<bool>,
 }
 
 pub async fn patch_me(
@@ -61,6 +67,9 @@ pub async fn patch_me(
             timezone: body.timezone,
             period_start_day: body.period_start_day,
             language,
+            reminder_enabled: body.reminder_enabled,
+            reminder_hour: body.reminder_hour,
+            weekly_summary: body.weekly_summary,
         },
     )
     .await?;

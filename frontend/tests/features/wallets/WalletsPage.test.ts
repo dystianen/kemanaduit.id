@@ -73,6 +73,9 @@ describe('WalletsPage', () => {
       timezone: 'Asia/Jakarta',
       period_start_day: 1,
       language: 'id',
+      reminder_enabled: true,
+      reminder_hour: 20,
+      weekly_summary: true,
       active_group_id: 1,
       groups: [{ id: 1, name: 'G', is_personal: true, role: 'owner', member_count: 1 }],
     }

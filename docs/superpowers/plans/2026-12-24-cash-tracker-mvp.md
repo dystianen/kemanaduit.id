@@ -227,6 +227,7 @@ Semua path diawali `/api`. Kolom `*_on` = `YYYY-MM-DD`, timestamp = RFC3339.
 | `DELETE /groups/:gid/transactions/:id` | – | 204 |
 | `GET /groups/:gid/reports/overview` | `?from&to` | `{income, expense, net, total_balance, wallets: {id,name,kind,balance}[], recent: Tx[5]}` |
 | `GET /groups/:gid/reports/summary` | `?from&to` | `{income, expense, net, expense_by_category: CategoryTotal[], income_by_category: CategoryTotal[]}` |
+| `GET /groups/:gid/reports/daily` | `?kind&from&to` | `{date, total}[]` (satu per hari, termasuk 0) |
 
 Bentuk JSON:
 - `Me = {id, display_name, telegram_username, timezone, period_start_day, active_group_id, groups: GroupSummary[]}`
@@ -720,9 +721,10 @@ Aturan:
 - Produces:
   - `reports::Totals { income: i64, expense: i64, net: i64 }` dan `reports::totals(pool, gid, from, to) -> AppResult<Totals>`
   - `reports::CategoryTotal { category_id: Option<i64>, name, icon, color, total: i64 }` dan `reports::by_category(pool, gid, kind, from, to) -> AppResult<Vec<CategoryTotal>>`: urut total desc. Kategori NULL → name `"Tanpa kategori"`, icon `"❔"`, color `"#94a3b8"`.
-  - Route `GET /groups/:gid/reports/overview?from&to` dan `/summary?from&to`. `from`/`to` wajib (422 kalau tidak ada). Overview memakai `wallets::list` + `transactions::list(limit 5)`.
+  - `reports::DailyTotal { date: NaiveDate, total: i64 }` dan `reports::daily(pool, gid, kind, from, to) -> AppResult<Vec<DailyTotal>>`: satu baris per hari di rentang (hari kosong = 0, pakai `generate_series`).
+  - Route `GET /groups/:gid/reports/overview?from&to`, `/summary?from&to`, dan `/daily?kind&from&to`. `from`/`to` wajib (422 kalau tidak ada). Overview memakai `wallets::list` + `transactions::list(limit 5)`.
 
-- [ ] **Step 1:** Tulis test `overview_numbers` (income 5jt, expense 25rb + 18rb di rentang, 1 expense di luar rentang → income 5_000_000, expense 43_000, net 4_957_000, `recent.len() == 3`), `summary_groups_null_category`, dan `missing_range_422`.
+- [ ] **Step 1:** Tulis test `daily_fills_empty_days` (rentang 3 hari, transaksi hanya di hari ke-2 → `[0, x, 0]`), `overview_numbers` (income 5jt, expense 25rb + 18rb di rentang, 1 expense di luar rentang → income 5_000_000, expense 43_000, net 4_957_000, `recent.len() == 3`), `summary_groups_null_category`, dan `missing_range_422`.
 - [ ] **Step 2:** Jalankan `cargo test --test api_reports`. Expected: FAIL.
 - [ ] **Step 3:** Implementasikan.
 - [ ] **Step 4:** Jalankan `cargo test --test api_reports`. Expected: PASS.
@@ -973,7 +975,7 @@ Aturan:
   - Overview:
     - komposisi sesuai **Komposisi Overview** di Design System;
     - `StatCard` Pemasukan, Pengeluaran, Selisih, Jumlah transaksi untuk bulan berjalan sesuai `period_start_day`;
-    - `TrendChart` pengeluaran harian 30 hari dihitung dari `GET …/transactions?kind=expense&from&to&limit=200` dan dijumlahkan per hari di client (tanpa endpoint baru);
+    - `TrendChart` pengeluaran harian 30 hari dari `GET …/reports/daily?kind=expense&from&to`;
     - "Transaksi Terbaru" (`TxList compact`, link "Lihat semua");
     - "Saldo per Kantong" + total;
     - kalau belum ada transaksi, tampilkan `EmptyState` "Belum ada transaksi. Coba ketik `kopi 18rb` di bot Telegram".

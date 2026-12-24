@@ -68,9 +68,10 @@ async fn handle_message(
     let command = commands::parse(text);
 
     if command == Some(Command::Start) {
-        let (user, created) = users::upsert_from_telegram(&state.pool, &identity(from))
-            .await
-            .map_err(app_err)?;
+        let (user, created) =
+            users::upsert_from_telegram(&state.pool, &state.crypto, &identity(from))
+                .await
+                .map_err(app_err)?;
         let msg = if created {
             format::welcome_new(&user.display_name)
         } else {
@@ -80,7 +81,7 @@ async fn handle_message(
         return Ok(());
     }
 
-    let Some(user) = users::find_by_telegram_id(&state.pool, from.id)
+    let Some(user) = users::find_by_telegram_id(&state.pool, &state.crypto, from.id)
         .await
         .map_err(app_err)?
     else {
@@ -165,7 +166,7 @@ async fn process_callback(state: &AppState, cb: &CallbackQuery) -> anyhow::Resul
         return Ok(Some("Pesan tidak ditemukan".into()));
     };
     let (chat_id, message_id) = (msg.chat.id, msg.message_id);
-    let Some(user) = users::find_by_telegram_id(&state.pool, cb.from.id)
+    let Some(user) = users::find_by_telegram_id(&state.pool, &state.crypto, cb.from.id)
         .await
         .map_err(app_err)?
     else {
@@ -219,7 +220,7 @@ async fn process_callback(state: &AppState, cb: &CallbackQuery) -> anyhow::Resul
         Err(AppError::NotFound) => return Ok(Some(TX_NOT_FOUND.into())),
         Err(e) => return Err(app_err(e)),
     }
-    let tx = match transactions::get(&state.pool, gid, tx_id).await {
+    let tx = match transactions::get(&state.pool, &state.crypto, gid, tx_id).await {
         Ok(t) => t,
         Err(AppError::NotFound) => return Ok(Some(TX_NOT_FOUND.into())),
         Err(e) => return Err(app_err(e)),
@@ -261,15 +262,17 @@ async fn process_callback(state: &AppState, cb: &CallbackQuery) -> anyhow::Resul
                 category_id: Some(Some(cat_id)),
                 ..Default::default()
             };
-            let updated = match transactions::update(&state.pool, gid, tx_id, patch, user.id).await
-            {
-                Ok(t) => t,
-                Err(AppError::Validation(_)) => {
-                    return Ok(Some("Kategori itu tidak bisa dipakai".into()))
-                }
-                Err(AppError::NotFound) => return Ok(Some(TX_NOT_FOUND.into())),
-                Err(e) => return Err(app_err(e)),
-            };
+            let updated =
+                match transactions::update(&state.pool, &state.crypto, gid, tx_id, patch, user.id)
+                    .await
+                {
+                    Ok(t) => t,
+                    Err(AppError::Validation(_)) => {
+                        return Ok(Some("Kategori itu tidak bisa dipakai".into()))
+                    }
+                    Err(AppError::NotFound) => return Ok(Some(TX_NOT_FOUND.into())),
+                    Err(e) => return Err(app_err(e)),
+                };
             state
                 .bot
                 .edit_message(

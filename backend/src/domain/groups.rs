@@ -4,7 +4,11 @@ use sqlx::{FromRow, PgConnection, PgPool};
 
 use super::seed;
 use super::types::Role;
-use crate::error::{AppError, AppResult};
+use super::users::decrypt_err;
+use crate::{
+    crypto::Crypto,
+    error::{AppError, AppResult},
+};
 
 #[derive(Debug, Clone, Serialize)]
 pub struct GroupSummary {
@@ -53,8 +57,8 @@ impl SummaryRow {
 #[derive(FromRow)]
 struct MemberRow {
     id: i64,
-    display_name: String,
-    telegram_username: Option<String>,
+    display_name_enc: Vec<u8>,
+    telegram_username_enc: Option<Vec<u8>>,
     role: String,
     joined_at: DateTime<Utc>,
 }
@@ -156,9 +160,11 @@ pub async fn rename(pool: &PgPool, group_id: i64, name: &str) -> AppResult<Group
     Ok(summary)
 }
 
-pub async fn list_members(pool: &PgPool, group_id: i64) -> AppResult<Vec<Member>> {
+/// Owner dulu, lalu urut waktu bergabung (tidak bergantung pada nama, jadi
+/// urutan tetap bisa dikerjakan DB walau nama terenkripsi).
+pub async fn list_members(pool: &PgPool, crypto: &Crypto, group_id: i64) -> AppResult<Vec<Member>> {
     let rows: Vec<MemberRow> = sqlx::query_as(
-        "SELECT u.id, u.display_name, u.telegram_username, gm.role, gm.joined_at \
+        "SELECT u.id, u.display_name_enc, u.telegram_username_enc, gm.role, gm.joined_at \
          FROM group_members gm JOIN users u ON u.id = gm.user_id \
          WHERE gm.group_id = $1 ORDER BY (gm.role = 'owner') DESC, gm.joined_at, u.id",
     )
@@ -169,8 +175,10 @@ pub async fn list_members(pool: &PgPool, group_id: i64) -> AppResult<Vec<Member>
         .map(|r| {
             Ok(Member {
                 user_id: r.id,
-                display_name: r.display_name,
-                telegram_username: r.telegram_username,
+                display_name: crypto.decrypt(&r.display_name_enc).map_err(decrypt_err)?,
+                telegram_username: crypto
+                    .decrypt_opt(r.telegram_username_enc.as_deref())
+                    .map_err(decrypt_err)?,
                 role: parse_role(&r.role)?,
                 joined_at: r.joined_at,
             })

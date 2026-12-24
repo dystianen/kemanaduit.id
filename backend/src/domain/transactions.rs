@@ -5,9 +5,11 @@ use sqlx::{FromRow, PgConnection, PgPool, Postgres, QueryBuilder};
 use super::{
     categories,
     types::{Source, TxKind},
+    users::decrypt_err,
     wallets,
 };
 use crate::{
+    crypto::Crypto,
     error::{AppError, AppResult},
     util::new_short_id,
 };
@@ -61,7 +63,6 @@ pub struct NewTx {
     pub note: String,
     pub occurred_on: NaiveDate,
     pub source: Source,
-    pub raw_text: Option<String>,
     pub created_by: i64,
 }
 
@@ -121,11 +122,11 @@ struct TxRow {
     wallet_id: i64,
     wallet_name: String,
     user_id: i64,
-    user_name: String,
+    user_name_enc: Vec<u8>,
 }
 
 impl TxRow {
-    fn into_view(self) -> AppResult<TxView> {
+    fn into_view(self, crypto: &Crypto) -> AppResult<TxView> {
         let internal =
             |e: crate::domain::types::ParseEnumError| AppError::Internal(anyhow::anyhow!(e));
         let category = match (self.cat_id, self.cat_name, self.cat_icon, self.cat_color) {
@@ -152,7 +153,7 @@ impl TxRow {
             },
             created_by: UserBrief {
                 id: self.user_id,
-                display_name: self.user_name,
+                display_name: crypto.decrypt(&self.user_name_enc).map_err(decrypt_err)?,
             },
             created_at: self.created_at,
         })
@@ -163,7 +164,7 @@ impl TxRow {
 const SELECT: &str = "SELECT t.id, t.short_id, t.kind, t.amount, t.note, t.occurred_on, \
      t.source, t.created_at, c.id AS cat_id, c.name AS cat_name, c.icon AS cat_icon, \
      c.color AS cat_color, w.id AS wallet_id, w.name AS wallet_name, \
-     u.id AS user_id, u.display_name AS user_name \
+     u.id AS user_id, u.display_name_enc AS user_name_enc \
      FROM transactions t \
      LEFT JOIN categories c ON c.id = t.category_id \
      JOIN wallets w ON w.id = t.wallet_id \
@@ -219,7 +220,8 @@ fn is_short_id_collision(e: &sqlx::Error) -> bool {
             && db.constraint() == Some("transactions_group_id_short_id_key"))
 }
 
-pub async fn create(pool: &PgPool, gid: i64, new: NewTx) -> AppResult<TxView> {
+/// The original chat message is never stored (`raw_text` stays NULL).
+pub async fn create(pool: &PgPool, crypto: &Crypto, gid: i64, new: NewTx) -> AppResult<TxView> {
     validate_amount(new.amount)?;
     let note = clean_note(&new.note)?;
     {
@@ -238,8 +240,8 @@ pub async fn create(pool: &PgPool, gid: i64, new: NewTx) -> AppResult<TxView> {
     for _ in 0..SHORT_ID_ATTEMPTS {
         let res: Result<i64, sqlx::Error> = sqlx::query_scalar(
             "INSERT INTO transactions (short_id, group_id, kind, amount, category_id, wallet_id, \
-             note, occurred_on, source, raw_text, created_by) \
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id",
+             note, occurred_on, source, created_by) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id",
         )
         .bind(new_short_id())
         .bind(gid)
@@ -250,12 +252,11 @@ pub async fn create(pool: &PgPool, gid: i64, new: NewTx) -> AppResult<TxView> {
         .bind(&note)
         .bind(new.occurred_on)
         .bind(new.source.as_str())
-        .bind(&new.raw_text)
         .bind(new.created_by)
         .fetch_one(pool)
         .await;
         match res {
-            Ok(id) => return get(pool, gid, id).await,
+            Ok(id) => return get(pool, crypto, gid, id).await,
             Err(e) if is_short_id_collision(&e) => continue,
             Err(e) => return Err(e.into()),
         }
@@ -265,16 +266,21 @@ pub async fn create(pool: &PgPool, gid: i64, new: NewTx) -> AppResult<TxView> {
     )))
 }
 
-pub async fn get(pool: &PgPool, gid: i64, id: i64) -> AppResult<TxView> {
+pub async fn get(pool: &PgPool, crypto: &Crypto, gid: i64, id: i64) -> AppResult<TxView> {
     let row: TxRow = sqlx::query_as(&format!("{SELECT} WHERE t.group_id = $1 AND t.id = $2"))
         .bind(gid)
         .bind(id)
         .fetch_one(pool)
         .await?;
-    row.into_view()
+    row.into_view(crypto)
 }
 
-pub async fn get_by_short_id(pool: &PgPool, gid: i64, short_id: &str) -> AppResult<Option<TxView>> {
+pub async fn get_by_short_id(
+    pool: &PgPool,
+    crypto: &Crypto,
+    gid: i64,
+    short_id: &str,
+) -> AppResult<Option<TxView>> {
     let row: Option<TxRow> = sqlx::query_as(&format!(
         "{SELECT} WHERE t.group_id = $1 AND t.short_id = lower($2)"
     ))
@@ -282,10 +288,15 @@ pub async fn get_by_short_id(pool: &PgPool, gid: i64, short_id: &str) -> AppResu
     .bind(short_id)
     .fetch_optional(pool)
     .await?;
-    row.map(TxRow::into_view).transpose()
+    row.map(|r| r.into_view(crypto)).transpose()
 }
 
-pub async fn latest_by_user(pool: &PgPool, gid: i64, user_id: i64) -> AppResult<Option<TxView>> {
+pub async fn latest_by_user(
+    pool: &PgPool,
+    crypto: &Crypto,
+    gid: i64,
+    user_id: i64,
+) -> AppResult<Option<TxView>> {
     let row: Option<TxRow> = sqlx::query_as(&format!(
         "{SELECT} WHERE t.group_id = $1 AND t.created_by = $2 \
          ORDER BY t.created_at DESC, t.id DESC LIMIT 1"
@@ -294,7 +305,7 @@ pub async fn latest_by_user(pool: &PgPool, gid: i64, user_id: i64) -> AppResult<
     .bind(user_id)
     .fetch_optional(pool)
     .await?;
-    row.map(TxRow::into_view).transpose()
+    row.map(|r| r.into_view(crypto)).transpose()
 }
 
 fn invalid_cursor() -> AppError {
@@ -320,7 +331,7 @@ fn escape_like(s: &str) -> String {
     out
 }
 
-pub async fn list(pool: &PgPool, gid: i64, f: &TxFilter) -> AppResult<TxPage> {
+pub async fn list(pool: &PgPool, crypto: &Crypto, gid: i64, f: &TxFilter) -> AppResult<TxPage> {
     let limit = f.limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT);
     let cursor = f.cursor.as_deref().map(parse_cursor).transpose()?;
 
@@ -365,7 +376,7 @@ pub async fn list(pool: &PgPool, gid: i64, f: &TxFilter) -> AppResult<TxPage> {
     let rows: Vec<TxRow> = qb.build_query_as().fetch_all(pool).await?;
     let mut items = rows
         .into_iter()
-        .map(TxRow::into_view)
+        .map(|r| r.into_view(crypto))
         .collect::<AppResult<Vec<_>>>()?;
     let next_cursor = if items.len() as i64 > limit {
         items.truncate(limit as usize);
@@ -378,6 +389,7 @@ pub async fn list(pool: &PgPool, gid: i64, f: &TxFilter) -> AppResult<TxPage> {
 
 pub async fn update(
     pool: &PgPool,
+    crypto: &Crypto,
     gid: i64,
     id: i64,
     patch: TxPatch,
@@ -440,7 +452,7 @@ pub async fn update(
     .execute(&mut *tx)
     .await?;
     tx.commit().await?;
-    get(pool, gid, id).await
+    get(pool, crypto, gid, id).await
 }
 
 pub async fn delete(pool: &PgPool, gid: i64, id: i64) -> AppResult<()> {

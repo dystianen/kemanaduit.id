@@ -1,5 +1,7 @@
 use anyhow::{bail, Context};
 
+use crate::crypto::{self, SecretKey};
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TelegramMode {
     Webhook,
@@ -18,6 +20,10 @@ pub struct Config {
     pub telegram_mode: TelegramMode,
     pub cookie_secure: bool,
     pub dev_login: bool,
+    /// `DATA_ENCRYPTION_KEY`: AES-256-GCM key for identity columns.
+    pub data_encryption_key: SecretKey,
+    /// `DATA_INDEX_KEY`: HMAC key for blind indexes.
+    pub data_index_key: SecretKey,
 }
 
 fn env_or(key: &str, default: &str) -> String {
@@ -46,9 +52,33 @@ impl TelegramMode {
     }
 }
 
+/// Both data keys are required: base64, 32 bytes each, and distinct.
+pub fn parse_data_keys(
+    encryption: Option<&str>,
+    index: Option<&str>,
+) -> anyhow::Result<(SecretKey, SecretKey)> {
+    const HINT: &str = "generate one with: openssl rand -base64 32";
+    let enc = encryption
+        .filter(|v| !v.trim().is_empty())
+        .with_context(|| format!("DATA_ENCRYPTION_KEY is required ({HINT})"))?;
+    let idx = index
+        .filter(|v| !v.trim().is_empty())
+        .with_context(|| format!("DATA_INDEX_KEY is required ({HINT})"))?;
+    let enc = SecretKey::from_base64("DATA_ENCRYPTION_KEY", enc)?;
+    let idx = SecretKey::from_base64("DATA_INDEX_KEY", idx)?;
+    if enc == idx {
+        bail!("DATA_ENCRYPTION_KEY and DATA_INDEX_KEY must be different keys");
+    }
+    Ok((enc, idx))
+}
+
 impl Config {
     pub fn from_env() -> anyhow::Result<Config> {
         let telegram_mode = TelegramMode::parse(&env_or("TELEGRAM_MODE", "off"))?;
+        let (data_encryption_key, data_index_key) = parse_data_keys(
+            std::env::var("DATA_ENCRYPTION_KEY").ok().as_deref(),
+            std::env::var("DATA_INDEX_KEY").ok().as_deref(),
+        )?;
         let config = Config {
             database_url: std::env::var("DATABASE_URL").context("DATABASE_URL is required")?,
             bind_addr: env_or("BIND_ADDR", "0.0.0.0:8080"),
@@ -59,6 +89,8 @@ impl Config {
             telegram_mode,
             cookie_secure: env_bool("COOKIE_SECURE", true)?,
             dev_login: env_bool("DEV_LOGIN", false)?,
+            data_encryption_key,
+            data_index_key,
         };
         if config.telegram_mode != TelegramMode::Off && config.bot_token.is_empty() {
             bail!("TELEGRAM_BOT_TOKEN is required unless TELEGRAM_MODE=off");
@@ -81,6 +113,39 @@ impl Config {
             telegram_mode: TelegramMode::Off,
             cookie_secure: false,
             dev_login: true,
+            data_encryption_key: crypto::test_encryption_key(),
+            data_index_key: crypto::test_index_key(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use base64::{engine::general_purpose::STANDARD, Engine};
+
+    use super::*;
+
+    #[test]
+    fn data_keys_are_required_and_validated() {
+        let a = STANDARD.encode([1u8; 32]);
+        let b = STANDARD.encode([2u8; 32]);
+        let short = STANDARD.encode([1u8; 31]);
+        assert!(parse_data_keys(Some(&a), Some(&b)).is_ok());
+
+        let err = |e: Option<&str>, i: Option<&str>| parse_data_keys(e, i).unwrap_err().to_string();
+        assert!(err(None, Some(&b)).contains("DATA_ENCRYPTION_KEY is required"));
+        assert!(err(Some(&a), None).contains("DATA_INDEX_KEY is required"));
+        assert!(err(Some("  "), Some(&b)).contains("DATA_ENCRYPTION_KEY is required"));
+        assert!(err(Some(&short), Some(&b)).contains("DATA_ENCRYPTION_KEY must decode to 32 bytes"));
+        assert!(err(Some(&a), Some(&short)).contains("DATA_INDEX_KEY must decode to 32 bytes"));
+        assert!(err(Some("%%%"), Some(&b)).contains("DATA_ENCRYPTION_KEY must be base64"));
+        assert!(err(Some(&a), Some(&a)).contains("must be different"));
+    }
+
+    #[test]
+    fn config_debug_redacts_keys() {
+        let dbg = format!("{:?}", Config::for_tests("postgres://x"));
+        assert!(dbg.contains("[redacted]"));
+        assert!(!dbg.contains("17, 17"));
     }
 }

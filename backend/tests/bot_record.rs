@@ -264,6 +264,7 @@ async fn foreign_tx(app: &TestApp) -> (i64, i64) {
     let gid = g["id"].as_i64().unwrap();
     let tx = cash_tracker::domain::transactions::create(
         &app.pool,
+        &cash_tracker::crypto::Crypto::for_tests(),
         gid,
         cash_tracker::domain::transactions::NewTx {
             kind: cash_tracker::domain::types::TxKind::Expense,
@@ -273,7 +274,6 @@ async fn foreign_tx(app: &TestApp) -> (i64, i64) {
             note: "x".into(),
             occurred_on: NaiveDate::from_ymd_opt(2026, 1, 1).unwrap(),
             source: cash_tracker::domain::types::Source::Web,
-            raw_text: None,
             created_by: owner.id,
         },
     )

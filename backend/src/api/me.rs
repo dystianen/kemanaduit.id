@@ -45,6 +45,7 @@ pub async fn patch_me(
 ) -> AppResult<Json<Value>> {
     let user = users::update_profile(
         &state.pool,
+        &state.crypto,
         cu.user.id,
         ProfilePatch {
             display_name: body.display_name,
@@ -67,6 +68,6 @@ pub async fn set_active_group(
     ApiJson(body): ApiJson<ActiveGroup>,
 ) -> AppResult<Json<Value>> {
     users::set_active_group(&state.pool, cu.user.id, body.group_id).await?;
-    let user = users::get(&state.pool, cu.user.id).await?;
+    let user = users::get(&state.pool, &state.crypto, cu.user.id).await?;
     Ok(Json(build_me(&state.pool, &user).await?))
 }

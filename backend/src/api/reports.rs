@@ -81,6 +81,7 @@ pub async fn overview(
         .collect();
     let recent = transactions::list(
         &state.pool,
+        &state.crypto,
         gid,
         &TxFilter {
             limit: Some(RECENT_LIMIT),

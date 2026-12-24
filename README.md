@@ -16,6 +16,7 @@ Prasyarat: Podman, Rust (stable), Node 22+.
 podman machine start          # hanya macOS
 ./scripts/dev-db.sh           # Postgres 16 di localhost:5432
 cp .env.example .env          # lalu sesuaikan; backend membaca env dari shell
+# isi DATA_ENCRYPTION_KEY dan DATA_INDEX_KEY masing-masing dengan `openssl rand -base64 32`
 cp .env backend/.env          # opsional, untuk `cargo run` / `cargo test`
 ```
 
@@ -41,6 +42,7 @@ cd frontend && npm install && npm run dev      # http://localhost:5173
    - `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`
    - `TELEGRAM_WEBHOOK_SECRET` acak: `openssl rand -hex 24`
    - `POSTGRES_PASSWORD` acak, juga `openssl rand -hex 24` (aman untuk URL; compose menyusun `DATABASE_URL` otomatis)
+   - `DATA_ENCRYPTION_KEY` dan `DATA_INDEX_KEY`, masing-masing `openssl rand -base64 32` (dua kunci berbeda). Cadangkan kedua kunci di tempat aman, terpisah dari backup database (lihat [Privasi & enkripsi](#privasi--enkripsi)).
 3. Podman rootless tidak boleh membuka port di bawah 1024 secara default. Izinkan port 80/443 (sekali saja):
    ```sh
    sudo sysctl -w net.ipv4.ip_unprivileged_port_start=80
@@ -82,6 +84,22 @@ Ganti `cashtracker` dengan `POSTGRES_USER`/`POSTGRES_DB` jika diubah. Restore: `
 DOMAIN=localhost HTTP_PORT=8088 HTTPS_PORT=8443 podman compose up -d --build
 curl -k https://localhost:8443/healthz
 ```
+
+## Privasi & enkripsi
+
+**Yang dienkripsi.** Identitas akun disimpan terenkripsi (AES-256-GCM, nonce acak per nilai): nama tampilan, username Telegram, ID Telegram, dan label undangan grup. Pencarian user berdasarkan ID Telegram memakai *blind index* (HMAC-SHA256 dengan kunci terpisah), jadi ID aslinya tidak pernah tersimpan. Siapa pun yang melihat isi database, dump, atau backup tidak bisa tahu siapa pemilik akun. Di dashboard dan bot, nama tetap tampil normal untuk user sendiri dan anggota grupnya.
+
+**Yang tidak dienkripsi.** Data keuangan tetap plaintext: transaksi, jumlah, catatan, kantong, kategori, nama grup. Teks pesan chat asli tidak lagi disimpan sama sekali (`transactions.raw_text` dikosongkan).
+
+**Siapa yang bisa membaca.** Siapa pun yang memegang database *dan* kedua kunci (`DATA_ENCRYPTION_KEY`, `DATA_INDEX_KEY`) bisa mendekripsi identitas. Karena itu:
+
+- **Simpan kunci terpisah dari backup database.** Jangan taruh `.env` di folder `backups/` atau di penyimpanan yang sama dengan dump.
+- **Kunci hilang = identitas akun tidak bisa dipulihkan.** Nama tidak bisa dibaca lagi dan user tidak bisa dicocokkan lagi dengan akun Telegram-nya (login lewat bot akan membuat akun baru). Cadangkan kedua kunci di tempat aman, mis. password manager.
+- Backend menolak start kalau salah satu kunci tidak ada atau tidak valid (harus base64 32 byte).
+
+**Rotasi kunci** belum diimplementasikan. Format data sudah menyediakan byte versi kunci di depan setiap nilai terenkripsi untuk keperluan itu; jangan ganti kunci pada database yang sudah berisi data.
+
+**Migrasi data lama.** Saat start pertama setelah update, backend mengenkripsi kolom identitas lama lalu menghapus kolom plaintext-nya (sekali jalan, dalam satu transaksi; start berikutnya tidak melakukan apa-apa). Backup lama yang dibuat sebelum update masih berisi nama dalam plaintext; hapus atau amankan.
 
 ## Install sebagai aplikasi (PWA)
 

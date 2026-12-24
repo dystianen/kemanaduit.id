@@ -17,10 +17,14 @@ fn ident(id: i64, name: &str) -> TelegramIdentity {
 }
 
 async fn mk_user(pool: &PgPool, id: i64, name: &str) -> User {
-    users::upsert_from_telegram(pool, &ident(id, name))
-        .await
-        .unwrap()
-        .0
+    users::upsert_from_telegram(
+        pool,
+        &cash_tracker::crypto::Crypto::for_tests(),
+        &ident(id, name),
+    )
+    .await
+    .unwrap()
+    .0
 }
 
 async fn add_member(pool: &PgPool, g: i64, u: i64) {
@@ -44,9 +48,13 @@ async fn shared_group(pool: &PgPool) -> (User, User, User, GroupSummary) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn new_telegram_user_gets_personal_group_and_seed(pool: PgPool) {
-    let (user, created) = users::upsert_from_telegram(&pool, &ident(10, "Dewi"))
-        .await
-        .unwrap();
+    let (user, created) = users::upsert_from_telegram(
+        &pool,
+        &cash_tracker::crypto::Crypto::for_tests(),
+        &ident(10, "Dewi"),
+    )
+    .await
+    .unwrap();
     assert!(created);
     assert_eq!(user.display_name, "Dewi");
     let gs = groups::list_for_user(&pool, user.id).await.unwrap();
@@ -77,12 +85,19 @@ async fn new_telegram_user_gets_personal_group_and_seed(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn upsert_is_idempotent(pool: PgPool) {
-    let (u1, c1) = users::upsert_from_telegram(&pool, &ident(10, "Dewi"))
-        .await
-        .unwrap();
+    let (u1, c1) = users::upsert_from_telegram(
+        &pool,
+        &cash_tracker::crypto::Crypto::for_tests(),
+        &ident(10, "Dewi"),
+    )
+    .await
+    .unwrap();
     let mut again = ident(10, "Dewi");
     again.username = Some("new_name".into());
-    let (u2, c2) = users::upsert_from_telegram(&pool, &again).await.unwrap();
+    let (u2, c2) =
+        users::upsert_from_telegram(&pool, &cash_tracker::crypto::Crypto::for_tests(), &again)
+            .await
+            .unwrap();
     assert!(c1 && !c2);
     assert_eq!(u1.id, u2.id);
     assert_eq!(u2.telegram_username.as_deref(), Some("new_name"));
@@ -91,14 +106,18 @@ async fn upsert_is_idempotent(pool: PgPool) {
         .await
         .unwrap();
     assert_eq!(n, 1);
-    assert!(users::find_by_telegram_id(&pool, 10)
-        .await
-        .unwrap()
-        .is_some());
-    assert!(users::find_by_telegram_id(&pool, 99)
-        .await
-        .unwrap()
-        .is_none());
+    assert!(
+        users::find_by_telegram_id(&pool, &cash_tracker::crypto::Crypto::for_tests(), 10)
+            .await
+            .unwrap()
+            .is_some()
+    );
+    assert!(
+        users::find_by_telegram_id(&pool, &cash_tracker::crypto::Crypto::for_tests(), 99)
+            .await
+            .unwrap()
+            .is_none()
+    );
 }
 
 #[test]
@@ -116,11 +135,16 @@ fn seed_keywords_unique() {
 async fn display_name_combines_and_truncates(pool: PgPool) {
     let mut i = ident(5, "Budi");
     i.last_name = Some("Santoso".into());
-    let (u, _) = users::upsert_from_telegram(&pool, &i).await.unwrap();
+    let (u, _) = users::upsert_from_telegram(&pool, &cash_tracker::crypto::Crypto::for_tests(), &i)
+        .await
+        .unwrap();
     assert_eq!(u.display_name, "Budi Santoso");
     let mut long = ident(6, &"x".repeat(100));
     long.last_name = None;
-    let (u, _) = users::upsert_from_telegram(&pool, &long).await.unwrap();
+    let (u, _) =
+        users::upsert_from_telegram(&pool, &cash_tracker::crypto::Crypto::for_tests(), &long)
+            .await
+            .unwrap();
     assert_eq!(u.display_name.chars().count(), 64);
 }
 
@@ -152,7 +176,9 @@ async fn owner_can_remove_member_and_member_can_leave(pool: PgPool) {
     groups::remove_member(&pool, g.id, c.id, c.id)
         .await
         .unwrap();
-    let members = groups::list_members(&pool, g.id).await.unwrap();
+    let members = groups::list_members(&pool, &cash_tracker::crypto::Crypto::for_tests(), g.id)
+        .await
+        .unwrap();
     assert_eq!(members.len(), 1);
     assert_eq!(members[0].user_id, a.id);
     assert_eq!(members[0].role, Role::Owner);
@@ -162,13 +188,22 @@ async fn owner_can_remove_member_and_member_can_leave(pool: PgPool) {
 async fn leaving_resets_active_group(pool: PgPool) {
     let (_a, b, _c, g) = shared_group(&pool).await;
     users::set_active_group(&pool, b.id, g.id).await.unwrap();
-    assert_eq!(users::get(&pool, b.id).await.unwrap().active_group_id, g.id);
+    assert_eq!(
+        users::get(&pool, &cash_tracker::crypto::Crypto::for_tests(), b.id)
+            .await
+            .unwrap()
+            .active_group_id,
+        g.id
+    );
     groups::remove_member(&pool, g.id, b.id, b.id)
         .await
         .unwrap();
     let personal = b.active_group_id;
     assert_eq!(
-        users::get(&pool, b.id).await.unwrap().active_group_id,
+        users::get(&pool, &cash_tracker::crypto::Crypto::for_tests(), b.id)
+            .await
+            .unwrap()
+            .active_group_id,
         personal
     );
     assert_ne!(personal, g.id);
@@ -187,6 +222,7 @@ async fn profile_validation(pool: PgPool) {
     let a = mk_user(&pool, 1, "Anto").await;
     let r = users::update_profile(
         &pool,
+        &cash_tracker::crypto::Crypto::for_tests(),
         a.id,
         ProfilePatch {
             period_start_day: Some(29),
@@ -197,6 +233,7 @@ async fn profile_validation(pool: PgPool) {
     assert!(matches!(r, Err(AppError::Validation(_))));
     let r = users::update_profile(
         &pool,
+        &cash_tracker::crypto::Crypto::for_tests(),
         a.id,
         ProfilePatch {
             timezone: Some("Mars/Base".into()),
@@ -207,6 +244,7 @@ async fn profile_validation(pool: PgPool) {
     assert!(matches!(r, Err(AppError::Validation(_))));
     let r = users::update_profile(
         &pool,
+        &cash_tracker::crypto::Crypto::for_tests(),
         a.id,
         ProfilePatch {
             display_name: Some("".into()),
@@ -217,6 +255,7 @@ async fn profile_validation(pool: PgPool) {
     assert!(matches!(r, Err(AppError::Validation(_))));
     let ok = users::update_profile(
         &pool,
+        &cash_tracker::crypto::Crypto::for_tests(),
         a.id,
         ProfilePatch {
             display_name: Some("Baru".into()),

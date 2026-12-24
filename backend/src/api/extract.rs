@@ -40,7 +40,7 @@ impl FromRequestParts<AppState> for CurrentUser {
             .await?
             .ok_or(AppError::Unauthorized)?;
         // A session whose user vanished is treated as unauthenticated.
-        let user = match users::get(&state.pool, user_id).await {
+        let user = match users::get(&state.pool, &state.crypto, user_id).await {
             Ok(u) => u,
             Err(AppError::NotFound) => return Err(AppError::Unauthorized),
             Err(e) => return Err(e),

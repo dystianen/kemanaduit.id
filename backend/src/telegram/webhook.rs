@@ -33,7 +33,13 @@ async fn webhook(State(state): State<AppState>, headers: HeaderMap, body: Bytes)
     let update: Update = match serde_json::from_slice(&body) {
         Ok(u) => u,
         Err(e) => {
-            tracing::warn!("unparseable telegram update: {e}");
+            // Only the position: serde messages can quote user-supplied values.
+            tracing::warn!(
+                category = ?e.classify(),
+                line = e.line(),
+                column = e.column(),
+                "unparseable telegram update"
+            );
             return StatusCode::OK;
         }
     };

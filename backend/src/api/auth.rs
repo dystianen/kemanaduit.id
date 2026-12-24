@@ -95,7 +95,7 @@ pub async fn telegram(
         last_name: fields.get("last_name").cloned(),
         username: fields.get("username").cloned(),
     };
-    let (user, _) = users::upsert_from_telegram(&state.pool, &identity).await?;
+    let (user, _) = users::upsert_from_telegram(&state.pool, &state.crypto, &identity).await?;
     login_response(&state, &user).await
 }
 
@@ -109,7 +109,7 @@ pub async fn magic(
     ApiJson(body): ApiJson<MagicBody>,
 ) -> AppResult<Response> {
     let user_id = sessions::consume_magic_link(&state.pool, &body.token).await?;
-    let user = users::get(&state.pool, user_id).await?;
+    let user = users::get(&state.pool, &state.crypto, user_id).await?;
     login_response(&state, &user).await
 }
 
@@ -137,7 +137,7 @@ pub async fn dev_login(
         last_name: None,
         username: None,
     };
-    let (user, _) = users::upsert_from_telegram(&state.pool, &identity).await?;
+    let (user, _) = users::upsert_from_telegram(&state.pool, &state.crypto, &identity).await?;
     login_response(&state, &user).await
 }
 

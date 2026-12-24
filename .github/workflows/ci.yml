@@ -24,6 +24,9 @@ jobs:
           --health-retries 10
     env:
       DATABASE_URL: postgres://cashtracker:cashtracker@localhost:5432/cashtracker
+      # Fixed test-only keys (same as Config::for_tests); never use these in production.
+      DATA_ENCRYPTION_KEY: ERERERERERERERERERERERERERERERERERERERERERE=
+      DATA_INDEX_KEY: IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI=
     defaults:
       run:
         working-directory: backend

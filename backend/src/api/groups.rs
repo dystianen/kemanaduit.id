@@ -57,7 +57,9 @@ pub async fn members(
     Path(gid): Path<i64>,
 ) -> AppResult<Json<Vec<Member>>> {
     groups::require_member(&state.pool, gid, cu.user.id).await?;
-    Ok(Json(groups::list_members(&state.pool, gid).await?))
+    Ok(Json(
+        groups::list_members(&state.pool, &state.crypto, gid).await?,
+    ))
 }
 
 pub async fn remove_member(
@@ -76,7 +78,7 @@ pub async fn list_invites(
 ) -> AppResult<Json<Vec<Invite>>> {
     groups::require_owner(&state.pool, gid, cu.user.id).await?;
     Ok(Json(
-        invites::list_active(&state.pool, &state.config, gid).await?,
+        invites::list_active(&state.pool, &state.crypto, &state.config, gid).await?,
     ))
 }
 
@@ -88,6 +90,7 @@ pub async fn create_invite(
 ) -> AppResult<(StatusCode, Json<Invite>)> {
     let invite = invites::create(
         &state.pool,
+        &state.crypto,
         &state.config,
         gid,
         cu.user.id,
@@ -111,7 +114,9 @@ pub async fn preview_invite(
     State(state): State<AppState>,
     Path(token): Path<String>,
 ) -> AppResult<Json<InvitePreview>> {
-    Ok(Json(invites::preview(&state.pool, &token).await?))
+    Ok(Json(
+        invites::preview(&state.pool, &state.crypto, &token).await?,
+    ))
 }
 
 pub async fn accept_invite(

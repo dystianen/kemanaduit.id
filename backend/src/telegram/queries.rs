@@ -124,7 +124,7 @@ pub async fn summary(state: &AppState, user: &User, chat_id: i64, p: Period) -> 
 
 pub async fn undo(state: &AppState, user: &User, chat_id: i64) -> anyhow::Result<()> {
     let gid = user.active_group_id;
-    let text = match transactions::latest_by_user(&state.pool, gid, user.id)
+    let text = match transactions::latest_by_user(&state.pool, &state.crypto, gid, user.id)
         .await
         .map_err(app_err)?
     {
@@ -143,9 +143,14 @@ pub async fn undo(state: &AppState, user: &User, chat_id: i64) -> anyhow::Result
 }
 
 async fn find_tx(state: &AppState, user: &User, raw_id: &str) -> anyhow::Result<Option<TxView>> {
-    transactions::get_by_short_id(&state.pool, user.active_group_id, clean_id(raw_id))
-        .await
-        .map_err(app_err)
+    transactions::get_by_short_id(
+        &state.pool,
+        &state.crypto,
+        user.active_group_id,
+        clean_id(raw_id),
+    )
+    .await
+    .map_err(app_err)
 }
 
 pub async fn hapus(
@@ -190,7 +195,7 @@ pub async fn edit(
                 },
             };
             let res: AppResult<TxView> =
-                transactions::update(&state.pool, gid, tx.id, patch, user.id).await;
+                transactions::update(&state.pool, &state.crypto, gid, tx.id, patch, user.id).await;
             match res {
                 Ok(updated) => format!(
                     "✏️ Transaksi diperbarui\n{}",

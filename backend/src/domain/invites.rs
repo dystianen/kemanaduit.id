@@ -2,20 +2,30 @@ use chrono::{DateTime, Utc};
 use serde::Serialize;
 use sqlx::{FromRow, PgPool};
 
-use super::groups::{self, GroupSummary};
+use super::{
+    groups::{self, GroupSummary},
+    users::decrypt_err,
+};
 use crate::{
     config::Config,
+    crypto::Crypto,
     error::{AppError, AppResult},
     util,
 };
 
-#[derive(Debug, Clone, Serialize, FromRow)]
+#[derive(Debug, Clone, Serialize)]
 pub struct Invite {
     pub token: String,
-    #[sqlx(skip)]
     pub url: String,
     pub label: Option<String>,
     pub expires_at: DateTime<Utc>,
+}
+
+#[derive(FromRow)]
+struct InviteRow {
+    token: String,
+    label_enc: Option<Vec<u8>>,
+    expires_at: DateTime<Utc>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -42,14 +52,23 @@ fn invite_url(cfg: &Config, token: &str) -> String {
     )
 }
 
-fn with_url(mut invite: Invite, cfg: &Config) -> Invite {
-    invite.url = invite_url(cfg, &invite.token);
-    invite
+impl InviteRow {
+    fn into_invite(self, cfg: &Config, crypto: &Crypto) -> AppResult<Invite> {
+        Ok(Invite {
+            url: invite_url(cfg, &self.token),
+            label: crypto
+                .decrypt_opt(self.label_enc.as_deref())
+                .map_err(decrypt_err)?,
+            token: self.token,
+            expires_at: self.expires_at,
+        })
+    }
 }
 
 /// Hanya owner; grup Personal tidak bisa mengundang. Berlaku 24 jam.
 pub async fn create(
     pool: &PgPool,
+    crypto: &Crypto,
     cfg: &Config,
     group_id: i64,
     actor_id: i64,
@@ -71,31 +90,38 @@ pub async fn create(
             "Label undangan maksimal 100 karakter.".into(),
         ));
     }
-    let invite: Invite = sqlx::query_as(
-        "INSERT INTO group_invites (token, group_id, created_by, label, expires_at) \
+    let row: InviteRow = sqlx::query_as(
+        "INSERT INTO group_invites (token, group_id, created_by, label_enc, expires_at) \
          VALUES ($1, $2, $3, $4, now() + interval '24 hours') \
-         RETURNING token, label, expires_at",
+         RETURNING token, label_enc, expires_at",
     )
     .bind(util::random_token())
     .bind(group_id)
     .bind(actor_id)
-    .bind(label)
+    .bind(label.map(|l| crypto.encrypt(l)))
     .fetch_one(pool)
     .await?;
-    Ok(with_url(invite, cfg))
+    row.into_invite(cfg, crypto)
 }
 
 /// Belum dipakai, belum dicabut, belum kedaluwarsa; terbaru dulu.
-pub async fn list_active(pool: &PgPool, cfg: &Config, group_id: i64) -> AppResult<Vec<Invite>> {
-    let rows: Vec<Invite> = sqlx::query_as(
-        "SELECT token, label, expires_at FROM group_invites \
+pub async fn list_active(
+    pool: &PgPool,
+    crypto: &Crypto,
+    cfg: &Config,
+    group_id: i64,
+) -> AppResult<Vec<Invite>> {
+    let rows: Vec<InviteRow> = sqlx::query_as(
+        "SELECT token, label_enc, expires_at FROM group_invites \
          WHERE group_id = $1 AND used_by IS NULL AND revoked_at IS NULL AND expires_at > now() \
          ORDER BY expires_at DESC, token",
     )
     .bind(group_id)
     .fetch_all(pool)
     .await?;
-    Ok(rows.into_iter().map(|i| with_url(i, cfg)).collect())
+    rows.into_iter()
+        .map(|r| r.into_invite(cfg, crypto))
+        .collect()
 }
 
 /// Token yang sudah dipakai/dicabut/tidak ada di grup ini → NotFound.
@@ -117,16 +143,16 @@ pub async fn revoke(pool: &PgPool, group_id: i64, token: &str) -> AppResult<()> 
 #[derive(FromRow)]
 struct PreviewRow {
     group_name: String,
-    inviter_name: String,
+    inviter_name_enc: Vec<u8>,
     revoked: bool,
     used: bool,
     expired: bool,
 }
 
 /// Prioritas status: revoked > used > expired > valid.
-pub async fn preview(pool: &PgPool, token: &str) -> AppResult<InvitePreview> {
+pub async fn preview(pool: &PgPool, crypto: &Crypto, token: &str) -> AppResult<InvitePreview> {
     let row: PreviewRow = sqlx::query_as(
-        "SELECT g.name AS group_name, u.display_name AS inviter_name, \
+        "SELECT g.name AS group_name, u.display_name_enc AS inviter_name_enc, \
                 (i.revoked_at IS NOT NULL) AS revoked, (i.used_by IS NOT NULL) AS used, \
                 (i.expires_at <= now()) AS expired \
          FROM group_invites i \
@@ -148,7 +174,7 @@ pub async fn preview(pool: &PgPool, token: &str) -> AppResult<InvitePreview> {
     };
     Ok(InvitePreview {
         group_name: row.group_name,
-        inviter_name: row.inviter_name,
+        inviter_name: crypto.decrypt(&row.inviter_name_enc).map_err(decrypt_err)?,
         status,
     })
 }

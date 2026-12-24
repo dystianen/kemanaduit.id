@@ -10,6 +10,7 @@ use axum::{
 use cash_tracker::{
     build_app,
     config::Config,
+    crypto::Crypto,
     domain::{
         sessions,
         users::{self, TelegramIdentity, User},
@@ -39,9 +40,14 @@ impl TestApp {
         let bot = Arc::new(RecordingBotApi::default());
         let now = Arc::new(Mutex::new(Utc::now()));
         let clock_now = now.clone();
+        let crypto = Arc::new(Crypto::new(
+            &config.data_encryption_key,
+            &config.data_index_key,
+        ));
         let state = AppState {
             pool: pool.clone(),
             config: Arc::new(config),
+            crypto,
             bot: bot.clone(),
             clock: Arc::new(move || *clock_now.lock().unwrap_or_else(|e| e.into_inner())),
         };
@@ -155,9 +161,13 @@ impl TestApp {
             last_name: None,
             username: Some(format!("{}_tg", name.to_lowercase())),
         };
-        let (user, _) = users::upsert_from_telegram(&self.pool, &identity)
-            .await
-            .expect("upsert user");
+        let (user, _) = users::upsert_from_telegram(
+            &self.pool,
+            &cash_tracker::crypto::Crypto::for_tests(),
+            &identity,
+        )
+        .await
+        .expect("upsert user");
         let token = sessions::create(&self.pool, user.id)
             .await
             .expect("create session");

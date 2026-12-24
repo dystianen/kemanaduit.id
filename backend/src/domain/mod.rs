@@ -1,5 +1,6 @@
 pub mod categories;
 pub mod groups;
+pub mod identity_migration;
 pub mod invites;
 pub mod maintenance;
 pub mod period;

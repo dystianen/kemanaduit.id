@@ -4,7 +4,8 @@ use anyhow::Context;
 use cash_tracker::{
     build_app,
     config::{Config, TelegramMode},
-    domain::maintenance,
+    crypto::Crypto,
+    domain::{identity_migration, maintenance},
     state::AppState,
     telegram::{
         client::{BotApi, HttpBotApi, NoopBotApi},
@@ -32,6 +33,22 @@ async fn main() -> anyhow::Result<()> {
         .run(&pool)
         .await
         .context("run migrations")?;
+    let crypto = Arc::new(Crypto::new(
+        &config.data_encryption_key,
+        &config.data_index_key,
+    ));
+    let stats = identity_migration::run(&pool, &crypto)
+        .await
+        .context("identity encryption migration")?;
+    if stats.ran {
+        tracing::info!(
+            users = stats.users,
+            invites = stats.invites,
+            "identity migration: encrypted account identity and dropped plaintext columns"
+        );
+    } else {
+        tracing::info!("identity migration: already encrypted, nothing to do");
+    }
 
     tokio::spawn(housekeeping(pool.clone()));
 
@@ -46,6 +63,7 @@ async fn main() -> anyhow::Result<()> {
     let state = AppState {
         pool,
         config: Arc::new(config),
+        crypto,
         bot,
         clock: Arc::new(chrono::Utc::now),
     };

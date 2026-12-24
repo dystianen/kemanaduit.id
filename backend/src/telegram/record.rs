@@ -94,6 +94,7 @@ pub async fn handle_text(
         }
         let tx = transactions::create(
             &state.pool,
+            &state.crypto,
             gid,
             NewTx {
                 kind: p.kind,
@@ -103,7 +104,6 @@ pub async fn handle_text(
                 note: p.note,
                 occurred_on,
                 source: Source::Telegram,
-                raw_text: Some(p.raw),
                 created_by: user.id,
             },
         )
@@ -215,6 +215,7 @@ pub async fn handle_prompt_category(
     };
     let tx = match transactions::create(
         &state.pool,
+        &state.crypto,
         gid,
         NewTx {
             kind: p.kind,
@@ -224,7 +225,6 @@ pub async fn handle_prompt_category(
             note: p.note.clone(),
             occurred_on,
             source: Source::Telegram,
-            raw_text: Some(p.raw.clone()),
             created_by: user.id,
         },
     )
@@ -322,7 +322,7 @@ pub async fn handle_learn_keyword(
         }
     };
     let actions = || Some(keyboards::tx_actions(k.tx_id));
-    let tx = match transactions::get(&state.pool, gid, k.tx_id).await {
+    let tx = match transactions::get(&state.pool, &state.crypto, gid, k.tx_id).await {
         Ok(t) => t,
         Err(AppError::NotFound) => {
             state

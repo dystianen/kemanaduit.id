@@ -19,6 +19,7 @@ services:
       context: ./backend
       dockerfile: Containerfile
     restart: unless-stopped
+    # .env also supplies DATA_ENCRYPTION_KEY and DATA_INDEX_KEY (required).
     env_file: .env
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER:-cashtracker}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-cashtracker}

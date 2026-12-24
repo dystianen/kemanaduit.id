@@ -20,8 +20,9 @@ async fn start(app: &TestApp, tg: i64) {
 }
 
 async fn user_id(pool: &PgPool, tg: i64) -> i64 {
-    sqlx::query_scalar("SELECT id FROM users WHERE telegram_id = $1")
-        .bind(tg)
+    let idx = cash_tracker::crypto::Crypto::for_tests().blind_index("telegram_id", &tg.to_string());
+    sqlx::query_scalar("SELECT id FROM users WHERE telegram_id_idx = $1")
+        .bind(idx)
         .fetch_one(pool)
         .await
         .unwrap()
@@ -269,7 +270,10 @@ async fn hapus_and_edit_ignore_other_group_tx(pool: PgPool) {
     start(&app, TG).await;
     let u1 = user_id(&pool, TG).await;
     let b = groups::create_shared(&pool, u1, "Rumah").await.unwrap();
-    let personal = users::get(&pool, u1).await.unwrap().active_group_id;
+    let personal = users::get(&pool, &cash_tracker::crypto::Crypto::for_tests(), u1)
+        .await
+        .unwrap()
+        .active_group_id;
 
     users::set_active_group(&pool, u1, b.id).await.unwrap();
     app.send_update(tg_text(1, TG, "kopi 18rb")).await;
@@ -314,7 +318,10 @@ async fn grup_callback_for_non_member_group_rejected(pool: PgPool) {
     let other = groups::create_shared(&pool, u2, "Orang Lain")
         .await
         .unwrap();
-    let before = users::get(&pool, u1).await.unwrap().active_group_id;
+    let before = users::get(&pool, &cash_tracker::crypto::Crypto::for_tests(), u1)
+        .await
+        .unwrap()
+        .active_group_id;
 
     app.send_update(tg_callback(
         2,
@@ -328,5 +335,11 @@ async fn grup_callback_for_non_member_group_rejected(pool: PgPool) {
         .iter()
         .any(|s| s.kind == SentKind::Answer && s.text == "Grup tidak ditemukan"));
     assert!(!sent.iter().any(|s| s.kind == SentKind::Edit));
-    assert_eq!(users::get(&pool, u1).await.unwrap().active_group_id, before);
+    assert_eq!(
+        users::get(&pool, &cash_tracker::crypto::Crypto::for_tests(), u1)
+            .await
+            .unwrap()
+            .active_group_id,
+        before
+    );
 }

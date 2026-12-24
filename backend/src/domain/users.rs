@@ -2,7 +2,10 @@ use chrono_tz::Tz;
 use sqlx::{FromRow, PgConnection, PgPool};
 
 use super::seed;
-use crate::error::{AppError, AppResult};
+use crate::{
+    crypto::{Crypto, CryptoError},
+    error::{AppError, AppResult},
+};
 
 #[derive(Debug, Clone)]
 pub struct User {
@@ -33,44 +36,72 @@ pub struct ProfilePatch {
 #[derive(FromRow)]
 struct UserRow {
     id: i64,
-    display_name: String,
-    telegram_id: Option<i64>,
-    telegram_username: Option<String>,
+    display_name_enc: Vec<u8>,
+    telegram_id_enc: Option<Vec<u8>>,
+    telegram_username_enc: Option<Vec<u8>>,
     timezone: String,
     period_start_day: i16,
     active_group_id: Option<i64>,
 }
 
-impl TryFrom<UserRow> for User {
-    type Error = AppError;
+pub(crate) fn decrypt_err(e: CryptoError) -> AppError {
+    AppError::Internal(anyhow::anyhow!(e))
+}
 
-    fn try_from(r: UserRow) -> AppResult<User> {
-        let active_group_id = r.active_group_id.ok_or_else(|| {
-            AppError::Internal(anyhow::anyhow!("user {} has no active group", r.id))
+impl UserRow {
+    fn into_user(self, crypto: &Crypto) -> AppResult<User> {
+        let active_group_id = self.active_group_id.ok_or_else(|| {
+            AppError::Internal(anyhow::anyhow!("user {} has no active group", self.id))
         })?;
+        let telegram_id = crypto
+            .decrypt_opt(self.telegram_id_enc.as_deref())
+            .map_err(decrypt_err)?
+            .map(|s| {
+                s.parse::<i64>().map_err(|_| {
+                    AppError::Internal(anyhow::anyhow!(
+                        "user {} has a malformed telegram id",
+                        self.id
+                    ))
+                })
+            })
+            .transpose()?;
         Ok(User {
-            id: r.id,
-            display_name: r.display_name,
-            telegram_id: r.telegram_id,
-            telegram_username: r.telegram_username,
-            timezone: r.timezone,
-            period_start_day: r.period_start_day,
+            id: self.id,
+            display_name: crypto
+                .decrypt(&self.display_name_enc)
+                .map_err(decrypt_err)?,
+            telegram_id,
+            telegram_username: crypto
+                .decrypt_opt(self.telegram_username_enc.as_deref())
+                .map_err(decrypt_err)?,
+            timezone: self.timezone,
+            period_start_day: self.period_start_day,
             active_group_id,
         })
     }
 }
 
-const USER_COLS: &str = "id, display_name, telegram_id, telegram_username, timezone, \
+const USER_COLS: &str = "id, display_name_enc, telegram_id_enc, telegram_username_enc, timezone, \
                          period_start_day, active_group_id";
 
-async fn fetch_by_telegram(conn: &mut PgConnection, tg: i64) -> AppResult<Option<User>> {
+const TELEGRAM_ID_DOMAIN: &str = "telegram_id";
+
+fn telegram_idx(crypto: &Crypto, tg: i64) -> Vec<u8> {
+    crypto.blind_index(TELEGRAM_ID_DOMAIN, &tg.to_string())
+}
+
+async fn fetch_by_telegram(
+    conn: &mut PgConnection,
+    crypto: &Crypto,
+    tg: i64,
+) -> AppResult<Option<User>> {
     let row: Option<UserRow> = sqlx::query_as(&format!(
-        "SELECT {USER_COLS} FROM users WHERE telegram_id = $1"
+        "SELECT {USER_COLS} FROM users WHERE telegram_id_idx = $1"
     ))
-    .bind(tg)
+    .bind(telegram_idx(crypto, tg))
     .fetch_optional(conn)
     .await?;
-    row.map(User::try_from).transpose()
+    row.map(|r| r.into_user(crypto)).transpose()
 }
 
 fn display_name_of(i: &TelegramIdentity) -> String {
@@ -84,36 +115,42 @@ fn display_name_of(i: &TelegramIdentity) -> String {
 /// Mencari user berdasarkan Telegram id; kalau belum ada, dibuat bersama grup
 /// Personal (owner, seed, grup aktif) dalam satu transaksi.
 /// Mengembalikan `(user, created)`.
+/// Nama tampilan yang sudah ada tidak ditimpa; hanya username Telegram yang
+/// diperbarui (kalau berubah).
 pub async fn upsert_from_telegram(
     pool: &PgPool,
+    crypto: &Crypto,
     identity: &TelegramIdentity,
 ) -> AppResult<(User, bool)> {
+    let idx = telegram_idx(crypto, identity.id);
     let mut tx = pool.begin().await?;
-    if fetch_by_telegram(&mut tx, identity.id).await?.is_some() {
-        sqlx::query("UPDATE users SET telegram_username = $2 WHERE telegram_id = $1")
-            .bind(identity.id)
-            .bind(&identity.username)
-            .execute(&mut *tx)
-            .await?;
-        let user = fetch_by_telegram(&mut tx, identity.id)
-            .await?
-            .ok_or(AppError::NotFound)?;
+    if let Some(mut user) = fetch_by_telegram(&mut tx, crypto, identity.id).await? {
+        if user.telegram_username != identity.username {
+            sqlx::query("UPDATE users SET telegram_username_enc = $2 WHERE telegram_id_idx = $1")
+                .bind(&idx)
+                .bind(identity.username.as_deref().map(|u| crypto.encrypt(u)))
+                .execute(&mut *tx)
+                .await?;
+            user.telegram_username = identity.username.clone();
+        }
         tx.commit().await?;
         return Ok((user, false));
     }
 
     let user_id: Option<i64> = sqlx::query_scalar(
-        "INSERT INTO users (display_name, telegram_id, telegram_username) \
-         VALUES ($1, $2, $3) ON CONFLICT (telegram_id) DO NOTHING RETURNING id",
+        "INSERT INTO users (display_name_enc, telegram_id_enc, telegram_id_idx, \
+         telegram_username_enc) VALUES ($1, $2, $3, $4) \
+         ON CONFLICT (telegram_id_idx) DO NOTHING RETURNING id",
     )
-    .bind(display_name_of(identity))
-    .bind(identity.id)
-    .bind(&identity.username)
+    .bind(crypto.encrypt(&display_name_of(identity)))
+    .bind(crypto.encrypt(&identity.id.to_string()))
+    .bind(&idx)
+    .bind(identity.username.as_deref().map(|u| crypto.encrypt(u)))
     .fetch_optional(&mut *tx)
     .await?;
     let Some(user_id) = user_id else {
         // Request paralel sudah membuat user ini; pakai hasilnya.
-        let user = fetch_by_telegram(&mut tx, identity.id)
+        let user = fetch_by_telegram(&mut tx, crypto, identity.id)
             .await?
             .ok_or(AppError::NotFound)?;
         tx.commit().await?;
@@ -138,27 +175,36 @@ pub async fn upsert_from_telegram(
         .bind(group_id)
         .execute(&mut *tx)
         .await?;
-    let user = fetch_by_telegram(&mut tx, identity.id)
+    let user = fetch_by_telegram(&mut tx, crypto, identity.id)
         .await?
         .ok_or(AppError::NotFound)?;
     tx.commit().await?;
     Ok((user, true))
 }
 
-pub async fn get(pool: &PgPool, id: i64) -> AppResult<User> {
+pub async fn get(pool: &PgPool, crypto: &Crypto, id: i64) -> AppResult<User> {
     let row: UserRow = sqlx::query_as(&format!("SELECT {USER_COLS} FROM users WHERE id = $1"))
         .bind(id)
         .fetch_one(pool)
         .await?;
-    row.try_into()
+    row.into_user(crypto)
 }
 
-pub async fn find_by_telegram_id(pool: &PgPool, tg_id: i64) -> AppResult<Option<User>> {
+pub async fn find_by_telegram_id(
+    pool: &PgPool,
+    crypto: &Crypto,
+    tg_id: i64,
+) -> AppResult<Option<User>> {
     let mut conn = pool.acquire().await?;
-    fetch_by_telegram(&mut conn, tg_id).await
+    fetch_by_telegram(&mut conn, crypto, tg_id).await
 }
 
-pub async fn update_profile(pool: &PgPool, id: i64, patch: ProfilePatch) -> AppResult<User> {
+pub async fn update_profile(
+    pool: &PgPool,
+    crypto: &Crypto,
+    id: i64,
+    patch: ProfilePatch,
+) -> AppResult<User> {
     let name = patch.display_name.map(|n| n.trim().to_string());
     if let Some(n) = &name {
         if n.is_empty() || n.chars().count() > 64 {
@@ -180,18 +226,18 @@ pub async fn update_profile(pool: &PgPool, id: i64, patch: ProfilePatch) -> AppR
         }
     }
     let row: UserRow = sqlx::query_as(&format!(
-        "UPDATE users SET display_name = COALESCE($2, display_name), \
+        "UPDATE users SET display_name_enc = COALESCE($2, display_name_enc), \
          timezone = COALESCE($3, timezone), \
          period_start_day = COALESCE($4, period_start_day) \
          WHERE id = $1 RETURNING {USER_COLS}"
     ))
     .bind(id)
-    .bind(name)
+    .bind(name.as_deref().map(|n| crypto.encrypt(n)))
     .bind(patch.timezone)
     .bind(patch.period_start_day)
     .fetch_one(pool)
     .await?;
-    row.try_into()
+    row.into_user(crypto)
 }
 
 /// Mengganti grup aktif; NotFound kalau `user_id` bukan anggota `group_id`.

@@ -35,7 +35,9 @@ pub async fn list(
     ApiQuery(filter): ApiQuery<TxFilter>,
 ) -> AppResult<Json<TxPage>> {
     groups::require_member(&state.pool, gid, cu.user.id).await?;
-    Ok(Json(transactions::list(&state.pool, gid, &filter).await?))
+    Ok(Json(
+        transactions::list(&state.pool, &state.crypto, gid, &filter).await?,
+    ))
 }
 
 pub async fn create(
@@ -56,10 +58,9 @@ pub async fn create(
         note: body.note,
         occurred_on,
         source: Source::Web,
-        raw_text: None,
         created_by: cu.user.id,
     };
-    let tx = transactions::create(&state.pool, gid, new).await?;
+    let tx = transactions::create(&state.pool, &state.crypto, gid, new).await?;
     Ok((StatusCode::CREATED, Json(tx)))
 }
 
@@ -69,7 +70,9 @@ pub async fn get(
     Path((gid, id)): Path<(i64, i64)>,
 ) -> AppResult<Json<TxView>> {
     groups::require_member(&state.pool, gid, cu.user.id).await?;
-    Ok(Json(transactions::get(&state.pool, gid, id).await?))
+    Ok(Json(
+        transactions::get(&state.pool, &state.crypto, gid, id).await?,
+    ))
 }
 
 pub async fn update(
@@ -80,7 +83,7 @@ pub async fn update(
 ) -> AppResult<Json<TxView>> {
     groups::require_member(&state.pool, gid, cu.user.id).await?;
     Ok(Json(
-        transactions::update(&state.pool, gid, id, patch, cu.user.id).await?,
+        transactions::update(&state.pool, &state.crypto, gid, id, patch, cu.user.id).await?,
     ))
 }
 

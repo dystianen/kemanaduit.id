@@ -1,4 +1,5 @@
-//! Parsing nominal uang gaya Indonesia ("25rb", "1,5jt", "Rp25.000").
+//! Parsing nominal uang gaya Indonesia ("25rb", "1,5jt", "Rp25.000"), plus
+//! English suffixes ("25k", "5m", "1.5 million", "45 thousand").
 
 use std::sync::LazyLock;
 
@@ -9,7 +10,8 @@ const MAX_AMOUNT: i128 = crate::domain::transactions::MAX_AMOUNT as i128;
 static AMOUNT_RE: LazyLock<Regex> = LazyLock::new(|| {
     // Regex statis: aman untuk di-unwrap.
     #[allow(clippy::unwrap_used)]
-    Regex::new(r"(?i)(rp\.?\s*)?(\d+(?:[.,]\d+)*)\s*(rb|ribu|k|jt|juta)?\b").unwrap()
+    Regex::new(r"(?i)(rp\.?\s*)?(\d+(?:[.,]\d+)*)\s*(rb|ribu|k|thousand|jt|juta|million|mil|m)?\b")
+        .unwrap()
 });
 
 fn is_sep(c: char) -> bool {
@@ -59,8 +61,8 @@ fn compute(num: &str, suffix: Option<&str>) -> Option<i64> {
     let value = match suffix.map(str::to_ascii_lowercase).as_deref() {
         Some(sfx) => {
             let mult: i128 = match sfx {
-                "rb" | "ribu" | "k" => 1_000,
-                "jt" | "juta" => 1_000_000,
+                "rb" | "ribu" | "k" | "thousand" => 1_000,
+                "jt" | "juta" | "m" | "mil" | "million" => 1_000_000,
                 _ => return None,
             };
             let sep_count = num.chars().filter(|c| is_sep(*c)).count();
@@ -221,6 +223,35 @@ mod tests {
         );
         assert_eq!(extract_amount("warp 5rb"), Some((5_000, "warp".into())));
         assert_eq!(extract_amount("kopi Rp5000"), Some((5_000, "kopi".into())));
+    }
+
+    #[test]
+    fn english_suffixes() {
+        let cases = [
+            ("25k", Some(25_000)),
+            ("5m", Some(5_000_000)),
+            ("1.5m", Some(1_500_000)),
+            ("2 mil", Some(2_000_000)),
+            ("1.5 million", Some(1_500_000)),
+            ("45 thousand", Some(45_000)),
+            ("3M", Some(3_000_000)),
+        ];
+        for (inp, exp) in cases {
+            assert_eq!(parse_amount_token(inp), exp, "{inp}");
+        }
+        assert_eq!(
+            extract_amount("lunch 45 thousand"),
+            Some((45_000, "lunch".into()))
+        );
+        // "m" only counts as a suffix at a word boundary.
+        assert_eq!(
+            extract_amount("25 menit 5rb"),
+            Some((5_000, "25 menit".into()))
+        );
+        assert_eq!(
+            extract_amount("+5m salary"),
+            Some((5_000_000, "+ salary".into()))
+        );
     }
 
     #[test]

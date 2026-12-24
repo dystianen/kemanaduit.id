@@ -35,6 +35,9 @@ pub struct TgUser {
     pub last_name: Option<String>,
     #[serde(default)]
     pub username: Option<String>,
+    /// IETF tag of the user's Telegram client language (e.g. `"en"`, `"id"`).
+    #[serde(default)]
+    pub language_code: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]

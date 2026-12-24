@@ -1,0 +1,241 @@
+use super::Lang;
+
+/// A user-facing error message. Rendered in the requester's language by
+/// [`Msg::render`]; the API layer picks the language per request.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Msg {
+    // Generic
+    NotFound,
+    Forbidden,
+    Unauthorized,
+    UnsupportedMediaType,
+    Internal,
+    InvalidBody,
+    InvalidParams,
+    // Users / auth
+    NameRequired,
+    DisplayNameLength,
+    UnknownTimezone,
+    PeriodStartDay,
+    UnknownLanguage,
+    // Groups / invites
+    GroupNameLength,
+    OwnerCannotLeave,
+    PersonalGroupNoInvites,
+    InviteLabelTooLong,
+    InviteNoLongerValid,
+    AlreadyMember,
+    // Wallets
+    WalletNameRequired,
+    WalletNameTooLong,
+    InitialBalanceTooLarge,
+    AliasTooLong,
+    WalletNameTaken,
+    DefaultWalletBusy,
+    DefaultWalletUndeletable,
+    // Categories
+    KeywordTooLong,
+    CategoryNameRequired,
+    CategoryNameTooLong,
+    ColorFormat,
+    IconTooLong,
+    CategoryNameTaken,
+    TooManyKeywords { max: usize },
+    KeywordInUse { keyword: String, category: String },
+    CategoryKindLocked,
+    // Transactions / reports
+    AmountNotPositive,
+    AmountTooLarge,
+    NoteTooLong,
+    InvalidCategory,
+    InvalidWallet,
+    InvalidCursor,
+    InvalidDateRange,
+    FromAfterTo,
+}
+
+impl Msg {
+    pub fn render(&self, lang: Lang) -> String {
+        if let Some(s) = self.fixed(lang) {
+            return s.to_string();
+        }
+        match (self, lang) {
+            (Msg::TooManyKeywords { max }, Lang::Id) => {
+                format!("Maksimal {max} keyword per kategori.")
+            }
+            (Msg::TooManyKeywords { max }, Lang::En) => {
+                format!("A category can have at most {max} keywords.")
+            }
+            (Msg::KeywordInUse { keyword, category }, Lang::Id) => {
+                format!("Keyword \"{keyword}\" sudah digunakan di kategori \"{category}\".")
+            }
+            (Msg::KeywordInUse { keyword, category }, Lang::En) => {
+                format!("The keyword \"{keyword}\" is already used by the \"{category}\" category.")
+            }
+            _ => String::new(),
+        }
+    }
+
+    fn fixed(&self, lang: Lang) -> Option<&'static str> {
+        let (id, en) = match self {
+            Msg::NotFound => ("Data tidak ditemukan.", "Not found."),
+            Msg::Forbidden => (
+                "Kamu tidak punya izin untuk melakukan ini.",
+                "You don't have permission to do this.",
+            ),
+            Msg::Unauthorized => ("Silakan masuk terlebih dahulu.", "Please sign in first."),
+            Msg::UnsupportedMediaType => (
+                "Content-Type harus application/json.",
+                "Content-Type must be application/json.",
+            ),
+            Msg::Internal => (
+                "Terjadi kesalahan pada server.",
+                "Something went wrong on the server.",
+            ),
+            Msg::InvalidBody => ("Isi permintaan tidak valid.", "Invalid request body."),
+            Msg::InvalidParams => ("Parameter tidak valid.", "Invalid parameters."),
+            Msg::NameRequired => ("Nama tidak boleh kosong.", "Name can't be empty."),
+            Msg::DisplayNameLength => (
+                "Nama harus 1 sampai 64 karakter.",
+                "Name must be 1 to 64 characters.",
+            ),
+            Msg::UnknownTimezone => ("Zona waktu tidak dikenal.", "Unknown time zone."),
+            Msg::PeriodStartDay => (
+                "Tanggal awal periode harus 1–31.",
+                "Period start day must be 1–31.",
+            ),
+            Msg::UnknownLanguage => (
+                "Bahasa tidak dikenal. Pilih \"id\" atau \"en\".",
+                "Unknown language. Use \"id\" or \"en\".",
+            ),
+            Msg::GroupNameLength => (
+                "Nama grup harus 1 sampai 100 karakter.",
+                "Group name must be 1 to 100 characters.",
+            ),
+            Msg::OwnerCannotLeave => (
+                "Owner tidak bisa keluar dari grupnya sendiri.",
+                "The owner can't leave their own group.",
+            ),
+            Msg::PersonalGroupNoInvites => (
+                "Grup Personal tidak bisa mengundang anggota.",
+                "You can't invite members to a Personal group.",
+            ),
+            Msg::InviteLabelTooLong => (
+                "Label undangan maksimal 100 karakter.",
+                "Invite label can be at most 100 characters.",
+            ),
+            Msg::InviteNoLongerValid => (
+                "Link undangan sudah tidak berlaku.",
+                "This invite link is no longer valid.",
+            ),
+            Msg::AlreadyMember => (
+                "Kamu sudah menjadi anggota grup ini.",
+                "You're already a member of this group.",
+            ),
+            Msg::WalletNameRequired => ("Nama kantong wajib diisi.", "Wallet name is required."),
+            Msg::WalletNameTooLong => (
+                "Nama kantong maksimal 50 karakter.",
+                "Wallet name can be at most 50 characters.",
+            ),
+            Msg::InitialBalanceTooLarge => (
+                "Saldo awal terlalu besar.",
+                "Starting balance is too large.",
+            ),
+            Msg::AliasTooLong => (
+                "Alias maksimal 40 karakter.",
+                "An alias can be at most 40 characters.",
+            ),
+            Msg::WalletNameTaken => (
+                "Nama kantong sudah dipakai.",
+                "That wallet name is already taken.",
+            ),
+            Msg::DefaultWalletBusy => (
+                "Kantong utama sedang diubah, coba lagi.",
+                "The main wallet is being changed, please try again.",
+            ),
+            Msg::DefaultWalletUndeletable => (
+                "Kantong utama tidak bisa dihapus.",
+                "The main wallet can't be deleted.",
+            ),
+            Msg::KeywordTooLong => (
+                "Keyword maksimal 40 karakter.",
+                "A keyword can be at most 40 characters.",
+            ),
+            Msg::CategoryNameRequired => {
+                ("Nama kategori wajib diisi.", "Category name is required.")
+            }
+            Msg::CategoryNameTooLong => (
+                "Nama kategori maksimal 50 karakter.",
+                "Category name can be at most 50 characters.",
+            ),
+            Msg::ColorFormat => (
+                "Warna harus berformat #RRGGBB.",
+                "Color must be in #RRGGBB format.",
+            ),
+            Msg::IconTooLong => ("Ikon terlalu panjang.", "Icon is too long."),
+            Msg::CategoryNameTaken => (
+                "Nama kategori sudah dipakai.",
+                "That category name is already taken.",
+            ),
+            Msg::CategoryKindLocked => (
+                "Jenis kategori tidak bisa diubah karena sudah dipakai transaksi.",
+                "The category type can't be changed because transactions already use it.",
+            ),
+            Msg::AmountNotPositive => (
+                "Jumlah harus lebih dari 0.",
+                "Amount must be greater than 0.",
+            ),
+            Msg::AmountTooLarge => (
+                "Jumlah maksimal Rp1.000.000.000.000.",
+                "Amount can be at most Rp1.000.000.000.000.",
+            ),
+            Msg::NoteTooLong => (
+                "Catatan maksimal 200 karakter.",
+                "Note can be at most 200 characters.",
+            ),
+            Msg::InvalidCategory => ("Kategori tidak valid.", "Invalid category."),
+            Msg::InvalidWallet => ("Kantong tidak valid.", "Invalid wallet."),
+            Msg::InvalidCursor => ("Cursor tidak valid.", "Invalid cursor."),
+            Msg::InvalidDateRange => ("Rentang tanggal tidak valid.", "Invalid date range."),
+            Msg::FromAfterTo => (
+                "Tanggal awal tidak boleh setelah tanggal akhir.",
+                "The start date can't be after the end date.",
+            ),
+            Msg::TooManyKeywords { .. } | Msg::KeywordInUse { .. } => return None,
+        };
+        Some(match lang {
+            Lang::Id => id,
+            Lang::En => en,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn renders_both_languages() {
+        assert_eq!(
+            Msg::AmountNotPositive.render(Lang::Id),
+            "Jumlah harus lebih dari 0."
+        );
+        assert_eq!(
+            Msg::AmountNotPositive.render(Lang::En),
+            "Amount must be greater than 0."
+        );
+        let m = Msg::KeywordInUse {
+            keyword: "kopi".into(),
+            category: "Makanan".into(),
+        };
+        assert_eq!(
+            m.render(Lang::Id),
+            "Keyword \"kopi\" sudah digunakan di kategori \"Makanan\"."
+        );
+        assert!(m.render(Lang::En).contains("\"Makanan\" category"));
+        assert_eq!(
+            Msg::TooManyKeywords { max: 30 }.render(Lang::Id),
+            "Maksimal 30 keyword per kategori."
+        );
+    }
+}

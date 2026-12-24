@@ -105,6 +105,10 @@ curl -k https://localhost:8443/healthz
 
 **Pemeriksaan kunci.** Saat start, backend mencocokkan kunci dengan *canary* di tabel `app_meta`. Kalau kunci salah, backend menolak start dengan pesan "DATA_ENCRYPTION_KEY / DATA_INDEX_KEY tidak cocok dengan database", jadi tidak ada akun ganda atau data yang tak terbaca. Kunci uji dan kunci berisi satu byte berulang juga ditolak.
 
+## Bahasa / Language
+
+Bot, pesan error API, dan ekspor Excel tersedia dalam Bahasa Indonesia (default) dan English. Akun baru mengikuti bahasa klien Telegram (`en`/`en-*` → English) atau bahasa browser saat login web; setelah itu ganti lewat `/bahasa` (alias `/language`) di bot atau `PATCH /api/me {"language": "en"}`. Semua perintah bot menerima nama Indonesia maupun Inggris (`/saldo` = `/balance`, `/hapus` = `/delete`, …), dan parser memahami `25k`, `5m`, `45 thousand` selain `25rb`/`5jt`.
+
 ## Install sebagai aplikasi (PWA)
 
 Dashboard bisa dipasang ke layar utama/desktop dan dibuka seperti aplikasi (tanpa bar browser). Syaratnya **HTTPS** (atau `http://localhost`): service worker dan install tidak jalan di alamat `http://` biasa, termasuk IP LAN seperti `http://192.168.x.x:5173`. Di produksi Caddy sudah memberi HTTPS.

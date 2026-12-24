@@ -15,11 +15,9 @@ use crate::{
         users::{self, TelegramIdentity},
     },
     error::AppError,
+    i18n::{bot::Text, Lang},
     state::AppState,
 };
-
-const NEED_START: &str = format::NEED_START;
-const TX_NOT_FOUND: &str = "Transaksi tidak ditemukan";
 
 fn identity(u: &TgUser) -> TelegramIdentity {
     TelegramIdentity {
@@ -27,7 +25,13 @@ fn identity(u: &TgUser) -> TelegramIdentity {
         first_name: u.first_name.clone(),
         last_name: u.last_name.clone(),
         username: u.username.clone(),
+        language_code: u.language_code.clone(),
     }
+}
+
+/// Language for someone without an account yet: their Telegram client language.
+fn guest_lang(u: &TgUser) -> Lang {
+    Lang::from_tag(u.language_code.as_deref())
 }
 
 /// Routes a de-duplicated update.
@@ -73,11 +77,11 @@ async fn handle_message(
                 .await
                 .map_err(app_err)?;
         let msg = if created {
-            format::welcome_new(&user.display_name)
+            format::welcome_new(user.language, &user.display_name)
         } else {
-            format::welcome_back(&user.display_name)
+            format::welcome_back(user.language, &user.display_name)
         };
-        send_with_dashboard_link(state, chat_id, &msg, user.id).await?;
+        send_with_dashboard_link(state, chat_id, &msg, user.id, user.language).await?;
         return Ok(());
     }
 
@@ -85,7 +89,10 @@ async fn handle_message(
         .await
         .map_err(app_err)?
     else {
-        state.bot.send_message(chat_id, NEED_START, None).await?;
+        state
+            .bot
+            .send_message(chat_id, Text::NeedStart.get(guest_lang(from)), None)
+            .await?;
         return Ok(());
     };
 
@@ -95,8 +102,9 @@ async fn handle_message(
                 send_with_dashboard_link(
                     state,
                     chat_id,
-                    "Ini link untuk membuka dashboard kamu.",
+                    Text::DashboardIntro.get(user.language),
                     user.id,
+                    user.language,
                 )
                 .await?;
             }
@@ -104,7 +112,7 @@ async fn handle_message(
             Some(Command::Help) | None => {
                 state
                     .bot
-                    .send_message(chat_id, format::HELP_TEXT, None)
+                    .send_message(chat_id, Text::Help.get(user.language), None)
                     .await?;
             }
             Some(Command::Saldo) => queries::saldo(state, &user, chat_id).await?,
@@ -117,6 +125,9 @@ async fn handle_message(
             Some(Command::Grup) => queries::grup(state, &user, chat_id).await?,
             Some(Command::Gajian(arg)) => {
                 queries::gajian(state, &user, chat_id, arg.as_deref()).await?
+            }
+            Some(Command::Bahasa(arg)) => {
+                queries::bahasa(state, &user, chat_id, arg.as_deref()).await?
             }
         }
         return Ok(());
@@ -133,6 +144,7 @@ async fn send_with_dashboard_link(
     chat_id: i64,
     msg: &str,
     user_id: i64,
+    lang: Lang,
 ) -> anyhow::Result<()> {
     let token = sessions::create_magic_link(&state.pool, user_id)
         .await
@@ -141,10 +153,10 @@ async fn send_with_dashboard_link(
     if keyboards::url_button_allowed(&url) {
         state
             .bot
-            .send_message(chat_id, msg, Some(keyboards::dashboard_button(&url)))
+            .send_message(chat_id, msg, Some(keyboards::dashboard_button(lang, &url)))
             .await?;
     } else {
-        let text = format!("{msg}{}", format::dashboard_link_suffix(&url));
+        let text = format!("{msg}{}", format::dashboard_link_suffix(lang, &url));
         state.bot.send_message(chat_id, &text, None).await?;
     }
     Ok(())
@@ -165,16 +177,18 @@ async fn handle_callback(state: &AppState, cb: CallbackQuery) -> anyhow::Result<
 
 /// Returns the optional toast text for `answer_callback`.
 async fn process_callback(state: &AppState, cb: &CallbackQuery) -> anyhow::Result<Option<String>> {
-    let Some(msg) = cb.message.as_ref() else {
-        return Ok(Some("Pesan tidak ditemukan".into()));
-    };
-    let (chat_id, message_id) = (msg.chat.id, msg.message_id);
     let Some(user) = users::find_by_telegram_id(&state.pool, &state.crypto, cb.from.id)
         .await
         .map_err(app_err)?
     else {
-        return Ok(Some(NEED_START.into()));
+        return Ok(Some(Text::NeedStart.get(guest_lang(&cb.from)).into()));
     };
+    let lang = user.language;
+    let Some(msg) = cb.message.as_ref() else {
+        return Ok(Some(Text::MessageNotFound.get(lang).into()));
+    };
+    let (chat_id, message_id) = (msg.chat.id, msg.message_id);
+    let tx_not_found = || Ok(Some(Text::TxNotFound.get(lang).to_string()));
     let Some(callback) = cb.data.as_deref().and_then(Callback::decode) else {
         return Ok(None);
     };
@@ -204,6 +218,9 @@ async fn process_callback(state: &AppState, cb: &CallbackQuery) -> anyhow::Resul
         Callback::SetGroup(gid) => {
             return queries::set_group(state, &user, (chat_id, message_id), gid).await;
         }
+        Callback::SetLang(l) => {
+            return queries::set_lang(state, &user, (chat_id, message_id), l).await;
+        }
         _ => {}
     }
     let tx_id = match callback {
@@ -216,16 +233,16 @@ async fn process_callback(state: &AppState, cb: &CallbackQuery) -> anyhow::Resul
         .await
         .map_err(app_err)?
     else {
-        return Ok(Some(TX_NOT_FOUND.into()));
+        return tx_not_found();
     };
     match groups::require_member(&state.pool, gid, user.id).await {
         Ok(_) => {}
-        Err(AppError::NotFound) => return Ok(Some(TX_NOT_FOUND.into())),
+        Err(AppError::NotFound) => return tx_not_found(),
         Err(e) => return Err(app_err(e)),
     }
     let tx = match transactions::get(&state.pool, &state.crypto, gid, tx_id).await {
         Ok(t) => t,
-        Err(AppError::NotFound) => return Ok(Some(TX_NOT_FOUND.into())),
+        Err(AppError::NotFound) => return tx_not_found(),
         Err(e) => return Err(app_err(e)),
     };
 
@@ -239,7 +256,11 @@ async fn process_callback(state: &AppState, cb: &CallbackQuery) -> anyhow::Resul
                 .edit_message(
                     chat_id,
                     message_id,
-                    &format!("🗑 Transaksi dihapus\n{}", format::compact_line(&tx)),
+                    &format!(
+                        "{}\n{}",
+                        Text::TxDeleted.get(lang),
+                        format::compact_line(lang, &tx)
+                    ),
                     None,
                 )
                 .await?;
@@ -249,12 +270,17 @@ async fn process_callback(state: &AppState, cb: &CallbackQuery) -> anyhow::Resul
             let kb =
                 keyboards::category_picker(&cats, tx.kind, |c| Callback::TxSetCategory(tx_id, c));
             if kb.is_empty() {
-                return Ok(Some("Belum ada kategori untuk jenis transaksi ini".into()));
+                return Ok(Some(Text::NoCategoriesForKind.get(lang).into()));
             }
-            let text = msg
-                .text
-                .clone()
-                .unwrap_or_else(|| format::card(format::recorded_header(tx.kind), None, &tx, None));
+            let text = msg.text.clone().unwrap_or_else(|| {
+                format::card(
+                    lang,
+                    format::recorded_header(lang, tx.kind),
+                    None,
+                    &tx,
+                    None,
+                )
+            });
             state
                 .bot
                 .edit_message(chat_id, message_id, &text, Some(kb))
@@ -271,9 +297,9 @@ async fn process_callback(state: &AppState, cb: &CallbackQuery) -> anyhow::Resul
                 {
                     Ok(t) => t,
                     Err(AppError::Validation(_)) => {
-                        return Ok(Some("Kategori itu tidak bisa dipakai".into()))
+                        return Ok(Some(Text::CategoryUnusable.get(lang).into()))
                     }
-                    Err(AppError::NotFound) => return Ok(Some(TX_NOT_FOUND.into())),
+                    Err(AppError::NotFound) => return tx_not_found(),
                     Err(e) => return Err(app_err(e)),
                 };
             state
@@ -281,8 +307,8 @@ async fn process_callback(state: &AppState, cb: &CallbackQuery) -> anyhow::Resul
                 .edit_message(
                     chat_id,
                     message_id,
-                    &format::card("✅ Kategori diperbarui", None, &updated, None),
-                    Some(keyboards::tx_actions(tx_id)),
+                    &format::card(lang, Text::CategoryUpdated.get(lang), None, &updated, None),
+                    Some(keyboards::tx_actions(lang, tx_id)),
                 )
                 .await?;
         }

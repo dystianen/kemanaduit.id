@@ -17,6 +17,7 @@ use crate::{
     },
     error::{AppError, AppResult},
     export::{self, xlsx, ActiveFilters, ExportOptions, ExportSummary},
+    i18n::{Lang, Msg},
     state::AppState,
 };
 
@@ -101,10 +102,14 @@ pub async fn delete(
 }
 
 /// Name for a filter id; an id outside the group (no rows can match) is shown as such.
-fn label_or_unknown<T>(r: AppResult<T>, name: impl FnOnce(T) -> String) -> AppResult<String> {
+fn label_or_unknown<T>(
+    lang: Lang,
+    r: AppResult<T>,
+    name: impl FnOnce(T) -> String,
+) -> AppResult<String> {
     match r {
         Ok(v) => Ok(name(v)),
-        Err(AppError::NotFound) => Ok("(tidak dikenal)".to_string()),
+        Err(AppError::NotFound) => Ok(export::labels(lang).unknown.to_string()),
         Err(e) => Err(e),
     }
 }
@@ -120,12 +125,11 @@ pub async fn export(
     groups::require_member(&state.pool, gid, cu.user.id).await?;
     if let (Some(from), Some(to)) = (filter.from, filter.to) {
         if from > to {
-            return Err(AppError::Validation(
-                "Tanggal awal tidak boleh setelah tanggal akhir.".into(),
-            ));
+            return Err(AppError::Validation(Msg::FromAfterTo));
         }
     }
     let shared = !groups::is_personal(&state.pool, gid).await?;
+    let lang = cu.user.language;
 
     let mut active = ActiveFilters {
         kind: filter.kind,
@@ -134,18 +138,20 @@ pub async fn export(
     };
     if let Some(id) = filter.category_id {
         let r = categories::get(&state.pool, gid, id).await;
-        active.category = Some(label_or_unknown(r, |c| c.name)?);
+        active.category = Some(label_or_unknown(lang, r, |c| c.name)?);
     }
     if let Some(id) = filter.wallet_id {
         let r = wallets::get(&state.pool, gid, id).await;
-        active.wallet = Some(label_or_unknown(r, |w| w.name)?);
+        active.wallet = Some(label_or_unknown(lang, r, |w| w.name)?);
     }
     if let Some(uid) = filter.created_by {
         let members = groups::list_members(&state.pool, &state.crypto, gid).await?;
         let found = members.into_iter().find(|m| m.user_id == uid);
-        active.created_by = Some(label_or_unknown(found.ok_or(AppError::NotFound), |m| {
-            m.display_name
-        })?);
+        active.created_by = Some(label_or_unknown(
+            lang,
+            found.ok_or(AppError::NotFound),
+            |m| m.display_name,
+        )?);
     }
 
     let mut txs = transactions::list_for_export(
@@ -164,12 +170,13 @@ pub async fn export(
         truncated,
         from: filter.from,
         to: filter.to,
-        filters: export::describe_filters(&active),
+        filters: export::describe_filters(lang, &active),
         generated_at: (state.clock)(),
         timezone: cu.user.timezone.clone(),
+        lang,
     };
     let bytes = tokio::task::spawn_blocking(move || {
-        let summary = ExportSummary::from_rows(&txs);
+        let summary = ExportSummary::from_rows(&txs, lang);
         xlsx::build_workbook(&txs, &summary, &opts)
     })
     .await
@@ -177,7 +184,7 @@ pub async fn export(
 
     let disposition = format!(
         "attachment; filename=\"{}\"",
-        export::filename(filter.from, filter.to)
+        export::filename(lang, filter.from, filter.to)
     );
     Ok((
         [

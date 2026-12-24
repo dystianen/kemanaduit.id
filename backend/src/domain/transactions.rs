@@ -11,6 +11,7 @@ use super::{
 use crate::{
     crypto::Crypto,
     error::{AppError, AppResult},
+    i18n::Msg,
     util::new_short_id,
 };
 
@@ -175,12 +176,10 @@ pub const MAX_AMOUNT: i64 = 1_000_000_000_000;
 
 fn validate_amount(amount: i64) -> AppResult<()> {
     if amount <= 0 {
-        return Err(AppError::Validation("Jumlah harus lebih dari 0.".into()));
+        return Err(AppError::Validation(Msg::AmountNotPositive));
     }
     if amount > MAX_AMOUNT {
-        return Err(AppError::Validation(
-            "Jumlah maksimal Rp1.000.000.000.000.".into(),
-        ));
+        return Err(AppError::Validation(Msg::AmountTooLarge));
     }
     Ok(())
 }
@@ -188,9 +187,7 @@ fn validate_amount(amount: i64) -> AppResult<()> {
 fn clean_note(note: &str) -> AppResult<String> {
     let note = note.trim();
     if note.chars().count() > NOTE_MAX_CHARS {
-        return Err(AppError::Validation(
-            "Catatan maksimal 200 karakter.".into(),
-        ));
+        return Err(AppError::Validation(Msg::NoteTooLong));
     }
     Ok(note.to_string())
 }
@@ -199,9 +196,7 @@ fn clean_note(note: &str) -> AppResult<String> {
 async fn check_category(conn: &mut PgConnection, gid: i64, id: i64, kind: TxKind) -> AppResult<()> {
     match categories::get_conn(conn, gid, id).await {
         Ok(c) if c.kind == kind => Ok(()),
-        Ok(_) | Err(AppError::NotFound) => {
-            Err(AppError::Validation("Kategori tidak valid.".into()))
-        }
+        Ok(_) | Err(AppError::NotFound) => Err(AppError::Validation(Msg::InvalidCategory)),
         Err(e) => Err(e),
     }
 }
@@ -209,7 +204,7 @@ async fn check_category(conn: &mut PgConnection, gid: i64, id: i64, kind: TxKind
 async fn check_wallet(conn: &mut PgConnection, gid: i64, id: i64) -> AppResult<()> {
     match wallets::get_conn(conn, gid, id).await {
         Ok(_) => Ok(()),
-        Err(AppError::NotFound) => Err(AppError::Validation("Kantong tidak valid.".into())),
+        Err(AppError::NotFound) => Err(AppError::Validation(Msg::InvalidWallet)),
         Err(e) => Err(e),
     }
 }
@@ -309,7 +304,7 @@ pub async fn latest_by_user(
 }
 
 fn invalid_cursor() -> AppError {
-    AppError::Validation("Cursor tidak valid.".into())
+    AppError::Validation(Msg::InvalidCursor)
 }
 
 fn parse_cursor(s: &str) -> AppResult<(NaiveDate, i64)> {

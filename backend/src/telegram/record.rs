@@ -18,6 +18,7 @@ use crate::{
         wallets,
     },
     error::AppError,
+    i18n::{bot::Text, Lang},
     parser::{learnable_keyword, parse_message, ParseContext, ParseOutcome, ParsedTx},
     state::AppState,
 };
@@ -115,7 +116,7 @@ pub async fn handle_text(
     if saved.is_empty() && prompts_to_send.is_empty() {
         state
             .bot
-            .send_message(chat_id, format::NO_AMOUNT, None)
+            .send_message(chat_id, Text::NoAmount.get(user.language), None)
             .await?;
         return Ok(());
     }
@@ -125,15 +126,22 @@ pub async fn handle_text(
         let totals = reports::totals(&state.pool, gid, today, today)
             .await
             .map_err(app_err)?;
-        let mut text = format::recorded(&saved, totals.income, totals.expense, group.as_deref());
-        text.push_str(&format::skipped_line(&skipped));
-        let kb = (saved.len() == 1).then(|| keyboards::tx_actions(saved[0].id));
+        let lang = user.language;
+        let mut text = format::recorded(
+            lang,
+            &saved,
+            totals.income,
+            totals.expense,
+            group.as_deref(),
+        );
+        text.push_str(&format::skipped_line(lang, &skipped));
+        let kb = (saved.len() == 1).then(|| keyboards::tx_actions(lang, saved[0].id));
         state.bot.send_message(chat_id, &text, kb).await?;
     }
     if !prompts_to_send.is_empty() {
         let cats = categories::list(&state.pool, gid).await.map_err(app_err)?;
         for (id, p) in prompts_to_send {
-            let text = format::category_prompt(group.as_deref(), &p.note, p.amount);
+            let text = format::category_prompt(user.language, group.as_deref(), &p.note, p.amount);
             let kb = keyboards::category_picker(&cats, p.kind, |c| Callback::PromptCategory(id, c));
             state.bot.send_message(chat_id, &text, Some(kb)).await?;
         }
@@ -142,7 +150,10 @@ pub async fn handle_text(
 }
 
 const PROMPT_TTL_HOURS: i64 = 24;
-const PROMPT_EXPIRED: &str = "Pertanyaan ini sudah kedaluwarsa. Kirim ulang transaksinya ya.";
+
+fn prompt_expired(lang: Lang) -> anyhow::Result<Option<String>> {
+    Ok(Some(Text::PromptExpired.get(lang).to_string()))
+}
 
 /// Payload of a category prompt: the parsed item plus the message date.
 #[derive(Serialize, Deserialize)]
@@ -200,9 +211,10 @@ pub async fn handle_prompt_category(
     category_id: i64,
     now: DateTime<Utc>,
 ) -> anyhow::Result<Option<String>> {
+    let lang = user.language;
     let Some(prompt) = take_live_prompt(state, user, prompt_id, PromptKind::Category, now).await?
     else {
-        return Ok(Some(PROMPT_EXPIRED.into()));
+        return prompt_expired(lang);
     };
     let gid = prompt.group_id;
     let (p, occurred_on) = match serde_json::from_value(prompt.payload) {
@@ -210,7 +222,7 @@ pub async fn handle_prompt_category(
         Ok(StoredCategoryPayload::Legacy(p)) => (p, today_in(&user.timezone, now)),
         Err(e) => {
             tracing::warn!(prompt_id, error = %e, "malformed category prompt payload");
-            return Ok(Some(PROMPT_EXPIRED.into()));
+            return prompt_expired(lang);
         }
     };
     let tx = match transactions::create(
@@ -231,10 +243,16 @@ pub async fn handle_prompt_category(
     .await
     {
         Ok(t) => t,
-        Err(AppError::Validation(msg)) => return Ok(Some(msg)),
+        Err(AppError::Validation(msg)) => return Ok(Some(msg.render(lang))),
         Err(e) => return Err(app_err(e)),
     };
-    let line = format::card(format::recorded_header(tx.kind), None, &tx, None);
+    let line = format::card(
+        lang,
+        format::recorded_header(lang, tx.kind),
+        None,
+        &tx,
+        None,
+    );
 
     let cats = categories::list(&state.pool, gid).await.map_err(app_err)?;
     let wals = wallets::refs(&state.pool, gid).await.map_err(app_err)?;
@@ -253,7 +271,7 @@ pub async fn handle_prompt_category(
                 chat_id,
                 message_id,
                 &line,
-                Some(keyboards::tx_actions(tx.id)),
+                Some(keyboards::tx_actions(lang, tx.id)),
             )
             .await?;
         return Ok(None);
@@ -263,8 +281,8 @@ pub async fn handle_prompt_category(
         .iter()
         .find(|c| c.id == category_id)
         .map(|c| c.name.as_str())
-        .unwrap_or("kategori ini");
-    let text = format::keyword_question(&line, &keyword, cat_name);
+        .unwrap_or(Text::ThisCategory.get(lang));
+    let text = format::keyword_question(lang, &line, &keyword, cat_name);
     let payload = serde_json::to_value(KeywordPayload {
         category_id,
         keyword,
@@ -282,19 +300,19 @@ pub async fn handle_prompt_category(
     .map_err(app_err)?;
     state
         .bot
-        .edit_message(chat_id, message_id, &text, Some(learn_keyboard(kid)))
+        .edit_message(chat_id, message_id, &text, Some(learn_keyboard(lang, kid)))
         .await?;
     Ok(None)
 }
 
-fn learn_keyboard(prompt_id: i64) -> Keyboard {
+fn learn_keyboard(lang: Lang, prompt_id: i64) -> Keyboard {
     vec![vec![
         InlineButton::Callback {
-            text: "Ya, ingat".into(),
+            text: Text::BtnRemember.get(lang).into(),
             data: Callback::LearnKeyword(prompt_id, true).encode(),
         },
         InlineButton::Callback {
-            text: "Tidak usah".into(),
+            text: Text::BtnDontRemember.get(lang).into(),
             data: Callback::LearnKeyword(prompt_id, false).encode(),
         },
     ]]
@@ -309,31 +327,38 @@ pub async fn handle_learn_keyword(
     yes: bool,
     now: DateTime<Utc>,
 ) -> anyhow::Result<Option<String>> {
+    let lang = user.language;
     let Some(prompt) = take_live_prompt(state, user, prompt_id, PromptKind::Keyword, now).await?
     else {
-        return Ok(Some(PROMPT_EXPIRED.into()));
+        return prompt_expired(lang);
     };
     let gid = prompt.group_id;
     let k: KeywordPayload = match serde_json::from_value(prompt.payload) {
         Ok(k) => k,
         Err(e) => {
             tracing::warn!(prompt_id, error = %e, "malformed keyword prompt payload");
-            return Ok(Some(PROMPT_EXPIRED.into()));
+            return prompt_expired(lang);
         }
     };
-    let actions = || Some(keyboards::tx_actions(k.tx_id));
+    let actions = || Some(keyboards::tx_actions(lang, k.tx_id));
     let tx = match transactions::get(&state.pool, &state.crypto, gid, k.tx_id).await {
         Ok(t) => t,
         Err(AppError::NotFound) => {
             state
                 .bot
-                .edit_message(chat_id, message_id, "Transaksi tidak ditemukan", None)
+                .edit_message(chat_id, message_id, Text::TxNotFound.get(lang), None)
                 .await?;
-            return Ok(Some("Transaksi tidak ditemukan".into()));
+            return Ok(Some(Text::TxNotFound.get(lang).into()));
         }
         Err(e) => return Err(app_err(e)),
     };
-    let line = format::card(format::recorded_header(tx.kind), None, &tx, None);
+    let line = format::card(
+        lang,
+        format::recorded_header(lang, tx.kind),
+        None,
+        &tx,
+        None,
+    );
     if !yes {
         state
             .bot
@@ -347,7 +372,7 @@ pub async fn handle_learn_keyword(
                 .await
                 .map_err(app_err)?
                 .name;
-            let text = format::keyword_learned(&line, &k.keyword, &name);
+            let text = format::keyword_learned(lang, &line, &k.keyword, &name);
             state
                 .bot
                 .edit_message(chat_id, message_id, &text, actions())
@@ -359,14 +384,14 @@ pub async fn handle_learn_keyword(
                 .bot
                 .edit_message(chat_id, message_id, &line, actions())
                 .await?;
-            Ok(Some(msg))
+            Ok(Some(msg.render(lang)))
         }
         Err(AppError::NotFound) => {
             state
                 .bot
                 .edit_message(chat_id, message_id, &line, actions())
                 .await?;
-            Ok(Some("Kategori tidak ditemukan".into()))
+            Ok(Some(Text::CategoryNotFound.get(lang).into()))
         }
         Err(e) => Err(app_err(e)),
     }

@@ -4,6 +4,7 @@ use sqlx::{FromRow, PgConnection, PgPool};
 use super::types::WalletKind;
 use crate::{
     error::{AppError, AppResult},
+    i18n::Msg,
     parser::WalletRef,
 };
 
@@ -84,21 +85,19 @@ pub const MAX_ALIAS_CHARS: usize = 40;
 fn clean(input: &WalletInput) -> AppResult<Clean> {
     let name = input.name.trim().to_string();
     if name.is_empty() {
-        return Err(AppError::Validation("Nama kantong wajib diisi.".into()));
+        return Err(AppError::Validation(Msg::WalletNameRequired));
     }
     if name.chars().count() > MAX_NAME_CHARS {
-        return Err(AppError::Validation(
-            "Nama kantong maksimal 50 karakter.".into(),
-        ));
+        return Err(AppError::Validation(Msg::WalletNameTooLong));
     }
     if input.initial_balance.unsigned_abs() > MAX_INITIAL_BALANCE.unsigned_abs() {
-        return Err(AppError::Validation("Saldo awal terlalu besar.".into()));
+        return Err(AppError::Validation(Msg::InitialBalanceTooLarge));
     }
     let mut aliases: Vec<String> = Vec::new();
     for a in &input.aliases {
         let a = a.trim().to_lowercase();
         if a.chars().count() > MAX_ALIAS_CHARS {
-            return Err(AppError::Validation("Alias maksimal 40 karakter.".into()));
+            return Err(AppError::Validation(Msg::AliasTooLong));
         }
         if !a.is_empty() && !aliases.contains(&a) {
             aliases.push(a);
@@ -111,12 +110,8 @@ fn map_unique(e: sqlx::Error) -> AppError {
     if let sqlx::Error::Database(db) = &e {
         if db.code().as_deref() == Some("23505") {
             match db.constraint() {
-                Some("wallets_name_uq") => {
-                    return AppError::Validation("Nama kantong sudah dipakai.".into())
-                }
-                Some("wallets_default_uq") => {
-                    return AppError::Validation("Kantong utama sedang diubah, coba lagi.".into())
-                }
+                Some("wallets_name_uq") => return AppError::Validation(Msg::WalletNameTaken),
+                Some("wallets_default_uq") => return AppError::Validation(Msg::DefaultWalletBusy),
                 _ => {}
             }
         }
@@ -222,9 +217,7 @@ pub async fn delete(pool: &PgPool, gid: i64, id: i64) -> AppResult<()> {
     .fetch_one(&mut *tx)
     .await?;
     if is_default {
-        return Err(AppError::Validation(
-            "Kantong utama tidak bisa dihapus.".into(),
-        ));
+        return Err(AppError::Validation(Msg::DefaultWalletUndeletable));
     }
     sqlx::query(
         "UPDATE transactions SET wallet_id = \

@@ -188,6 +188,7 @@ impl TestApp {
             first_name: name.to_string(),
             last_name: None,
             username: Some(format!("{}_tg", name.to_lowercase())),
+            language_code: None,
         };
         let (user, _) = users::upsert_from_telegram(
             &self.pool,

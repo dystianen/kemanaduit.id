@@ -98,6 +98,25 @@ async fn telegram_login_creates_user_and_sets_cookie(pool: PgPool) {
 }
 
 #[sqlx::test(migrations = "./migrations")]
+async fn telegram_login_language_is_not_part_of_the_signature(pool: PgPool) {
+    let app = TestApp::new(pool).await;
+    let mut payload = valid_payload(now());
+    payload["language"] = json!("en-US");
+    let (status, body) = app
+        .request(Method::POST, "/api/auth/telegram", Some(payload), None)
+        .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["language"], "en");
+    // Existing account: the language is not overwritten.
+    let mut payload = valid_payload(now());
+    payload["language"] = json!("id");
+    let (_, body) = app
+        .request(Method::POST, "/api/auth/telegram", Some(payload), None)
+        .await;
+    assert_eq!(body["language"], "en");
+}
+
+#[sqlx::test(migrations = "./migrations")]
 async fn cookie_is_secure_when_configured(pool: PgPool) {
     let mut config = Config::for_tests("postgres://unused");
     config.cookie_secure = true;

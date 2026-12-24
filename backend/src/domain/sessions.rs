@@ -2,6 +2,7 @@ use sqlx::PgPool;
 
 use crate::{
     error::{AppError, AppResult},
+    i18n::Lang,
     util::{random_token, sha256_hex},
 };
 
@@ -32,6 +33,18 @@ pub async fn user_for_token(pool: &PgPool, token: &str) -> AppResult<Option<i64>
     .fetch_optional(pool)
     .await?;
     Ok(id)
+}
+
+/// Language of the session's user; `None` when the token is unknown or expired.
+pub async fn language_for_token(pool: &PgPool, token: &str) -> AppResult<Option<Lang>> {
+    let lang: Option<String> = sqlx::query_scalar(
+        "SELECT u.language FROM sessions s JOIN users u ON u.id = s.user_id \
+         WHERE s.token_hash = $1 AND s.expires_at > now()",
+    )
+    .bind(sha256_hex(token))
+    .fetch_optional(pool)
+    .await?;
+    Ok(lang.and_then(|l| l.parse().ok()))
 }
 
 pub async fn delete(pool: &PgPool, token: &str) -> AppResult<()> {

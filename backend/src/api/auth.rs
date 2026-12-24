@@ -20,6 +20,7 @@ use crate::{
         users::{self, TelegramIdentity, User},
     },
     error::{AppError, AppResult},
+    i18n::Msg,
     state::AppState,
     telegram::login::verify_login_widget,
 };
@@ -72,8 +73,13 @@ fn stringify_payload(obj: serde_json::Map<String, Value>) -> Option<BTreeMap<Str
 
 pub async fn telegram(
     State(state): State<AppState>,
-    ApiJson(body): ApiJson<serde_json::Map<String, Value>>,
+    ApiJson(mut body): ApiJson<serde_json::Map<String, Value>>,
 ) -> AppResult<Response> {
+    // `language` is ours (browser language), not part of the signed widget payload.
+    let language = match body.remove("language") {
+        Some(Value::String(l)) => Some(l),
+        _ => None,
+    };
     let fields = stringify_payload(body).ok_or(AppError::Unauthorized)?;
     if state.config.bot_token.is_empty()
         || !verify_login_widget(&fields, &state.config.bot_token, now_unix())
@@ -94,6 +100,7 @@ pub async fn telegram(
         first_name,
         last_name: fields.get("last_name").cloned(),
         username: fields.get("username").cloned(),
+        language_code: language,
     };
     let (user, _) = users::upsert_from_telegram(&state.pool, &state.crypto, &identity).await?;
     login_response(&state, &user).await
@@ -117,6 +124,9 @@ pub async fn magic(
 pub struct DevLoginBody {
     telegram_id: i64,
     name: String,
+    /// Browser language (e.g. `"en-US"`); only used when the account is created.
+    #[serde(default)]
+    language: Option<String>,
 }
 
 pub async fn dev_login(
@@ -129,13 +139,14 @@ pub async fn dev_login(
     }
     let name = body.name.trim();
     if name.is_empty() {
-        return Err(AppError::Validation("Nama tidak boleh kosong.".into()));
+        return Err(AppError::Validation(Msg::NameRequired));
     }
     let identity = TelegramIdentity {
         id: body.telegram_id,
         first_name: name.to_string(),
         last_name: None,
         username: None,
+        language_code: body.language,
     };
     let (user, _) = users::upsert_from_telegram(&state.pool, &state.crypto, &identity).await?;
     login_response(&state, &user).await

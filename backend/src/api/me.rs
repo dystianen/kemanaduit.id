@@ -9,7 +9,8 @@ use crate::{
         groups,
         users::{self, ProfilePatch, User},
     },
-    error::AppResult,
+    error::{AppError, AppResult},
+    i18n::{Lang, Msg},
     state::AppState,
 };
 
@@ -23,6 +24,7 @@ pub async fn build_me(pool: &PgPool, user: &User) -> AppResult<Value> {
         "timezone": user.timezone,
         "period_start_day": user.period_start_day,
         "active_group_id": user.active_group_id,
+        "language": user.language,
         "groups": groups,
     }))
 }
@@ -36,6 +38,8 @@ pub struct PatchMe {
     display_name: Option<String>,
     timezone: Option<String>,
     period_start_day: Option<i16>,
+    /// `"id"` or `"en"`; anything else → 422.
+    language: Option<String>,
 }
 
 pub async fn patch_me(
@@ -43,6 +47,11 @@ pub async fn patch_me(
     cu: CurrentUser,
     ApiJson(body): ApiJson<PatchMe>,
 ) -> AppResult<Json<Value>> {
+    let language = body
+        .language
+        .map(|l| l.parse::<Lang>())
+        .transpose()
+        .map_err(|_| AppError::Validation(Msg::UnknownLanguage))?;
     let user = users::update_profile(
         &state.pool,
         &state.crypto,
@@ -51,6 +60,7 @@ pub async fn patch_me(
             display_name: body.display_name,
             timezone: body.timezone,
             period_start_day: body.period_start_day,
+            language,
         },
     )
     .await?;

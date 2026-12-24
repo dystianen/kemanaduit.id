@@ -56,6 +56,39 @@ text_enum!(TxKind { Income => "income", Expense => "expense" });
 text_enum!(WalletKind { Cash => "cash", Bank => "bank", Ewallet => "ewallet", Other => "other" });
 text_enum!(Role { Owner => "owner", Member => "member" });
 text_enum!(Source { Telegram => "telegram", Web => "web" });
+text_enum!(Lang { Id => "id", En => "en" });
+
+// The enum comes from `text_enum!`, so `#[derive(Default)]` is not available.
+#[allow(clippy::derivable_impls)]
+impl Default for Lang {
+    fn default() -> Self {
+        Lang::Id
+    }
+}
+
+impl Lang {
+    /// Maps a BCP-47-ish tag (Telegram `language_code`, browser language):
+    /// `"en"` or `"en-*"` → English, anything else (or nothing) → Indonesian.
+    pub fn from_tag(tag: Option<&str>) -> Lang {
+        Self::from_tag_strict(tag.unwrap_or("")).unwrap_or(Lang::Id)
+    }
+
+    /// `Some(En)` for `en`/`en-*`, `Some(Id)` for `id`/`id-*`/`in` (legacy
+    /// code), otherwise `None`.
+    pub fn from_tag_strict(tag: &str) -> Option<Lang> {
+        let primary = tag
+            .trim()
+            .split(['-', '_'])
+            .next()
+            .unwrap_or("")
+            .to_ascii_lowercase();
+        match primary.as_str() {
+            "en" => Some(Lang::En),
+            "id" | "in" => Some(Lang::Id),
+            _ => None,
+        }
+    }
+}
 
 #[cfg(test)]
 mod tests {
@@ -74,5 +107,24 @@ mod tests {
             serde_json::from_str::<TxKind>("\"expense\"").unwrap(),
             TxKind::Expense
         );
+    }
+
+    #[test]
+    fn lang_parse() {
+        assert_eq!("id".parse::<Lang>(), Ok(Lang::Id));
+        assert_eq!("en".parse::<Lang>(), Ok(Lang::En));
+        assert!("EN".parse::<Lang>().is_err());
+        assert!("fr".parse::<Lang>().is_err());
+        assert_eq!(Lang::En.as_str(), "en");
+        assert_eq!(serde_json::to_string(&Lang::Id).unwrap(), "\"id\"");
+        assert_eq!(serde_json::from_str::<Lang>("\"en\"").unwrap(), Lang::En);
+        assert_eq!(Lang::default(), Lang::Id);
+        assert_eq!(Lang::from_tag(Some("en")), Lang::En);
+        assert_eq!(Lang::from_tag(Some("en-US")), Lang::En);
+        assert_eq!(Lang::from_tag(Some("EN-gb")), Lang::En);
+        assert_eq!(Lang::from_tag(Some("id")), Lang::Id);
+        assert_eq!(Lang::from_tag(Some("ru")), Lang::Id);
+        assert_eq!(Lang::from_tag(Some("eng")), Lang::Id);
+        assert_eq!(Lang::from_tag(None), Lang::Id);
     }
 }

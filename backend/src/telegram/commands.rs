@@ -13,9 +13,13 @@ pub enum Command {
     Grup,
     /// `/gajian` (None = show) or `/gajian <arg>` (raw argument).
     Gajian(Option<String>),
+    /// `/bahasa` / `/language` (None = show the picker) or with an argument.
+    Bahasa(Option<String>),
 }
 
 /// Parses `/cmd`, `/cmd@AnyBot`, with arguments for `/hapus` and `/edit`.
+/// Indonesian and English names both work, whatever the user's language
+/// (`/saldo` = `/balance`, `/hari` = `/today`, …).
 /// Unknown commands and missing arguments yield `None`.
 pub fn parse(text: &str) -> Option<Command> {
     let text = text.trim();
@@ -29,16 +33,19 @@ pub fn parse(text: &str) -> Option<Command> {
         "start" => Some(Command::Start),
         "help" => Some(Command::Help),
         "dashboard" => Some(Command::Dashboard),
-        "saldo" => Some(Command::Saldo),
-        "hari" => Some(Command::Hari),
-        "minggu" => Some(Command::Minggu),
-        "bulan" => Some(Command::Bulan),
+        "saldo" | "balance" => Some(Command::Saldo),
+        "hari" | "today" => Some(Command::Hari),
+        "minggu" | "week" => Some(Command::Minggu),
+        "bulan" | "month" => Some(Command::Bulan),
         "undo" => Some(Command::Undo),
-        "grup" => Some(Command::Grup),
-        "gajian" => Some(Command::Gajian(
+        "grup" | "group" => Some(Command::Grup),
+        "gajian" | "payday" => Some(Command::Gajian(
             (!args.is_empty()).then(|| args.to_string()),
         )),
-        "hapus" => {
+        "bahasa" | "language" => Some(Command::Bahasa(
+            (!args.is_empty()).then(|| args.to_string()),
+        )),
+        "hapus" | "delete" => {
             let id = args.split_whitespace().next()?;
             Some(Command::Hapus(id.to_string()))
         }
@@ -76,6 +83,35 @@ mod tests {
         assert_eq!(
             parse("/gajian akhir bulan"),
             Some(Command::Gajian(Some("akhir bulan".into())))
+        );
+    }
+
+    #[test]
+    fn english_aliases() {
+        assert_eq!(parse("/balance"), Some(Command::Saldo));
+        assert_eq!(parse("/today"), Some(Command::Hari));
+        assert_eq!(parse("/week"), Some(Command::Minggu));
+        assert_eq!(parse("/month@CashBot"), Some(Command::Bulan));
+        assert_eq!(parse("/group"), Some(Command::Grup));
+        assert_eq!(parse("/delete k3d9a"), Some(Command::Hapus("k3d9a".into())));
+        assert_eq!(
+            parse("/payday end"),
+            Some(Command::Gajian(Some("end".into())))
+        );
+        assert_eq!(parse("/delete"), None);
+    }
+
+    #[test]
+    fn parses_language() {
+        assert_eq!(parse("/bahasa"), Some(Command::Bahasa(None)));
+        assert_eq!(parse("/language"), Some(Command::Bahasa(None)));
+        assert_eq!(
+            parse("/bahasa en"),
+            Some(Command::Bahasa(Some("en".into())))
+        );
+        assert_eq!(
+            parse("/Language@CashBot id"),
+            Some(Command::Bahasa(Some("id".into())))
         );
     }
 

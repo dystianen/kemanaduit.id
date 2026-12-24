@@ -5,6 +5,7 @@ use super::seed;
 use crate::{
     crypto::{Crypto, CryptoError},
     error::{AppError, AppResult},
+    i18n::{Lang, Msg},
 };
 
 #[derive(Debug, Clone)]
@@ -16,14 +17,18 @@ pub struct User {
     pub timezone: String,
     pub period_start_day: i16,
     pub active_group_id: i64,
+    pub language: Lang,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct TelegramIdentity {
     pub id: i64,
     pub first_name: String,
     pub last_name: Option<String>,
     pub username: Option<String>,
+    /// Telegram `language_code` (or the browser language on web sign-in).
+    /// Only used when the account is created; see [`Lang::from_tag`].
+    pub language_code: Option<String>,
 }
 
 #[derive(Debug, Default, Clone)]
@@ -31,6 +36,7 @@ pub struct ProfilePatch {
     pub display_name: Option<String>,
     pub timezone: Option<String>,
     pub period_start_day: Option<i16>,
+    pub language: Option<Lang>,
 }
 
 #[derive(FromRow)]
@@ -42,6 +48,7 @@ struct UserRow {
     timezone: String,
     period_start_day: i16,
     active_group_id: Option<i64>,
+    language: String,
 }
 
 pub(crate) fn decrypt_err(e: CryptoError) -> AppError {
@@ -77,12 +84,13 @@ impl UserRow {
             timezone: self.timezone,
             period_start_day: self.period_start_day,
             active_group_id,
+            language: self.language.parse().unwrap_or_default(),
         })
     }
 }
 
 const USER_COLS: &str = "id, display_name_enc, telegram_id_enc, telegram_username_enc, timezone, \
-                         period_start_day, active_group_id";
+                         period_start_day, active_group_id, language";
 
 const TELEGRAM_ID_DOMAIN: &str = "telegram_id";
 
@@ -139,13 +147,14 @@ pub async fn upsert_from_telegram(
 
     let user_id: Option<i64> = sqlx::query_scalar(
         "INSERT INTO users (display_name_enc, telegram_id_enc, telegram_id_idx, \
-         telegram_username_enc) VALUES ($1, $2, $3, $4) \
+         telegram_username_enc, language) VALUES ($1, $2, $3, $4, $5) \
          ON CONFLICT (telegram_id_idx) DO NOTHING RETURNING id",
     )
     .bind(crypto.encrypt(&display_name_of(identity)))
     .bind(crypto.encrypt(&identity.id.to_string()))
     .bind(&idx)
     .bind(identity.username.as_deref().map(|u| crypto.encrypt(u)))
+    .bind(Lang::from_tag(identity.language_code.as_deref()).as_str())
     .fetch_optional(&mut *tx)
     .await?;
     let Some(user_id) = user_id else {
@@ -169,7 +178,12 @@ pub async fn upsert_from_telegram(
         .bind(user_id)
         .execute(&mut *tx)
         .await?;
-    seed::seed_group(&mut tx, group_id).await?;
+    seed::seed_group(
+        &mut tx,
+        group_id,
+        Lang::from_tag(identity.language_code.as_deref()),
+    )
+    .await?;
     sqlx::query("UPDATE users SET active_group_id = $2 WHERE id = $1")
         .bind(user_id)
         .bind(group_id)
@@ -208,33 +222,31 @@ pub async fn update_profile(
     let name = patch.display_name.map(|n| n.trim().to_string());
     if let Some(n) = &name {
         if n.is_empty() || n.chars().count() > 64 {
-            return Err(AppError::Validation(
-                "Nama harus 1 sampai 64 karakter.".into(),
-            ));
+            return Err(AppError::Validation(Msg::DisplayNameLength));
         }
     }
     if let Some(tz) = &patch.timezone {
         if tz.parse::<Tz>().is_err() {
-            return Err(AppError::Validation("Zona waktu tidak dikenal.".into()));
+            return Err(AppError::Validation(Msg::UnknownTimezone));
         }
     }
     if let Some(d) = patch.period_start_day {
         if !(1..=31).contains(&d) {
-            return Err(AppError::Validation(
-                "Tanggal awal periode harus 1–31.".into(),
-            ));
+            return Err(AppError::Validation(Msg::PeriodStartDay));
         }
     }
     let row: UserRow = sqlx::query_as(&format!(
         "UPDATE users SET display_name_enc = COALESCE($2, display_name_enc), \
          timezone = COALESCE($3, timezone), \
-         period_start_day = COALESCE($4, period_start_day) \
+         period_start_day = COALESCE($4, period_start_day), \
+         language = COALESCE($5, language) \
          WHERE id = $1 RETURNING {USER_COLS}"
     ))
     .bind(id)
     .bind(name.as_deref().map(|n| crypto.encrypt(n)))
     .bind(patch.timezone)
     .bind(patch.period_start_day)
+    .bind(patch.language.map(|l| l.as_str()))
     .fetch_one(pool)
     .await?;
     row.into_user(crypto)

@@ -143,6 +143,7 @@ async fn identity_migration_encrypts_old_rows_and_drops_plaintext(pool: PgPool) 
             first_name: "Nama Baru".into(),
             last_name: None,
             username: Some("anto_old".into()),
+            language_code: None,
         },
     )
     .await

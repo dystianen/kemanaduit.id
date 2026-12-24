@@ -7,6 +7,7 @@ use sqlx::{FromRow, PgConnection, PgPool};
 use super::types::TxKind;
 use crate::{
     error::{AppError, AppResult},
+    i18n::Msg,
     parser::CategoryRef,
 };
 
@@ -73,7 +74,7 @@ fn normalize_keywords(raw: &[String]) -> AppResult<Vec<String>> {
     for k in raw {
         let k = k.trim().to_lowercase();
         if k.chars().count() > MAX_KEYWORD_CHARS {
-            return Err(AppError::Validation("Keyword maksimal 40 karakter.".into()));
+            return Err(AppError::Validation(Msg::KeywordTooLong));
         }
         if !k.is_empty() && !out.contains(&k) {
             out.push(k);
@@ -92,18 +93,14 @@ struct Clean {
 fn clean(input: &CategoryInput) -> AppResult<Clean> {
     let name = input.name.trim().to_string();
     if name.is_empty() {
-        return Err(AppError::Validation("Nama kategori wajib diisi.".into()));
+        return Err(AppError::Validation(Msg::CategoryNameRequired));
     }
     if name.chars().count() > MAX_NAME_CHARS {
-        return Err(AppError::Validation(
-            "Nama kategori maksimal 50 karakter.".into(),
-        ));
+        return Err(AppError::Validation(Msg::CategoryNameTooLong));
     }
     if let Some(color) = &input.color {
         if !COLOR_RE.is_match(color) {
-            return Err(AppError::Validation(
-                "Warna harus berformat #RRGGBB.".into(),
-            ));
+            return Err(AppError::Validation(Msg::ColorFormat));
         }
     }
     let icon = input
@@ -113,7 +110,7 @@ fn clean(input: &CategoryInput) -> AppResult<Clean> {
         .filter(|i| !i.is_empty())
         .map(str::to_string);
     if icon.as_ref().is_some_and(|i| i.len() > MAX_ICON_BYTES) {
-        return Err(AppError::Validation("Ikon terlalu panjang.".into()));
+        return Err(AppError::Validation(Msg::IconTooLong));
     }
     Ok(Clean {
         name,
@@ -126,7 +123,7 @@ fn clean(input: &CategoryInput) -> AppResult<Clean> {
 fn map_unique(e: sqlx::Error) -> AppError {
     if let sqlx::Error::Database(db) = &e {
         if db.code().as_deref() == Some("23505") && db.constraint() == Some("categories_name_uq") {
-            return AppError::Validation("Nama kategori sudah dipakai.".into());
+            return AppError::Validation(Msg::CategoryNameTaken);
         }
     }
     e.into()
@@ -150,9 +147,9 @@ async fn validate_keywords(
     keywords: &[String],
 ) -> AppResult<()> {
     if keywords.len() > MAX_KEYWORDS {
-        return Err(AppError::Validation(format!(
-            "Maksimal {MAX_KEYWORDS} keyword per kategori."
-        )));
+        return Err(AppError::Validation(Msg::TooManyKeywords {
+            max: MAX_KEYWORDS,
+        }));
     }
     let others: Vec<(String, Vec<String>)> = sqlx::query_as(
         "SELECT name, keywords FROM categories WHERE group_id = $1 AND id <> $2 ORDER BY id",
@@ -163,9 +160,10 @@ async fn validate_keywords(
     .await?;
     for kw in keywords {
         if let Some((name, _)) = others.iter().find(|(_, kws)| kws.contains(kw)) {
-            return Err(AppError::Validation(format!(
-                "Keyword \"{kw}\" sudah digunakan di kategori \"{name}\"."
-            )));
+            return Err(AppError::Validation(Msg::KeywordInUse {
+                keyword: kw.clone(),
+                category: name.clone(),
+            }));
         }
     }
     Ok(())
@@ -234,9 +232,7 @@ pub async fn update(pool: &PgPool, gid: i64, id: i64, input: CategoryInput) -> A
         .fetch_one(&mut *tx)
         .await?;
         if used {
-            return Err(AppError::Validation(
-                "Jenis kategori tidak bisa diubah karena sudah dipakai transaksi.".into(),
-            ));
+            return Err(AppError::Validation(Msg::CategoryKindLocked));
         }
     }
     validate_keywords(&mut tx, gid, Some(id), &c.keywords).await?;
@@ -283,7 +279,7 @@ pub async fn add_keyword(
         return Ok(());
     }
     if kw.chars().count() > MAX_KEYWORD_CHARS {
-        return Err(AppError::Validation("Keyword maksimal 40 karakter.".into()));
+        return Err(AppError::Validation(Msg::KeywordTooLong));
     }
     let mut tx = pool.begin().await?;
     lock_group(&mut tx, gid).await?;

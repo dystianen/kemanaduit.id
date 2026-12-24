@@ -8,6 +8,7 @@ use super::users::decrypt_err;
 use crate::{
     crypto::Crypto,
     error::{AppError, AppResult},
+    i18n::Msg,
 };
 
 #[derive(Debug, Clone, Serialize)]
@@ -110,9 +111,7 @@ pub async fn list_for_user(pool: &PgPool, user_id: i64) -> AppResult<Vec<GroupSu
 fn validate_name(name: &str) -> AppResult<String> {
     let name = name.trim();
     if name.is_empty() || name.chars().count() > 100 {
-        return Err(AppError::Validation(
-            "Nama grup harus 1 sampai 100 karakter.".into(),
-        ));
+        return Err(AppError::Validation(Msg::GroupNameLength));
     }
     Ok(name.to_string())
 }
@@ -148,7 +147,11 @@ pub async fn create_shared(pool: &PgPool, owner_id: i64, name: &str) -> AppResul
         .bind(owner_id)
         .execute(&mut *tx)
         .await?;
-    seed::seed_group(&mut tx, group_id).await?;
+    let owner_lang: String = sqlx::query_scalar("SELECT language FROM users WHERE id = $1")
+        .bind(owner_id)
+        .fetch_one(&mut *tx)
+        .await?;
+    seed::seed_group(&mut tx, group_id, owner_lang.parse().unwrap_or_default()).await?;
     let summary = summary_for(&mut tx, group_id, owner_id).await?;
     tx.commit().await?;
     Ok(summary)
@@ -207,9 +210,7 @@ pub async fn remove_member(
     let actor_role = require_member(pool, group_id, actor_id).await?;
     if actor_id == target_id {
         if actor_role == Role::Owner {
-            return Err(AppError::Validation(
-                "Owner tidak bisa keluar dari grupnya sendiri.".into(),
-            ));
+            return Err(AppError::Validation(Msg::OwnerCannotLeave));
         }
     } else {
         if actor_role != Role::Owner {

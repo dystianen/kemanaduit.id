@@ -15,6 +15,7 @@ fn ident(id: i64, name: &str) -> TelegramIdentity {
         first_name: name.to_string(),
         last_name: None,
         username: Some(format!("{}_tg", name.to_lowercase())),
+        language_code: None,
     }
 }
 
@@ -168,7 +169,10 @@ async fn owner_cannot_leave(pool: PgPool) {
     let r = groups::remove_member(&pool, g.id, a.id, a.id).await;
     match r {
         Err(AppError::Validation(m)) => {
-            assert_eq!(m, "Owner tidak bisa keluar dari grupnya sendiri.")
+            assert_eq!(
+                m.render(cash_tracker::i18n::Lang::Id),
+                "Owner tidak bisa keluar dari grupnya sendiri."
+            )
         }
         other => panic!("expected Validation, got {other:?}"),
     }
@@ -272,6 +276,7 @@ async fn profile_validation(pool: PgPool) {
             display_name: Some("Baru".into()),
             timezone: Some("Asia/Makassar".into()),
             period_start_day: Some(25),
+            language: None,
         },
     )
     .await

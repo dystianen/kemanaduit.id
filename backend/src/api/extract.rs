@@ -1,5 +1,5 @@
 use axum::{
-    extract::{FromRequest, FromRequestParts, Query, Request},
+    extract::{FromRequest, FromRequestParts, Query, Request, State},
     http::{header, request::Parts, HeaderMap, Method},
     middleware::Next,
     response::Response,
@@ -8,7 +8,8 @@ use serde::de::DeserializeOwned;
 
 use crate::{
     domain::{sessions, users, users::User},
-    error::{AppError, AppResult},
+    error::{AppError, AppResult, ErrorBody},
+    i18n::{self, Lang, Msg},
     state::AppState,
 };
 
@@ -67,6 +68,41 @@ pub async fn json_only(req: Request, next: Next) -> Result<Response, AppError> {
     Ok(next.run(req).await)
 }
 
+/// Language of the requester for error messages: the signed-in user's
+/// language when the session cookie is valid, else `Accept-Language`, else Indonesian.
+pub async fn request_lang(state: &AppState, headers: &HeaderMap) -> Lang {
+    if let Some(token) = cookie_value(headers, SESSION_COOKIE) {
+        match sessions::language_for_token(&state.pool, &token).await {
+            Ok(Some(lang)) => return lang,
+            Ok(None) => {}
+            Err(e) => tracing::warn!(error = ?e, "language lookup failed"),
+        }
+    }
+    accept_language(headers).unwrap_or_default()
+}
+
+pub fn accept_language(headers: &HeaderMap) -> Option<Lang> {
+    headers
+        .get(header::ACCEPT_LANGUAGE)
+        .and_then(|v| v.to_str().ok())
+        .and_then(i18n::from_accept_language)
+}
+
+/// Layer for `/api`: error responses ([`AppError`]) are rendered in
+/// Indonesian first; this re-renders them in the requester's language.
+/// The language is only looked up when the response is an error.
+pub async fn localize_errors(State(state): State<AppState>, req: Request, next: Next) -> Response {
+    let headers = req.headers().clone();
+    let resp = next.run(req).await;
+    let Some(body) = resp.extensions().get::<ErrorBody>().cloned() else {
+        return resp;
+    };
+    match request_lang(&state, &headers).await {
+        Lang::Id => resp,
+        lang => body.render(lang),
+    }
+}
+
 /// JSON body extractor whose rejections use the API error format (422).
 pub struct ApiJson<T>(pub T);
 
@@ -84,7 +120,7 @@ where
                 axum::http::StatusCode::UNSUPPORTED_MEDIA_TYPE => {
                     Err(AppError::UnsupportedMediaType)
                 }
-                _ => Err(AppError::Validation("Isi permintaan tidak valid.".into())),
+                _ => Err(AppError::Validation(Msg::InvalidBody)),
             },
         }
     }
@@ -103,7 +139,7 @@ where
     async fn from_request_parts(parts: &mut Parts, state: &S) -> AppResult<Self> {
         match Query::<T>::from_request_parts(parts, state).await {
             Ok(Query(v)) => Ok(ApiQuery(v)),
-            Err(_) => Err(AppError::Validation("Parameter tidak valid.".into())),
+            Err(_) => Err(AppError::Validation(Msg::InvalidParams)),
         }
     }
 }

@@ -2,16 +2,22 @@ use super::{
     callbacks::Callback,
     client::{InlineButton, Keyboard},
 };
-use crate::domain::{categories::Category, types::TxKind};
+use crate::{
+    domain::{categories::Category, types::TxKind},
+    i18n::{
+        bot::{self, Text},
+        Lang,
+    },
+};
 
-pub fn tx_actions(tx_id: i64) -> Keyboard {
+pub fn tx_actions(lang: Lang, tx_id: i64) -> Keyboard {
     vec![vec![
         InlineButton::Callback {
-            text: "✏️ Ganti kategori".into(),
+            text: Text::BtnChangeCategory.get(lang).into(),
             data: Callback::TxPickCategory(tx_id).encode(),
         },
         InlineButton::Callback {
-            text: "🗑 Hapus".into(),
+            text: Text::BtnDelete.get(lang).into(),
             data: Callback::TxDelete(tx_id).encode(),
         },
     ]]
@@ -50,9 +56,20 @@ pub fn url_button_allowed(url: &str) -> bool {
     !(host.is_empty() || host == "localhost" || host.starts_with("127.") || host == "[::1]")
 }
 
-pub fn dashboard_button(url: &str) -> Keyboard {
+/// `🇮🇩 Bahasa Indonesia` / `🇬🇧 English`, one row.
+pub fn language_picker() -> Keyboard {
+    vec![[Lang::Id, Lang::En]
+        .into_iter()
+        .map(|l| InlineButton::Callback {
+            text: bot::language_button(l).into(),
+            data: Callback::SetLang(l).encode(),
+        })
+        .collect()]
+}
+
+pub fn dashboard_button(lang: Lang, url: &str) -> Keyboard {
     vec![vec![InlineButton::Url {
-        text: "Buka dashboard".into(),
+        text: Text::DashboardButton.get(lang).into(),
         url: url.to_string(),
     }]]
 }

@@ -15,10 +15,13 @@ use rust_xlsxwriter::{
 };
 
 use super::{
-    kind_label, period_label, thousands, timestamp_label, CategoryTotal, ExportOptions,
-    ExportSummary, MAX_ROWS, NO_CATEGORY,
+    kind_label, labels, period_label, thousands, timestamp_label, CategoryTotal, ExportOptions,
+    ExportSummary, MAX_ROWS,
 };
-use crate::domain::{transactions::TxView, types::TxKind};
+use crate::{
+    domain::{transactions::TxView, types::TxKind},
+    i18n::Lang,
+};
 
 const MONEY: &str = "\"Rp\"#,##0;-\"Rp\"#,##0";
 const HEADER_BG: u32 = 0x1E1E20;
@@ -97,14 +100,15 @@ pub fn build_workbook(
     opts: &ExportOptions,
 ) -> Result<Vec<u8>> {
     let f = Formats::new();
+    let l = labels(opts.lang);
     let mut wb = Workbook::new();
 
     let ws = wb.add_worksheet();
-    ws.set_name("Transaksi")?;
+    ws.set_name(l.sheet_transactions)?;
     write_transactions(ws, txs, summary, opts, &f)?;
 
     let ws = wb.add_worksheet();
-    ws.set_name("Ringkasan")?;
+    ws.set_name(l.sheet_summary)?;
     write_summary(ws, summary, opts, &f)?;
 
     Ok(wb.save_to_buffer()?)
@@ -117,17 +121,22 @@ fn write_transactions(
     opts: &ExportOptions,
     f: &Formats,
 ) -> Result<()> {
+    let l = labels(opts.lang);
     let mut headers: Vec<(&str, f64)> = vec![
-        ("Tanggal", 13.0),
-        ("Jenis", 13.0),
-        ("Kategori", 22.0),
-        ("Catatan", 40.0),
-        ("Kantong", 16.0),
+        (l.col_date, 13.0),
+        (l.col_kind, 13.0),
+        (l.col_category, 22.0),
+        (l.col_note, 40.0),
+        (l.col_wallet, 16.0),
     ];
     if opts.shared {
-        headers.push(("Dicatat oleh", 18.0));
+        headers.push((l.col_recorded_by, 18.0));
     }
-    headers.extend([("Pemasukan", 16.0), ("Pengeluaran", 16.0), ("Kode", 9.0)]);
+    headers.extend([
+        (l.col_income, 16.0),
+        (l.col_expense, 16.0),
+        (l.col_code, 9.0),
+    ]);
     let last_col = (headers.len() - 1) as ColNum;
     let income_col = last_col - 2;
     let expense_col = last_col - 1;
@@ -141,8 +150,11 @@ fn write_transactions(
     for (i, t) in txs.iter().enumerate() {
         let row = (i + 1) as RowNum;
         ws.write_datetime_with_format(row, 0, excel_date(t.occurred_on)?, &f.date)?;
-        ws.write_string(row, 1, kind_label(t.kind))?;
-        let cat = t.category.as_ref().map_or(NO_CATEGORY, |c| c.name.as_str());
+        ws.write_string(row, 1, kind_label(opts.lang, t.kind))?;
+        let cat = t
+            .category
+            .as_ref()
+            .map_or(l.no_category, |c| c.name.as_str());
         write_text(ws, row, 2, cat, f)?;
         write_text(ws, row, 3, &t.note, f)?;
         write_text(ws, row, 4, &t.wallet.name, f)?;
@@ -158,7 +170,7 @@ fn write_transactions(
     }
 
     let total_row = (txs.len() + 1) as RowNum;
-    ws.write_string_with_format(total_row, 0, "Total", &f.total_label)?;
+    ws.write_string_with_format(total_row, 0, l.total, &f.total_label)?;
     for col in 1..=last_col {
         ws.write_blank(total_row, col, &f.total_blank)?;
     }
@@ -187,13 +199,18 @@ fn write_summary(
     ws.set_column_width(0, 26.0)?;
     ws.set_column_width(1, 44.0)?;
     ws.set_column_width(2, 12.0)?;
+    let lang = opts.lang;
+    let l = labels(lang);
 
-    ws.write_string_with_format(0, 0, "Ringkasan Northstar", &f.title)?;
+    ws.write_string_with_format(0, 0, l.summary_title, &f.title)?;
 
     let info = [
-        ("Periode", period_label(opts.from, opts.to)),
-        ("Filter aktif", opts.filters.clone()),
-        ("Dibuat", timestamp_label(opts.generated_at, &opts.timezone)),
+        (l.period, period_label(lang, opts.from, opts.to)),
+        (l.active_filters, opts.filters.clone()),
+        (
+            l.generated,
+            timestamp_label(lang, opts.generated_at, &opts.timezone),
+        ),
     ];
     let mut row: RowNum = 2;
     for (label, value) in &info {
@@ -204,23 +221,24 @@ fn write_summary(
 
     row += 1;
     let money = [
-        ("Total Pemasukan", s.income),
-        ("Total Pengeluaran", s.expense),
-        ("Selisih", s.income - s.expense),
+        (l.total_income, s.income),
+        (l.total_expense, s.expense),
+        (l.net, s.income - s.expense),
     ];
     for (label, value) in money {
         ws.write_string_with_format(row, 0, label, &f.bold)?;
         ws.write_number_with_format(row, 1, value as f64, &f.money)?;
         row += 1;
     }
-    ws.write_string_with_format(row, 0, "Jumlah transaksi", &f.bold)?;
+    ws.write_string_with_format(row, 0, l.tx_count, &f.bold)?;
     ws.write_number_with_format(row, 1, s.count as f64, &f.count)?;
     row += 1;
     if opts.truncated {
-        let note = format!(
-            "Hanya {} transaksi terbaru yang diekspor.",
-            thousands(MAX_ROWS)
-        );
+        let n = thousands(lang, MAX_ROWS);
+        let note = match lang {
+            Lang::Id => format!("Hanya {n} transaksi terbaru yang diekspor."),
+            Lang::En => format!("Only the latest {n} transactions were exported."),
+        };
         ws.write_string_with_format(row, 0, note, &f.note)?;
         row += 1;
     }
@@ -229,12 +247,20 @@ fn write_summary(
     row = write_category_table(
         ws,
         row,
-        "Pengeluaran per Kategori",
+        l.expense_by_category,
         &s.expense_by_category,
+        lang,
         f,
     )?;
     row += 1;
-    write_category_table(ws, row, "Pemasukan per Kategori", &s.income_by_category, f)?;
+    write_category_table(
+        ws,
+        row,
+        l.income_by_category,
+        &s.income_by_category,
+        lang,
+        f,
+    )?;
     Ok(())
 }
 
@@ -244,16 +270,18 @@ fn write_category_table(
     mut row: RowNum,
     title: &str,
     items: &[CategoryTotal],
+    lang: Lang,
     f: &Formats,
 ) -> Result<RowNum> {
+    let l = labels(lang);
     ws.write_string_with_format(row, 0, title, &f.bold)?;
     row += 1;
-    for (col, h) in ["Kategori", "Jumlah", "Persen"].iter().enumerate() {
+    for (col, h) in [l.col_category, l.amount, l.share].iter().enumerate() {
         ws.write_string_with_format(row, col as ColNum, *h, &f.header)?;
     }
     row += 1;
     if items.is_empty() {
-        ws.write_string_with_format(row, 0, "Tidak ada data", &f.note)?;
+        ws.write_string_with_format(row, 0, l.no_data, &f.note)?;
         return Ok(row + 1);
     }
     for item in items {
@@ -331,6 +359,7 @@ mod tests {
                 .unwrap()
                 .with_timezone(&Utc),
             timezone: "Asia/Jakarta".into(),
+            lang: Lang::Id,
         }
     }
 
@@ -356,7 +385,7 @@ mod tests {
     #[test]
     fn transactions_sheet_shared() {
         let txs = sample();
-        let summary = ExportSummary::from_rows(&txs);
+        let summary = ExportSummary::from_rows(&txs, Lang::Id);
         let mut wb = open(build_workbook(&txs, &summary, &opts(true)).unwrap());
         assert_eq!(wb.sheet_names(), vec!["Transaksi", "Ringkasan"]);
         let r = wb.worksheet_range("Transaksi").unwrap();
@@ -405,7 +434,7 @@ mod tests {
     #[test]
     fn personal_group_has_no_recorder_column() {
         let txs = sample();
-        let summary = ExportSummary::from_rows(&txs);
+        let summary = ExportSummary::from_rows(&txs, Lang::Id);
         let mut wb = open(build_workbook(&txs, &summary, &opts(false)).unwrap());
         let r = wb.worksheet_range("Transaksi").unwrap();
         let headers: Vec<String> = (0..8).map(|c| s(r.get((0, c)).unwrap())).collect();
@@ -422,7 +451,7 @@ mod tests {
     #[test]
     fn formula_injection_stays_literal() {
         let txs = sample();
-        let summary = ExportSummary::from_rows(&txs);
+        let summary = ExportSummary::from_rows(&txs, Lang::Id);
         let bytes = build_workbook(&txs, &summary, &opts(true)).unwrap();
         let mut wb = open(bytes);
         let r = wb.worksheet_range("Transaksi").unwrap();
@@ -444,7 +473,7 @@ mod tests {
     #[test]
     fn summary_sheet() {
         let txs = sample();
-        let summary = ExportSummary::from_rows(&txs);
+        let summary = ExportSummary::from_rows(&txs, Lang::Id);
         assert_eq!(summary.expense, 70_000);
         assert_eq!(summary.expense_by_category[0].name, "Tanpa kategori");
         assert_eq!(summary.expense_by_category[1].amount, 20_000);
@@ -494,7 +523,7 @@ mod tests {
 
     #[test]
     fn empty_export_is_valid() {
-        let summary = ExportSummary::from_rows(&[]);
+        let summary = ExportSummary::from_rows(&[], Lang::Id);
         let mut o = opts(false);
         o.from = None;
         o.to = None;
@@ -503,5 +532,65 @@ mod tests {
         assert_eq!(s(r.get((1, 0)).unwrap()), "Total");
         let r = wb.worksheet_range("Ringkasan").unwrap();
         assert_eq!(s(r.get((2, 1)).unwrap()), "Semua waktu");
+    }
+
+    #[test]
+    fn english_workbook() {
+        let txs = sample();
+        let summary = ExportSummary::from_rows(&txs, Lang::En);
+        let mut o = opts(true);
+        o.lang = Lang::En;
+        o.truncated = true;
+        let mut wb = open(build_workbook(&txs, &summary, &o).unwrap());
+        assert_eq!(wb.sheet_names(), vec!["Transactions", "Summary"]);
+        let r = wb.worksheet_range("Transactions").unwrap();
+        let headers: Vec<String> = (0..9).map(|c| s(r.get((0, c)).unwrap())).collect();
+        assert_eq!(
+            headers,
+            [
+                "Date",
+                "Type",
+                "Category",
+                "Note",
+                "Wallet",
+                "Recorded by",
+                "Income",
+                "Expense",
+                "Code"
+            ]
+        );
+        assert_eq!(s(r.get((1, 1)).unwrap()), "Expense");
+        assert_eq!(s(r.get((2, 1)).unwrap()), "Income");
+        assert_eq!(s(r.get((3, 2)).unwrap()), "Uncategorized");
+        assert_eq!(s(r.get((5, 0)).unwrap()), "Total");
+        let r = wb.worksheet_range("Summary").unwrap();
+        let find = |label: &str| -> usize {
+            (0..r.height())
+                .find(|&i| r.get((i, 0)) == Some(&Data::String(label.into())))
+                .unwrap_or_else(|| panic!("missing {label}"))
+        };
+        assert_eq!(s(r.get((0, 0)).unwrap()), "Northstar Summary");
+        assert_eq!(
+            s(r.get((find("Period"), 1)).unwrap()),
+            "1 December 2026 – 31 December 2026"
+        );
+        assert_eq!(
+            s(r.get((find("Generated"), 1)).unwrap()),
+            "24 December 2026 14:05 (Asia/Jakarta)"
+        );
+        assert_eq!(num(r.get((find("Net"), 1)).unwrap()), 4_930_000.0);
+        assert_eq!(
+            num(r.get((find("Number of transactions"), 1)).unwrap()),
+            4.0
+        );
+        find("Total Income");
+        find("Total Expenses");
+        find("Only the latest 10,000 transactions were exported.");
+        let t = find("Expenses by Category");
+        assert_eq!(s(r.get((t + 1, 0)).unwrap()), "Category");
+        assert_eq!(s(r.get((t + 1, 1)).unwrap()), "Amount");
+        assert_eq!(s(r.get((t + 1, 2)).unwrap()), "Share");
+        assert_eq!(s(r.get((t + 2, 0)).unwrap()), "Uncategorized");
+        find("Income by Category");
     }
 }

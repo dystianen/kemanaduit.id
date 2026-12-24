@@ -3,7 +3,10 @@ use serde::Serialize;
 use sqlx::{FromRow, PgPool};
 
 use super::types::TxKind;
-use crate::error::{AppError, AppResult};
+use crate::{
+    error::{AppError, AppResult},
+    i18n::Msg,
+};
 
 pub const MAX_DAILY_DAYS: i64 = 366;
 
@@ -33,7 +36,7 @@ pub struct DailyTotal {
 pub fn validate_range(from: NaiveDate, to: NaiveDate, max_days: Option<i64>) -> AppResult<()> {
     let days = (to - from).num_days() + 1;
     if days < 1 || max_days.is_some_and(|max| days > max) {
-        return Err(AppError::Validation("Rentang tanggal tidak valid.".into()));
+        return Err(AppError::Validation(Msg::InvalidDateRange));
     }
     Ok(())
 }

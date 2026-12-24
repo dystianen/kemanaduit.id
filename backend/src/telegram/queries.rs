@@ -1,8 +1,8 @@
 //! Read/maintenance bot commands: /saldo, /hari, /minggu, /bulan, /undo,
-//! /hapus, /edit, /grup and the `g:` callback.
+//! /hapus, /edit, /grup, /gajian, /bahasa and the `g:` / `lg:` callbacks.
 use chrono::{Datelike, NaiveDate};
 
-use super::{callbacks::Callback, client::InlineButton, format, record::app_err};
+use super::{callbacks::Callback, client::InlineButton, format, keyboards, record::app_err};
 use crate::{
     domain::{
         groups,
@@ -14,38 +14,47 @@ use crate::{
         wallets,
     },
     error::{AppError, AppResult},
+    i18n::{
+        bot::{self, SummarySpan, Text},
+        Lang,
+    },
     parser::amount::extract_amount,
     state::AppState,
     util::format_rupiah,
 };
 
-const MONTHS: [&str; 12] = [
-    "Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des",
-];
-
-fn short_date(d: NaiveDate) -> String {
-    format!("{:02} {}", d.day(), MONTHS[d.month0() as usize])
+fn short_date(lang: Lang, d: NaiveDate) -> String {
+    format!(
+        "{:02} {}",
+        d.day(),
+        bot::month_short(lang, d.month0() as usize)
+    )
 }
 
-fn date_label(from: NaiveDate, to: NaiveDate) -> String {
+fn date_label(lang: Lang, from: NaiveDate, to: NaiveDate) -> String {
     if from == to {
-        short_date(from)
+        short_date(lang, from)
     } else {
-        format!("{}–{}", short_date(from), short_date(to))
+        format!("{}–{}", short_date(lang, from), short_date(lang, to))
     }
 }
 
 /// Range label with the year, e.g. `25 Nov – 24 Des 2026`.
-fn range_label(from: NaiveDate, to: NaiveDate) -> String {
-    format!("{} – {} {}", short_date(from), short_date(to), to.year())
+fn range_label(lang: Lang, from: NaiveDate, to: NaiveDate) -> String {
+    format!(
+        "{} – {} {}",
+        short_date(lang, from),
+        short_date(lang, to),
+        to.year()
+    )
 }
 
 fn clean_id(raw: &str) -> &str {
     raw.trim().trim_start_matches('#')
 }
 
-fn not_found(id: &str) -> String {
-    format::not_found(id)
+fn not_found(lang: Lang, id: &str) -> String {
+    format::not_found(lang, id)
 }
 
 async fn group_name(state: &AppState, user: &User) -> anyhow::Result<String> {
@@ -64,7 +73,7 @@ pub async fn saldo(state: &AppState, user: &User, chat_id: i64) -> anyhow::Resul
     let list = wallets::list(&state.pool, user.active_group_id)
         .await
         .map_err(app_err)?;
-    let mut lines = vec![format!("👛 Saldo kantong ({name})"), String::new()];
+    let mut lines = vec![bot::balances_title(user.language, &name), String::new()];
     let mut total: i64 = 0;
     for w in &list {
         lines.push(format!("{}: {}", w.name, format_rupiah(w.balance)));
@@ -92,25 +101,34 @@ pub async fn summary(state: &AppState, user: &User, chat_id: i64, p: Period) -> 
     let cats = reports::by_category(&state.pool, gid, TxKind::Expense, from, to)
         .await
         .map_err(app_err)?;
-    let title = match p {
-        Period::Day => "hari ini",
-        Period::Week => "minggu ini",
-        Period::Month | Period::Year => "bulan ini",
+    let lang = user.language;
+    let span = match p {
+        Period::Day => SummarySpan::Today,
+        Period::Week => SummarySpan::ThisWeek,
+        Period::Month | Period::Year => SummarySpan::ThisMonth,
     };
-    let mut text = format!("📊 Ringkasan {title}\n{}\n\n", date_label(from, to));
+    let mut text = format!(
+        "{}\n{}\n\n",
+        bot::summary_title(lang, span),
+        date_label(lang, from, to)
+    );
     if totals.income == 0 && totals.expense == 0 {
-        text.push_str("Belum ada transaksi di periode ini.");
+        text.push_str(Text::NoTxInPeriod.get(lang));
         state.bot.send_message(chat_id, &text, None).await?;
         return Ok(());
     }
     text.push_str(&format!(
-        "Pemasukan: {}\nPengeluaran: {}\nSelisih: {}",
+        "{}: {}\n{}: {}\n{}: {}",
+        Text::Income.get(lang),
         format_rupiah(totals.income),
+        Text::Expense.get(lang),
         format_rupiah(totals.expense),
+        Text::Net.get(lang),
         format::signed_rupiah(totals.net),
     ));
     if !cats.is_empty() {
-        text.push_str("\n\nPengeluaran terbesar");
+        text.push_str("\n\n");
+        text.push_str(Text::TopExpenses.get(lang));
         let mut top: Vec<_> = cats.iter().collect();
         top.sort_by_key(|c| std::cmp::Reverse(c.total));
         for (i, c) in top.iter().take(3).enumerate() {
@@ -129,17 +147,20 @@ pub async fn summary(state: &AppState, user: &User, chat_id: i64, p: Period) -> 
 
 pub async fn undo(state: &AppState, user: &User, chat_id: i64) -> anyhow::Result<()> {
     let gid = user.active_group_id;
+    let lang = user.language;
+    let nothing = || Text::NothingToUndo.get(lang).to_string();
     let text = match transactions::latest_by_user(&state.pool, &state.crypto, gid, user.id)
         .await
         .map_err(app_err)?
     {
-        None => "Belum ada transaksi yang bisa dibatalkan.".to_string(),
+        None => nothing(),
         Some(tx) => match transactions::delete(&state.pool, gid, tx.id).await {
             Ok(()) => format!(
-                "↩️ Transaksi terakhir dibatalkan\n{}",
-                format::compact_line(&tx)
+                "{}\n{}",
+                Text::LastTxUndone.get(lang),
+                format::compact_line(lang, &tx)
             ),
-            Err(AppError::NotFound) => "Belum ada transaksi yang bisa dibatalkan.".to_string(),
+            Err(AppError::NotFound) => nothing(),
             Err(e) => return Err(app_err(e)),
         },
     };
@@ -165,11 +186,16 @@ pub async fn hapus(
     raw_id: &str,
 ) -> anyhow::Result<()> {
     let gid = user.active_group_id;
+    let lang = user.language;
     let text = match find_tx(state, user, raw_id).await? {
-        None => not_found(clean_id(raw_id)),
+        None => not_found(lang, clean_id(raw_id)),
         Some(tx) => match transactions::delete(&state.pool, gid, tx.id).await {
-            Ok(()) => format!("🗑 Transaksi dihapus\n{}", format::compact_line(&tx)),
-            Err(AppError::NotFound) => not_found(clean_id(raw_id)),
+            Ok(()) => format!(
+                "{}\n{}",
+                Text::TxDeleted.get(lang),
+                format::compact_line(lang, &tx)
+            ),
+            Err(AppError::NotFound) => not_found(lang, clean_id(raw_id)),
             Err(e) => return Err(app_err(e)),
         },
     };
@@ -186,8 +212,9 @@ pub async fn edit(
 ) -> anyhow::Result<()> {
     let gid = user.active_group_id;
     let id = clean_id(raw_id);
+    let lang = user.language;
     let text = match find_tx(state, user, raw_id).await? {
-        None => not_found(id),
+        None => not_found(lang, id),
         Some(tx) => {
             let patch = match extract_amount(arg) {
                 Some((amount, rest)) if rest.trim().is_empty() => TxPatch {
@@ -203,11 +230,12 @@ pub async fn edit(
                 transactions::update(&state.pool, &state.crypto, gid, tx.id, patch, user.id).await;
             match res {
                 Ok(updated) => format!(
-                    "✏️ Transaksi diperbarui\n{}",
-                    format::compact_line(&updated)
+                    "{}\n{}",
+                    Text::TxUpdated.get(lang),
+                    format::compact_line(lang, &updated)
                 ),
-                Err(AppError::NotFound) => not_found(id),
-                Err(AppError::Validation(msg)) => msg,
+                Err(AppError::NotFound) => not_found(lang, id),
+                Err(AppError::Validation(msg)) => msg.render(lang),
                 Err(e) => return Err(app_err(e)),
             }
         }
@@ -225,7 +253,7 @@ pub async fn grup(state: &AppState, user: &User, chat_id: i64) -> anyhow::Result
         .find(|g| g.id == user.active_group_id)
         .map(|g| g.name.as_str())
         .unwrap_or_default();
-    let text = format!("Kamu sedang mencatat di grup: {active}\nPilih grup tujuan:");
+    let text = bot::group_picker(user.language, active);
     let kb: Vec<Vec<InlineButton>> = all
         .iter()
         .map(|g| {
@@ -253,7 +281,7 @@ pub async fn set_group(
 ) -> anyhow::Result<Option<String>> {
     match users::set_active_group(&state.pool, user.id, group_id).await {
         Ok(()) => {}
-        Err(AppError::NotFound) => return Ok(Some("Grup tidak ditemukan".into())),
+        Err(AppError::NotFound) => return Ok(Some(Text::GroupNotFound.get(user.language).into())),
         Err(e) => return Err(app_err(e)),
     }
     let all = groups::list_for_user(&state.pool, user.id)
@@ -269,74 +297,127 @@ pub async fn set_group(
         .edit_message(
             chat_id,
             message_id,
-            &format!("✅ Sekarang mencatat di grup {name}"),
+            &bot::group_switched(user.language, &name),
             None,
         )
         .await?;
-    Ok(Some("Grup diganti".into()))
+    Ok(Some(Text::GroupSwitched.get(user.language).into()))
 }
 
 /// `/gajian`: show or set the monthly period start day (31 = end of month).
+/// `akhir`/`akhir bulan`/`end`/`end of month` all mean the end of the month.
 pub async fn gajian(
     state: &AppState,
     user: &User,
     chat_id: i64,
     arg: Option<&str>,
 ) -> anyhow::Result<()> {
-    const INVALID: &str = "Tanggal harus 1–31, atau tulis: /gajian akhir";
+    let lang = user.language;
     let today = period::today_in(&user.timezone, (state.clock)());
     let label = |day: i16| {
         let (from, to) = period::range(Period::Month, today, u32::try_from(day).unwrap_or(1));
-        range_label(from, to)
+        range_label(lang, from, to)
     };
     let text = match arg.map(str::trim).filter(|a| !a.is_empty()) {
-        None => {
-            let day = user.period_start_day;
-            let when = if day == 31 {
-                "akhir bulan".to_string()
-            } else {
-                format!("tanggal {day}")
-            };
-            format!(
-                "📅 Siklus bulananmu mulai {when}\nPeriode berjalan: {}\n\nUbah dengan: /gajian 25 atau /gajian akhir",
-                label(day)
-            )
-        }
+        None => bot::payday_show(lang, user.period_start_day, &label(user.period_start_day)),
         Some(a) => {
             let lower = a.to_lowercase();
-            let day: Option<i16> = if lower == "akhir" || lower == "akhir bulan" {
+            let day: Option<i16> = if matches!(
+                lower.as_str(),
+                "akhir" | "akhir bulan" | "end" | "end of month" | "end of the month"
+            ) {
                 Some(31)
             } else {
                 lower.parse::<i16>().ok().filter(|d| (1..=31).contains(d))
             };
             match day {
-                None => INVALID.to_string(),
+                None => Text::PaydayInvalid.get(lang).to_string(),
                 Some(day) => {
                     users::update_profile(
                         &state.pool,
                         &state.crypto,
                         user.id,
                         users::ProfilePatch {
-                            display_name: None,
-                            timezone: None,
                             period_start_day: Some(day),
+                            ..Default::default()
                         },
                     )
                     .await
                     .map_err(app_err)?;
-                    let when = if day == 31 {
-                        "akhir bulan".to_string()
-                    } else {
-                        format!("tanggal {day}")
-                    };
-                    format!(
-                        "✅ Siklus bulanan sekarang mulai {when}.\nPeriode berjalan: {}",
-                        label(day)
-                    )
+                    bot::payday_set(lang, day, &label(day))
                 }
             }
         }
     };
     state.bot.send_message(chat_id, &text, None).await?;
     Ok(())
+}
+
+async fn save_language(state: &AppState, user: &User, lang: Lang) -> anyhow::Result<()> {
+    users::update_profile(
+        &state.pool,
+        &state.crypto,
+        user.id,
+        users::ProfilePatch {
+            language: Some(lang),
+            ..Default::default()
+        },
+    )
+    .await
+    .map_err(app_err)?;
+    Ok(())
+}
+
+/// `/bahasa` / `/language`: without (or with an unknown) argument shows the
+/// current language and the picker; `/bahasa en` sets it directly.
+pub async fn bahasa(
+    state: &AppState,
+    user: &User,
+    chat_id: i64,
+    arg: Option<&str>,
+) -> anyhow::Result<()> {
+    let chosen = arg.and_then(|a| {
+        let a = a.trim().to_lowercase();
+        match a.as_str() {
+            "indonesia" | "indonesian" | "bahasa indonesia" => Some(Lang::Id),
+            "english" | "inggris" => Some(Lang::En),
+            _ => Lang::from_tag_strict(&a),
+        }
+    });
+    match chosen {
+        Some(lang) => {
+            save_language(state, user, lang).await?;
+            state
+                .bot
+                .send_message(chat_id, Text::LanguageSet.get(lang), None)
+                .await?;
+        }
+        None => {
+            state
+                .bot
+                .send_message(
+                    chat_id,
+                    &bot::language_current(user.language),
+                    Some(keyboards::language_picker()),
+                )
+                .await?;
+        }
+    }
+    Ok(())
+}
+
+/// Handles `lg:{id|en}`; returns the callback toast text.
+pub async fn set_lang(
+    state: &AppState,
+    user: &User,
+    (chat_id, message_id): (i64, i64),
+    lang: Lang,
+) -> anyhow::Result<Option<String>> {
+    save_language(state, user, lang).await?;
+    let text = Text::LanguageSet.get(lang);
+    state
+        .bot
+        .edit_message(chat_id, message_id, text, None)
+        .await?;
+    Ok(Some(text.to_string()))
 }

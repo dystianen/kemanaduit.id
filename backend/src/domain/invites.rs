@@ -10,6 +10,7 @@ use crate::{
     config::Config,
     crypto::Crypto,
     error::{AppError, AppResult},
+    i18n::Msg,
     util,
 };
 
@@ -80,15 +81,11 @@ pub async fn create(
         .fetch_one(pool)
         .await?;
     if is_personal {
-        return Err(AppError::Validation(
-            "Grup Personal tidak bisa mengundang anggota.".into(),
-        ));
+        return Err(AppError::Validation(Msg::PersonalGroupNoInvites));
     }
     let label = label.map(str::trim).filter(|l| !l.is_empty());
     if label.is_some_and(|l| l.chars().count() > 100) {
-        return Err(AppError::Validation(
-            "Label undangan maksimal 100 karakter.".into(),
-        ));
+        return Err(AppError::Validation(Msg::InviteLabelTooLong));
     }
     let row: InviteRow = sqlx::query_as(
         "INSERT INTO group_invites (token, group_id, created_by, label_enc, expires_at) \
@@ -202,9 +199,7 @@ pub async fn accept(pool: &PgPool, token: &str, user_id: i64) -> AppResult<Group
     .fetch_one(&mut *tx)
     .await?;
     if inv.personal || inv.revoked || inv.used || inv.expired {
-        return Err(AppError::Validation(
-            "Link undangan sudah tidak berlaku.".into(),
-        ));
+        return Err(AppError::Validation(Msg::InviteNoLongerValid));
     }
     let is_member: bool = sqlx::query_scalar(
         "SELECT EXISTS (SELECT 1 FROM group_members WHERE group_id = $1 AND user_id = $2)",
@@ -214,9 +209,7 @@ pub async fn accept(pool: &PgPool, token: &str, user_id: i64) -> AppResult<Group
     .fetch_one(&mut *tx)
     .await?;
     if is_member {
-        return Err(AppError::Validation(
-            "Kamu sudah menjadi anggota grup ini.".into(),
-        ));
+        return Err(AppError::Validation(Msg::AlreadyMember));
     }
     let inserted = sqlx::query(
         "INSERT INTO group_members (group_id, user_id, role) VALUES ($1, $2, 'member') \
@@ -228,9 +221,7 @@ pub async fn accept(pool: &PgPool, token: &str, user_id: i64) -> AppResult<Group
     .await?;
     if inserted.rows_affected() == 0 {
         // tx dropped without commit: the token stays unused.
-        return Err(AppError::Validation(
-            "Kamu sudah menjadi anggota grup ini.".into(),
-        ));
+        return Err(AppError::Validation(Msg::AlreadyMember));
     }
     sqlx::query("UPDATE group_invites SET used_by = $2, used_at = now() WHERE token = $1")
         .bind(token)

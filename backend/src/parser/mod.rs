@@ -45,9 +45,13 @@ pub enum ParseOutcome {
     NoAmount { raw: String },
 }
 
-const WALLET_CONNECTORS: [&str; 6] = ["pake", "pakai", "via", "dari", "pk", "dengan"];
-const STOPWORDS: [&str; 12] = [
+// Indonesian and English: the parser does not depend on the user's language.
+const WALLET_CONNECTORS: [&str; 9] = [
+    "pake", "pakai", "via", "dari", "pk", "dengan", "with", "from", "using",
+];
+const STOPWORDS: [&str; 22] = [
     "bayar", "beli", "buat", "untuk", "di", "ke", "dan", "yang", "pake", "pakai", "sama", "the",
+    "pay", "for", "and", "with", "via", "from", "to", "using", "dari", "dengan",
 ];
 
 /// Pisah per baris, lalu per koma yang tidak diapit dua digit ("1,5jt").
@@ -401,6 +405,86 @@ mod tests {
     #[test]
     fn empty_note_when_only_amount() {
         assert_eq!(parsed(&run("25rb")[0]).note, "");
+    }
+
+    fn en_cats() -> Vec<CategoryRef> {
+        vec![
+            CategoryRef {
+                id: 1,
+                kind: TxKind::Expense,
+                keywords: vec!["coffee".into(), "lunch".into()],
+            },
+            CategoryRef {
+                id: 3,
+                kind: TxKind::Income,
+                keywords: vec!["salary".into()],
+            },
+        ]
+    }
+
+    fn run_en(text: &str) -> Vec<ParseOutcome> {
+        let (c, w) = (en_cats(), wallets());
+        parse_message(
+            text,
+            &ParseContext {
+                categories: &c,
+                wallets: &w,
+            },
+        )
+    }
+
+    #[test]
+    fn english_messages() {
+        check(
+            &run_en("coffee 25k")[0],
+            TxKind::Expense,
+            25_000,
+            "Coffee",
+            Some(1),
+        );
+        check(
+            &run_en("salary +5m")[0],
+            TxKind::Income,
+            5_000_000,
+            "Salary",
+            Some(3),
+        );
+        check(
+            &run_en("+5m salary")[0],
+            TxKind::Income,
+            5_000_000,
+            "Salary",
+            Some(3),
+        );
+        check(
+            &run_en("lunch 45 thousand")[0],
+            TxKind::Expense,
+            45_000,
+            "Lunch",
+            Some(1),
+        );
+        let p = parsed(&run_en("lunch 45k with gopay")[0]).clone();
+        assert_eq!((p.wallet_id, p.note.as_str()), (Some(11), "Lunch"));
+        let p = parsed(&run_en("coffee 18k using cash")[0]).clone();
+        assert_eq!((p.wallet_id, p.note.as_str()), (Some(10), "Coffee"));
+    }
+
+    #[test]
+    fn learnable_english() {
+        let (c, w) = (cats(), wallets());
+        let ctx = ParseContext {
+            categories: &c,
+            wallets: &w,
+        };
+        assert_eq!(
+            learnable_keyword("Pay for the gym", &ctx),
+            Some("gym".to_string())
+        );
+        assert_eq!(
+            learnable_keyword("paid with gopay", &ctx),
+            Some("paid".to_string())
+        );
+        assert_eq!(learnable_keyword("pay using cash", &ctx), None);
     }
 
     #[test]

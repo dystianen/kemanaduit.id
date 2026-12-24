@@ -911,12 +911,12 @@
     "today": "Today",
     "tomorrow": "Tomorrow",
     "dueOn": "Due {date}",
-    "paidOn": "Paid {date}",
+    "paidOn": "Logged {date}",
     "installment": "installment {k}/{n}",
     "paid": "Paid",
     "auto": "automatic",
-    "pay": "Pay",
-    "payAria": "Pay {name}",
-    "paidToast": "{name} paid and recorded"
+    "pay": "Log",
+    "payAria": "Log payment for {name}",
+    "paidToast": "{name} logged"
   }
 }

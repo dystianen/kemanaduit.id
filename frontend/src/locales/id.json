@@ -911,12 +911,12 @@
     "today": "Hari ini",
     "tomorrow": "Besok",
     "dueOn": "Jatuh tempo {date}",
-    "paidOn": "Dibayar {date}",
+    "paidOn": "Dicatat {date}",
     "installment": "cicilan {k}/{n}",
     "paid": "Sudah dibayar",
     "auto": "otomatis",
-    "pay": "Bayar",
-    "payAria": "Bayar {name}",
-    "paidToast": "{name} dibayar dan dicatat"
+    "pay": "Catat",
+    "payAria": "Catat pembayaran {name}",
+    "paidToast": "{name} dicatat"
   }
 }

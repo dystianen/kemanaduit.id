@@ -150,7 +150,7 @@ describe('RecurringPage', () => {
     w = await mountPage(RecurringPage)
     const rows = document.body.querySelectorAll('[data-test="recurring-row"]')
     expect(rows[0]?.textContent).toContain('Telat 5 hari')
-    expect(rows[0]?.textContent).toContain('Bayar')
+    expect(rows[0]?.textContent).toContain('Catat')
     expect(rows[0]?.querySelector('[data-test="recurring-plan-progress"]')?.textContent).toContain(
       'Cicilan 3 dari 12 sudah dibayar · sisa Rp4.500.000',
     )

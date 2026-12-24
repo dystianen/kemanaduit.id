@@ -147,7 +147,7 @@ Halaman **Rutin** (atau `/rutin netflix 54rb tgl 15`, `/rutin futsal 50rb tiap s
 - **Catat otomatis**: di hari jatuh tempo (mulai jam 07.00 waktu pembuatnya) transaksinya dicatat sendiri dan pembuatnya diberi tahu di Telegram.
 - **Ingatkan saja**: bot mengirim pesan dengan tombol **✅ Catat**. Tagihan ini tetap tercatat *belum dibayar* (dan muncul *telat N hari*) sampai dibayar atau dilewati.
 - **Cicilan**: centang "Ini cicilan" lalu isi jumlah cicilan dan cicilan ke berapa sekarang (bot: `/rutin kredivo 500rb tgl 5 12x`, sudah jalan: `... 12x ke-4` atau `4/12`). Progres dan sisa nominal tampil, dan cicilan berhenti sendiri setelah lunas.
-- **Tagihan & cicilan** di Overview: daftar tagihan periode ini (telat paling atas) dengan tombol **Bayar** sekali klik. Bayar mencatat pengeluaran di tanggal jatuh temponya (atau hari ini kalau bayar lebih awal). **Lewati** memajukan jadwal tanpa mencatat apa pun.
+- **Tagihan & cicilan** di Overview: daftar tagihan periode ini (telat paling atas) dengan tombol **Catat** sekali klik (bisa sebelum atau sesudah bayar). Catat mencatat pengeluaran di tanggal jatuh temponya (atau hari ini kalau lebih awal). **Lewati** memajukan jadwal tanpa mencatat apa pun.
 - Pengingat 0–7 hari sebelumnya. Tgl 31 = akhir bulan (Februari ikut tanggal terakhirnya).
 - Tagihan rutin yang belum lewat ikut dihitung di "Boleh beli nggak?" (dan tidak dihitung dua kali di rata-rata harian).
 - Scheduler tetap jalan walau `TELEGRAM_MODE=off`; hanya notifikasinya yang tidak terkirim.

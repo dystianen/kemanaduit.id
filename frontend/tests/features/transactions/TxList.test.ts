@@ -3,7 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { useSessionStore } from '@/features/auth/store'
 import TxList from '@/features/transactions/components/TxList.vue'
-import type { Me, Tx } from '@/shared/api/types'
+import type { Me, Transfer, Tx } from '@/shared/api/types'
 
 function tx(id: number, kind: Tx['kind'], amount: number, occurred_on: string, note: string): Tx {
   return {
@@ -55,6 +55,34 @@ describe('TxList', () => {
     const headers = w.findAll('[data-test="tx-date"]')
     expect(headers.map((h) => h.text())).toEqual(['24 Des 2026', '23 Des 2026'])
     expect(w.findAll('[data-test="tx-row"]')).toHaveLength(3)
+  })
+
+  it('merges transfers in by date, with wallets and fee', async () => {
+    useSessionStore().me = me(true)
+    const tr: Transfer = {
+      id: 9,
+      from_wallet: { id: 1, name: 'BCA' },
+      to_wallet: { id: 2, name: 'GoPay' },
+      amount: 200000,
+      fee: 2500,
+      fee_tx_id: 50,
+      note: '',
+      occurred_on: '2026-12-23',
+      source: 'web',
+      created_by: { id: 7, display_name: 'Budi' },
+      created_at: '2026-12-23T12:00:00+07:00',
+    }
+    const w = mount(TxList, { props: { items, transfers: [tr] } })
+    const days = w.findAll('section')
+    expect(days).toHaveLength(2)
+    const rows = days[1]!.findAll('li')
+    expect(rows[0]!.attributes('data-test')).toBe('tx-transfer-row')
+    expect(rows[0]!.text()).toContain('BCA')
+    expect(rows[0]!.text()).toContain('GoPay')
+    expect(rows[0]!.text()).toContain('biaya Rp2.500')
+    expect(rows[1]!.attributes('data-test')).toBe('tx-row')
+    await rows[0]!.findAll('button')[1]!.trigger('click')
+    expect(w.emitted('deleteTransfer')?.[0]).toEqual([tr])
   })
 
   it('prefixes income with + and expense with −', () => {

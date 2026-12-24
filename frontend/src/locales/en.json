@@ -176,7 +176,13 @@
       "fallback": "Transaction",
       "by": "By: {name}",
       "editAria": "Edit transaction {label} {amount}, {date}",
-      "deleteAria": "Delete transaction {label} {amount}, {date}"
+      "deleteAria": "Delete transaction {label} {amount}, {date}",
+      "transfer": {
+        "title": "Transfer",
+        "fee": "fee {amount}",
+        "editAria": "Edit transfer {from} to {to}, {amount}, {date}",
+        "deleteAria": "Delete transfer {from} to {to}, {amount}, {date}"
+      }
     },
     "exportModal": {
       "title": "Export to Excel",

@@ -17,9 +17,15 @@ import { useAppConfig } from '@/features/auth/api'
 import { useSessionStore } from '@/features/auth/store'
 import { useCategories } from '@/features/categories/api'
 import { useMembers } from '@/features/groups/api'
-import { useWallets } from '@/features/wallets/api'
+import {
+  useDeleteTransfer,
+  useTransferHistory,
+  useUpdateTransfer,
+  useWallets,
+} from '@/features/wallets/api'
+import TransferFormModal from '@/features/wallets/components/TransferFormModal.vue'
 import { ApiError } from '@/shared/api/client'
-import type { Tx } from '@/shared/api/types'
+import type { Transfer, TransferInput, Tx } from '@/shared/api/types'
 import { todayInTimezone, toIsoDate } from '@/shared/lib/period'
 import AppButton from '@/shared/ui/AppButton.vue'
 import AppInput from '@/shared/ui/AppInput.vue'
@@ -114,6 +120,63 @@ const today = computed(() => toIsoDate(todayInTimezone(session.me?.timezone ?? '
 const list = useTransactions(gid, () => ({ ...toApiFilter(filters.value), limit: PAGE_SIZE }))
 const items = computed(() => list.data.value?.pages.flatMap((p) => p.items) ?? [])
 const loadingFirst = computed(() => list.isPending.value)
+
+// ---- Transfers in the history ----------------------------------------------------------------
+// Shown when only a date range / wallet is filtered (a transfer has no category, type or author
+// filterable here). With more pages to load, only transfers within the loaded days are shown.
+const showTransfers = computed(() => {
+  const f = filters.value
+  return f.kind == null && f.category_id == null && f.created_by == null && f.q.trim() === ''
+})
+const transferList = useTransferHistory(
+  gid,
+  () => ({ from: filters.value.from, to: filters.value.to }),
+  showTransfers,
+)
+const transfers = computed<Transfer[]>(() => {
+  if (!showTransfers.value) return []
+  const w = filters.value.wallet_id
+  let all = (transferList.data.value ?? []).filter(
+    (tr) => w == null || tr.from_wallet.id === w || tr.to_wallet.id === w,
+  )
+  const oldest = items.value[items.value.length - 1]?.occurred_on
+  if (list.hasNextPage.value && oldest) all = all.filter((tr) => tr.occurred_on >= oldest)
+  return all
+})
+const empty = computed(() => items.value.length === 0 && transfers.value.length === 0)
+
+const updateTransfer = useUpdateTransfer(gid)
+const removeTransfer = useDeleteTransfer(gid)
+const editingTransfer = ref<Transfer | null>(null)
+const transferError = ref<string | null>(null)
+const pendingTransferDelete = ref<Transfer | null>(null)
+function openTransfer(tr: Transfer) {
+  transferError.value = null
+  editingTransfer.value = tr
+}
+async function onTransferSubmit(input: TransferInput) {
+  const tr = editingTransfer.value
+  if (!tr) return
+  transferError.value = null
+  try {
+    await updateTransfer.mutateAsync({ id: tr.id, input })
+    editingTransfer.value = null
+    toast.success(t('transfers.saved'))
+  } catch (e) {
+    transferError.value = e instanceof ApiError ? e.message : t('transfers.saveFailed')
+  }
+}
+async function confirmTransferDelete() {
+  const tr = pendingTransferDelete.value
+  if (!tr) return
+  try {
+    await removeTransfer.mutateAsync(tr.id)
+    pendingTransferDelete.value = null
+    toast.success(t('transfers.deleted'))
+  } catch (e) {
+    toast.error(e instanceof ApiError ? e.message : t('transfers.deleteFailed'))
+  }
+}
 
 function loadMore() {
   if (list.hasNextPage.value && !list.isFetchingNextPage.value) void list.fetchNextPage()
@@ -291,7 +354,7 @@ const errorMessage = (e: unknown) =>
     </div>
 
     <EmptyState
-      v-else-if="items.length === 0 && hasFilters"
+      v-else-if="empty && hasFilters"
       :title="t('transactions.noMatch')"
       :description="t('transactions.noMatchDesc')"
       :icon="SearchX"
@@ -302,7 +365,7 @@ const errorMessage = (e: unknown) =>
     </EmptyState>
 
     <EmptyState
-      v-else-if="items.length === 0"
+      v-else-if="empty"
       :title="t('transactions.emptyTitle')"
       :description="t('transactions.emptyDesc')"
       :icon="ReceiptText"
@@ -314,7 +377,14 @@ const errorMessage = (e: unknown) =>
     </EmptyState>
 
     <template v-else>
-      <TxList :items="items" @edit="composer.openEdit" @delete="pendingDelete = $event" />
+      <TxList
+        :items="items"
+        :transfers="transfers"
+        @edit="composer.openEdit"
+        @delete="pendingDelete = $event"
+        @edit-transfer="openTransfer"
+        @delete-transfer="pendingTransferDelete = $event"
+      />
       <div ref="sentinel" class="flex justify-center">
         <AppButton
           v-if="list.hasNextPage.value"
@@ -362,6 +432,24 @@ const errorMessage = (e: unknown) =>
       :today="today"
       :scan-enabled="config.data.value?.receipt_scan === true"
       @close="importOpen = false"
+    />
+
+    <TransferFormModal
+      :open="editingTransfer != null"
+      :wallets="wallets.data.value ?? []"
+      :initial="editingTransfer ?? undefined"
+      :error="transferError"
+      :submitting="updateTransfer.isPending.value"
+      @submit="onTransferSubmit"
+      @close="editingTransfer = null"
+    />
+    <ConfirmDialog
+      :open="pendingTransferDelete != null"
+      :title="t('transfers.deleteTitle')"
+      :message="t('transfers.deleteMessage')"
+      :loading="removeTransfer.isPending.value"
+      @confirm="confirmTransferDelete"
+      @cancel="pendingTransferDelete = null"
     />
 
     <ExportXlsxModal

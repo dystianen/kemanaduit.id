@@ -176,7 +176,13 @@
       "fallback": "Transaksi",
       "by": "Oleh: {name}",
       "editAria": "Ubah transaksi {label} {amount}, {date}",
-      "deleteAria": "Hapus transaksi {label} {amount}, {date}"
+      "deleteAria": "Hapus transaksi {label} {amount}, {date}",
+      "transfer": {
+        "title": "Transfer",
+        "fee": "biaya {amount}",
+        "editAria": "Ubah transfer {from} ke {to}, {amount}, {date}",
+        "deleteAria": "Hapus transfer {from} ke {to}, {amount}, {date}"
+      }
     },
     "exportModal": {
       "title": "Ekspor ke Excel",

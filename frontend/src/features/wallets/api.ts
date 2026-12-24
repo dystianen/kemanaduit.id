@@ -64,6 +64,27 @@ export function useTransfers(gid: Gid) {
   })
 }
 
+/** Transfers in a date range, for the transactions history (`enabled` false = not needed). */
+export function useTransferHistory(
+  gid: Gid,
+  range: MaybeRefOrGetter<{ from: string | null; to: string | null }>,
+  enabled: MaybeRefOrGetter<boolean>,
+) {
+  const id = computed(() => toValue(gid))
+  const params = computed(() => {
+    const r = toValue(range)
+    const q = new URLSearchParams({ limit: '500' })
+    if (r.from) q.set('from', r.from)
+    if (r.to) q.set('to', r.to)
+    return q.toString()
+  })
+  return useQuery({
+    queryKey: ['transfers', id, params],
+    queryFn: () => api<Transfer[]>('GET', `/groups/${id.value}/transfers?${params.value}`),
+    enabled: computed(() => id.value != null && toValue(enabled)),
+  })
+}
+
 /** Transfers move balances; their fee is an expense (transactions, reports, budgets). */
 function useInvalidateTransfers(gid: Gid) {
   const qc = useQueryClient()

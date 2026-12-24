@@ -14,7 +14,7 @@ use crate::state::AppState;
 pub fn build_app(state: AppState) -> Router {
     Router::new()
         .route("/healthz", get(healthz))
-        .nest("/api", api::router())
+        .nest("/api", api::router(state.config.dev_login))
         .with_state(state)
 }
 

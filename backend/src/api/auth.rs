@@ -123,12 +123,17 @@ pub async fn dev_login(
     State(state): State<AppState>,
     ApiJson(body): ApiJson<DevLoginBody>,
 ) -> AppResult<Response> {
+    // Route is only registered when dev login is enabled; this is defense in depth.
     if !state.config.dev_login {
         return Err(AppError::NotFound);
     }
+    let name = body.name.trim();
+    if name.is_empty() {
+        return Err(AppError::Validation("Nama tidak boleh kosong.".into()));
+    }
     let identity = TelegramIdentity {
         id: body.telegram_id,
-        first_name: body.name,
+        first_name: name.to_string(),
         last_name: None,
         username: None,
     };
@@ -141,7 +146,9 @@ pub async fn logout(
     headers: header::HeaderMap,
 ) -> AppResult<Response> {
     if let Some(token) = cookie_value(&headers, SESSION_COOKIE) {
-        sessions::delete(&state.pool, &token).await?;
+        if let Err(e) = sessions::delete(&state.pool, &token).await {
+            tracing::error!(error = ?e, "failed to delete session on logout");
+        }
     }
     let cookie = session_cookie(&state.config, "", 0)?;
     Ok((StatusCode::NO_CONTENT, [(header::SET_COOKIE, cookie)]).into_response())

@@ -6,14 +6,21 @@ pub mod auth;
 pub mod extract;
 pub mod me;
 
-pub fn router() -> Router<AppState> {
-    Router::new()
+/// `/auth/dev-login` is only registered when `dev_login` is true, so a disabled
+/// instance answers 404 for every request shape.
+pub fn router(dev_login: bool) -> Router<AppState> {
+    let router = Router::new()
         .route("/config", get(auth::config))
         .route("/auth/telegram", post(auth::telegram))
         .route("/auth/magic", post(auth::magic))
-        .route("/auth/dev-login", post(auth::dev_login))
         .route("/auth/logout", post(auth::logout))
         .route("/me", get(me::get_me).patch(me::patch_me))
-        .route("/me/active-group", put(me::set_active_group))
-        .layer(middleware::from_fn(extract::json_only))
+        .route("/me/active-group", put(me::set_active_group));
+    let router = if dev_login {
+        router.route("/auth/dev-login", post(auth::dev_login))
+    } else {
+        router
+    };
+    // route_layer: unmatched paths stay a plain 404 instead of hitting the 415 check.
+    router.route_layer(middleware::from_fn(extract::json_only))
 }

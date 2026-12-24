@@ -448,7 +448,7 @@ async fn patch_me_updates_period_start_day(pool: PgPool) {
 }
 
 #[sqlx::test(migrations = "./migrations")]
-async fn switch_active_group(pool: PgPool) {
+async fn switch_active_group_non_member_404(pool: PgPool) {
     let app = TestApp::new(pool);
     let (_, cookie) = app.login(1, "Ani").await;
     let (_, other_cookie) = app.login(2, "Budi").await;
@@ -484,4 +484,66 @@ async fn switch_active_group(pool: PgPool) {
         .await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["active_group_id"], own);
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn dev_login_disabled_404_for_any_request_shape(pool: PgPool) {
+    let mut config = Config::for_tests("postgres://unused");
+    config.dev_login = false;
+    let app = TestApp::with_config(pool, config);
+    for (body, ct) in [
+        ("{not json", Some("application/json")),
+        ("{}", Some("application/json")),
+        ("telegram_id=1&name=a", Some("text/plain")),
+        ("", None),
+    ] {
+        let (status, headers, _) = app
+            .request_raw(Method::POST, "/api/auth/dev-login", body, ct, None)
+            .await;
+        assert_eq!(status, StatusCode::NOT_FOUND, "body {body:?} ct {ct:?}");
+        assert!(headers.get(header::SET_COOKIE).is_none());
+    }
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn dev_login_blank_name_422(pool: PgPool) {
+    let app = TestApp::new(pool.clone());
+    let (status, body) = app
+        .request(
+            Method::POST,
+            "/api/auth/dev-login",
+            Some(json!({"telegram_id": 5, "name": "   "})),
+            None,
+        )
+        .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(body["error"], "validation");
+    let n: i64 = sqlx::query_scalar("SELECT count(*) FROM users")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(n, 0);
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn logout_clears_cookie_even_if_session_delete_fails(pool: PgPool) {
+    let app = TestApp::new(pool.clone());
+    // Make deleting sessions fail.
+    sqlx::query(
+        "CREATE FUNCTION fail_delete() RETURNS trigger AS $$ BEGIN RAISE EXCEPTION 'boom'; END; $$ LANGUAGE plpgsql",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    sqlx::query("CREATE TRIGGER no_delete BEFORE DELETE ON sessions FOR EACH ROW EXECUTE FUNCTION fail_delete()")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let (_, cookie) = app.login(1, "Ani").await;
+    let (status, headers, _) = app
+        .request_full(Method::POST, "/api/auth/logout", None, Some(&cookie))
+        .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    let set = headers.get(header::SET_COOKIE).unwrap().to_str().unwrap();
+    assert!(set.contains("Max-Age=0"), "{set}");
 }

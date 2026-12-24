@@ -141,6 +141,13 @@ pub fn render(lang: Lang, a: &Assessment) -> String {
         format!("💰 Saldo semua kantong: {}", rp(a.balance)),
         format!("💰 All wallets: {}", rp(a.balance)),
     ));
+    if a.savings_locked > 0 {
+        lines.push(pick(
+            lang,
+            format!("🐷 Uang tabungan (tidak dipakai): {}", rp(a.savings_locked)),
+            format!("🐷 Savings (kept aside): {}", rp(a.savings_locked)),
+        ));
+    }
     lines.push(pick(
         lang,
         format!(

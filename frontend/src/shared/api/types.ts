@@ -90,6 +90,10 @@ export interface Wallet {
   aliases: string[]
   is_default: boolean
   balance: number
+  /** Set aside in this wallet for savings goals. */
+  reserved: number
+  /** Name of the goal this wallet is the dedicated savings wallet of. */
+  savings_goal: string | null
 }
 
 /** Money moved between two wallets; not income or expense. */
@@ -248,14 +252,25 @@ export interface Goal {
   saved_amount: number
   /** `YYYY-MM-DD` or `null`. */
   deadline: string | null
+  /** Wallet the money is kept in (see `wallet_mode`), or `null` when tracked on its own. */
+  wallet: { id: number; name: string } | null
+  wallet_mode: GoalWalletMode | null
   created_at: string
 }
+
+/**
+ * `earmark`: set aside inside an everyday wallet (saved = deposits).
+ * `dedicated`: a wallet only for this goal (saved = its balance; deposits are transfers).
+ */
+export type GoalWalletMode = 'earmark' | 'dedicated'
 
 export interface GoalInput {
   name: string
   icon?: string
   target_amount: number
   deadline: string | null
+  wallet_id: number | null
+  wallet_mode: GoalWalletMode | null
 }
 
 export interface GoalEntry {
@@ -263,6 +278,8 @@ export interface GoalEntry {
   /** Positive = deposit, negative = withdrawal. */
   amount: number
   note: string
+  /** Dedicated savings wallet: the transfer that moved the money. */
+  transfer_id: number | null
   created_at: string
 }
 
@@ -316,6 +333,8 @@ export interface Affordability {
   amount: number
   category: { id: number; name: string; icon: string } | null
   balance: number
+  /** Part of the balance that is savings (not spendable). */
+  savings_locked: number
   daily_spend: number
   days_left: number
   period_end: string

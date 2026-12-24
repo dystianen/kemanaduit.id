@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use sqlx::{FromRow, PgConnection, PgPool};
 
-use super::types::WalletKind;
+use super::{goals, types::WalletKind};
 use crate::{
     error::{AppError, AppResult},
     i18n::Msg,
@@ -19,6 +19,21 @@ pub struct Wallet {
     pub aliases: Vec<String>,
     pub is_default: bool,
     pub balance: i64,
+    /// Set aside in this wallet for savings goals (earmarked).
+    pub reserved: i64,
+    /// Name of the goal this wallet is the dedicated savings wallet of.
+    pub savings_goal: Option<String>,
+}
+
+impl Wallet {
+    /// Money that can be spent: not set aside, not a savings wallet.
+    pub fn spendable(&self) -> i64 {
+        if self.savings_goal.is_some() {
+            0
+        } else {
+            self.balance.saturating_sub(self.reserved)
+        }
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -59,6 +74,8 @@ impl WalletRow {
             aliases: self.aliases,
             is_default: self.is_default,
             balance: self.balance,
+            reserved: 0,
+            savings_goal: None,
         })
     }
 }
@@ -128,6 +145,16 @@ fn map_unique(e: sqlx::Error) -> AppError {
     e.into()
 }
 
+/// Fills `reserved` / `savings_goal` from the goals kept in each wallet.
+fn link(wallets: &mut [Wallet], links: Vec<(i64, i64, Option<String>)>) {
+    for (wid, reserved, goal) in links {
+        if let Some(w) = wallets.iter_mut().find(|w| w.id == wid) {
+            w.reserved = reserved;
+            w.savings_goal = goal;
+        }
+    }
+}
+
 pub async fn list(pool: &PgPool, gid: i64) -> AppResult<Vec<Wallet>> {
     let rows: Vec<WalletRow> = sqlx::query_as(&format!(
         "{SELECT} WHERE w.group_id = $1 ORDER BY w.is_default DESC, lower(w.name), w.id"
@@ -135,16 +162,24 @@ pub async fn list(pool: &PgPool, gid: i64) -> AppResult<Vec<Wallet>> {
     .bind(gid)
     .fetch_all(pool)
     .await?;
-    rows.into_iter().map(WalletRow::into_wallet).collect()
+    let mut list = rows
+        .into_iter()
+        .map(WalletRow::into_wallet)
+        .collect::<AppResult<Vec<_>>>()?;
+    link(&mut list, goals::wallet_links(pool, gid).await?);
+    Ok(list)
 }
 
 pub(crate) async fn get_conn(conn: &mut PgConnection, gid: i64, id: i64) -> AppResult<Wallet> {
     let row: WalletRow = sqlx::query_as(&format!("{SELECT} WHERE w.group_id = $1 AND w.id = $2"))
         .bind(gid)
         .bind(id)
-        .fetch_one(conn)
+        .fetch_one(&mut *conn)
         .await?;
-    row.into_wallet()
+    let mut one = [row.into_wallet()?];
+    link(&mut one, goals::wallet_links(&mut *conn, gid).await?);
+    let [w] = one;
+    Ok(w)
 }
 
 pub async fn get(pool: &PgPool, gid: i64, id: i64) -> AppResult<Wallet> {
@@ -228,6 +263,25 @@ pub async fn delete(pool: &PgPool, gid: i64, id: i64) -> AppResult<()> {
     if is_default {
         return Err(AppError::Validation(Msg::DefaultWalletUndeletable));
     }
+    let savings: Option<i64> = sqlx::query_scalar(
+        "SELECT id FROM goals WHERE wallet_id = $1 AND wallet_mode = 'dedicated'",
+    )
+    .bind(id)
+    .fetch_optional(&mut *tx)
+    .await?;
+    if savings.is_some() {
+        return Err(AppError::Validation(Msg::WalletUsedBySavings));
+    }
+    // Money set aside here now counts as set aside in the default wallet.
+    sqlx::query(
+        "UPDATE goals SET wallet_id = \
+         (SELECT id FROM wallets WHERE group_id = $1 AND is_default) \
+         WHERE group_id = $1 AND wallet_id = $2",
+    )
+    .bind(gid)
+    .bind(id)
+    .execute(&mut *tx)
+    .await?;
     sqlx::query(
         "UPDATE transactions SET wallet_id = \
          (SELECT id FROM wallets WHERE group_id = $1 AND is_default) \

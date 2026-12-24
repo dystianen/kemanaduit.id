@@ -17,6 +17,7 @@ const answer = (o: Partial<Affordability>): Affordability => ({
   amount: 800000,
   category: { id: 3, name: 'Belanja', icon: '🛍️' },
   balance: 10000000,
+  savings_locked: 0,
   daily_spend: 100000,
   days_left: 17,
   period_end: '2026-12-31',

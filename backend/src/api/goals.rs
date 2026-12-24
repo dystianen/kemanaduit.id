@@ -8,10 +8,13 @@ use serde::Deserialize;
 use super::extract::{ApiJson, CurrentUser};
 use crate::{
     domain::{
-        goals::{self, Goal, GoalEntry, GoalInput},
+        goals::{self, Goal, GoalEntry, GoalInput, NewEntry},
         groups,
+        period::today_in,
+        types::Source,
     },
     error::AppResult,
+    i18n::plans as txt,
     state::AppState,
 };
 
@@ -61,6 +64,9 @@ pub struct EntryBody {
     amount: i64,
     #[serde(default)]
     note: String,
+    /// Dedicated savings wallet only: wallet the money comes from / goes to.
+    #[serde(default)]
+    wallet_id: Option<i64>,
 }
 
 pub async fn entries(
@@ -79,7 +85,19 @@ pub async fn add_entry(
     ApiJson(body): ApiJson<EntryBody>,
 ) -> AppResult<(StatusCode, Json<Goal>)> {
     groups::require_member(&state.pool, gid, cu.user.id).await?;
-    let goal = goals::add_entry(&state.pool, gid, id, cu.user.id, body.amount, &body.note).await?;
+    let current = goals::get(&state.pool, gid, id).await?;
+    let lang = cu.user.language;
+    let transfer_note = txt::savings_transfer_note(lang, &current.name, body.amount < 0);
+    let entry = NewEntry {
+        amount: body.amount,
+        note: &body.note,
+        other_wallet_id: body.wallet_id,
+        user_id: cu.user.id,
+        source: Source::Web,
+        occurred_on: today_in(&cu.user.timezone, (state.clock)()),
+        transfer_note: &transfer_note,
+    };
+    let goal = goals::add_entry(&state.pool, &state.crypto, gid, id, entry).await?;
     Ok((StatusCode::CREATED, Json(goal)))
 }
 

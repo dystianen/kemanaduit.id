@@ -58,6 +58,7 @@ text_enum!(Role { Owner => "owner", Member => "member" });
 text_enum!(Source { Telegram => "telegram", Web => "web" });
 text_enum!(Lang { Id => "id", En => "en" });
 text_enum!(DebtDirection { Lent => "lent", Borrowed => "borrowed" });
+text_enum!(GoalWalletMode { Earmark => "earmark", Dedicated => "dedicated" });
 
 // The enum comes from `text_enum!`, so `#[derive(Default)]` is not available.
 #[allow(clippy::derivable_impls)]

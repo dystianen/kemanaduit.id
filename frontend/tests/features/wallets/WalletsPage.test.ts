@@ -16,6 +16,8 @@ const wallets: Wallet[] = [
     aliases: ['cash'],
     is_default: true,
     balance: 150000,
+    reserved: 0,
+    savings_goal: null,
   },
   {
     id: 11,
@@ -25,6 +27,8 @@ const wallets: Wallet[] = [
     aliases: [],
     is_default: false,
     balance: 2500000,
+    reserved: 0,
+    savings_goal: null,
   },
 ]
 
@@ -280,5 +284,26 @@ describe('WalletsPage', () => {
       ?.click()
     await flushPromises()
     expect(requests().find((r) => r.method === 'DELETE')?.url).toBe('/api/groups/1/transfers/5')
+  })
+
+  it('shows money set aside for goals and dedicated savings wallets', async () => {
+    const linked = [
+      { ...wallets[0] },
+      { ...wallets[1], reserved: 1000000 },
+      { ...wallets[1], id: 12, name: 'Jago', savings_goal: 'Liburan' },
+    ]
+    fetchMock.mockImplementation(async (u) =>
+      String(u).includes('/transfers') ? json([]) : json(linked),
+    )
+    await mountPage()
+    const bca = card('BCA')?.querySelector('[data-test="wallet-reserved"]')?.textContent ?? ''
+    expect(bca).toContain('Untuk target')
+    expect(bca).toContain('Rp1.000.000')
+    expect(bca).toContain('Bebas dipakai')
+    expect(bca).toContain('Rp1.500.000')
+    expect(card('Jago')?.querySelector('[data-test="wallet-savings"]')?.textContent).toContain(
+      'Tabungan: Liburan',
+    )
+    expect(card('Tunai')?.querySelector('[data-test="wallet-reserved"]')).toBeNull()
   })
 })

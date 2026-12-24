@@ -255,7 +255,10 @@
       "nameRequired": "Nama kantong wajib diisi.",
       "balanceTooLarge": "Saldo awal terlalu besar.",
       "aliasMax": "Alias maksimal {max} karakter."
-    }
+    },
+    "savingsFor": "Tabungan: {goal}",
+    "reserved": "Untuk target",
+    "free": "Bebas dipakai"
   },
   "categories": {
     "intro": "Kata kunci membantu bot menebak kategori dari pesanmu, mis. “kopi” → Makanan.",
@@ -514,7 +517,7 @@
     "deleted": "Target dihapus.",
     "loadFailed": "Gagal memuat target",
     "totalSaved": "Total terkumpul",
-    "separateNote": "Tabungan di sini dicatat terpisah dan tidak mengubah saldo kantong.",
+    "separateNote": "Tiap target bisa dicatat terpisah, disisihkan di kantong biasa, atau pakai kantong tabungan khusus (atur lewat ubah target).",
     "emptyTitle": "Belum ada target",
     "emptyDesc": "Misalnya dana darurat, liburan, atau gadget baru. Buat target pertamamu.",
     "done": "Tercapai 🎉",
@@ -537,7 +540,22 @@
       "deadline": "Tenggat (opsional)",
       "deadlineHint": "Kami hitung berapa yang perlu disisihkan per bulan.",
       "nameRequired": "Nama target wajib diisi (maks. 60 karakter).",
-      "targetInvalid": "Target harus lebih dari 0 dan paling besar Rp1 triliun."
+      "targetInvalid": "Target harus lebih dari 0 dan paling besar Rp1 triliun.",
+      "storage": {
+        "label": "Uangnya disimpan di",
+        "none": "Terpisah",
+        "earmark": "Sisihkan",
+        "dedicated": "Khusus",
+        "hint": {
+          "none": "Dicatat sendiri, tidak terhubung ke kantong.",
+          "earmark": "Uang tetap di kantong biasa, tapi ditandai untuk target ini. Kantongnya menampilkan bagian yang bebas dipakai.",
+          "dedicated": "Kantong khusus tabungan (mis. Jago Kantong Liburan). Isinya = tabungan target; setor & ambil jadi transfer antar kantong."
+        }
+      },
+      "walletEarmark": "Disisihkan di kantong",
+      "walletDedicated": "Kantong tabungan",
+      "walletPick": "Pilih kantong",
+      "walletRequired": "Pilih kantongnya"
     },
     "entry": {
       "open": "Setor / Ambil",
@@ -548,8 +566,13 @@
       "history": "Riwayat",
       "undo": "Hapus catatan ini",
       "saved": "Tersimpan.",
-      "amountRequired": "Isi nominalnya."
-    }
+      "amountRequired": "Isi nominalnya.",
+      "fromWallet": "Dari kantong",
+      "toWallet": "Ke kantong",
+      "transferHint": "Dicatat sebagai transfer dengan {wallet}."
+    },
+    "inEarmark": "Disisihkan di {wallet}",
+    "inDedicated": "Kantong khusus: {wallet}"
   },
   "debts": {
     "intro": "Catat siapa yang pinjam ke kamu dan ke siapa kamu pinjam. Lewat bot: /piutang andi 100rb",
@@ -657,7 +680,7 @@
       "bigShare": "Ini lebih dari separuh uang longgarmu ({free}) sampai {until}.",
       "overBudget": "Budget {cat} tinggal {left}; kalau beli, lewat {over}.",
       "short": "Kalau beli, uangmu kurang sekitar {short} sampai gajian ({until}).",
-      "noBalance": "Saldo semua kantong ({balance}) belum cukup."
+      "noBalance": "Uang yang bisa dipakai ({balance}) belum cukup."
     },
     "rows": {
       "balance": "Saldo semua kantong",
@@ -665,7 +688,8 @@
       "goals": "Jatah target tabungan",
       "debts": "Hutang jatuh tempo",
       "free": "Uang longgar",
-      "budget": "Sisa budget {cat} setelah beli"
+      "budget": "Sisa budget {cat} setelah beli",
+      "savings": "Uang tabungan (tidak dipakai)"
     },
     "noHistory": "Belum ada catatan pengeluaran 30 hari terakhir, jadi perkiraannya belum akurat.",
     "saveFirst": "Nabung dulu lewat Target Tabungan"

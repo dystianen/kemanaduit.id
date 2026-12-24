@@ -117,8 +117,13 @@ curl -k https://localhost:8443/healthz
 ## Target tabungan & hutang-piutang
 
 - **Target tabungan** (menu Target Tabungan): nama, target, dan tenggat opsional. Kalau ada tenggat, aplikasi menghitung berapa yang perlu disisihkan per bulan. Setor dan ambil tercatat sebagai riwayat. Bot: `/target liburan 5jt`, `/nabung liburan 500rb`, `/ambil liburan 100rb`, `/target` (English: `/goal`, `/save`, `/withdraw`).
+- **Uang target di kantong** (pilih saat membuat/mengubah target):
+  - *Terpisah*: dicatat sendiri, tidak terhubung ke kantong.
+  - *Sisihkan*: uang tetap di kantong biasa (mis. BCA) tapi ditandai untuk target. Kartu kantong menampilkan "Untuk target" dan "Bebas dipakai".
+  - *Khusus*: kantong khusus tabungan (mis. Jago Kantong Liburan). Isi target = saldo kantong itu; setor/ambil otomatis jadi transfer dari/ke kantong lain (bot: `/nabung liburan 500rb dari bca`). Kantong ini tidak bisa dihapus selama dipakai target.
+  - "Boleh beli nggak?" hanya memakai uang yang bebas: uang yang disisihkan dan saldo kantong khusus tidak dihitung.
 - **Hutang-piutang** (menu Hutang-Piutang): piutang (orang lain ke kamu) dan hutang (kamu ke orang lain), dengan jatuh tempo opsional dan pembayaran bertahap. Bot: `/piutang andi 100rb makan`, `/hutang budi 50rb`, `/bayar andi 50rb` (tanpa nominal = lunasi semua), `/hutang` untuk melihat daftar (English: `/lent`, `/owe`, `/paid`, `/debts`).
-- Keduanya dicatat **terpisah dari kantong**, jadi tidak mengubah saldo.
+- Hutang-piutang dicatat **terpisah dari kantong**, jadi tidak mengubah saldo.
 
 ## Boleh beli nggak?
 

@@ -44,6 +44,8 @@ const wallets: Wallet[] = [
     aliases: [],
     is_default: false,
     balance: 0,
+    reserved: 0,
+    savings_goal: null,
   },
   {
     id: 11,
@@ -53,6 +55,8 @@ const wallets: Wallet[] = [
     aliases: [],
     is_default: true,
     balance: 0,
+    reserved: 0,
+    savings_goal: null,
   },
 ]
 

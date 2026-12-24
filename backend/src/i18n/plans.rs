@@ -333,3 +333,13 @@ pub fn balance_line(lang: Lang, wallet: &str, balance: &str) -> String {
         format!("{wallet} balance: {balance}"),
     )
 }
+
+/// Note of the transfer behind a deposit/withdrawal of a dedicated savings wallet.
+pub fn savings_transfer_note(lang: Lang, goal: &str, withdraw: bool) -> String {
+    match (lang, withdraw) {
+        (Lang::Id, false) => format!("Nabung: {goal}"),
+        (Lang::Id, true) => format!("Ambil tabungan: {goal}"),
+        (Lang::En, false) => format!("Savings: {goal}"),
+        (Lang::En, true) => format!("Savings withdrawal: {goal}"),
+    }
+}

@@ -2,6 +2,7 @@
 //! before the next payday? Plain rules on the group's own numbers, no AI:
 //!
 //! free money = balance of every wallet
+//!            − savings kept in wallets (set aside for goals, or dedicated savings wallets)
 //!            − expected spending until the period ends (average of the last 30 days)
 //!            − this period's share of savings goals with a deadline
 //!            − debts the group owes that fall due before the period ends
@@ -72,6 +73,9 @@ pub struct Assessment {
     pub amount: i64,
     pub category: Option<CategoryInfo>,
     pub balance: i64,
+    /// Part of the balance that is savings: set aside for goals or in a
+    /// dedicated savings wallet. Not spendable.
+    pub savings_locked: i64,
     pub daily_spend: i64,
     /// Days from today to the end of the period, today included.
     pub days_left: i64,
@@ -92,6 +96,7 @@ pub struct Assessment {
 pub struct Inputs {
     pub amount: i64,
     pub balance: i64,
+    pub savings_locked: i64,
     pub spent_30d: i64,
     pub days_left: i64,
     pub goals_reserve: i64,
@@ -121,6 +126,7 @@ pub fn judge(i: &Inputs) -> Judged {
     let expected_spend = daily_spend.saturating_mul(i.days_left.max(0));
     let free_before = i
         .balance
+        .saturating_sub(i.savings_locked)
         .saturating_sub(expected_spend)
         .saturating_sub(i.goals_reserve)
         .saturating_sub(i.debts_due);
@@ -132,7 +138,7 @@ pub fn judge(i: &Inputs) -> Judged {
     });
     let over_budget = budget.as_ref().is_some_and(|b| b.left_after < 0);
 
-    let (verdict, reason) = if i.amount > i.balance {
+    let (verdict, reason) = if i.amount > i.balance.saturating_sub(i.savings_locked) {
         (Verdict::No, Reason::NoBalance)
     } else if free_after < 0 {
         (Verdict::No, Reason::Short)
@@ -178,10 +184,14 @@ pub async fn assess(
     let (from, period_end) = period::range(Period::Month, today, start_day);
     let days_left = (period_end - today).num_days() + 1;
 
-    let balance = wallets::list(pool, gid)
-        .await?
+    let list = wallets::list(pool, gid).await?;
+    let balance = list
         .iter()
         .fold(0_i64, |acc, w| acc.saturating_add(w.balance));
+    let spendable = list
+        .iter()
+        .fold(0_i64, |acc, w| acc.saturating_add(w.spendable()));
+    let savings_locked = balance.saturating_sub(spendable);
 
     let since = today - Duration::days(HISTORY_DAYS - 1);
     let (spent_30d, count): (i64, i64) = sqlx::query_as(
@@ -237,6 +247,7 @@ pub async fn assess(
     let j = judge(&Inputs {
         amount,
         balance,
+        savings_locked,
         spent_30d,
         days_left,
         goals_reserve,
@@ -250,6 +261,7 @@ pub async fn assess(
         amount,
         category,
         balance,
+        savings_locked,
         daily_spend: j.daily_spend,
         days_left,
         period_end,
@@ -271,6 +283,7 @@ mod tests {
         Inputs {
             amount: 500_000,
             balance: 5_000_000,
+            savings_locked: 0,
             spent_30d: 3_000_000, // Rp100rb a day
             days_left: 10,
             goals_reserve: 1_000_000,
@@ -324,6 +337,22 @@ mod tests {
             (Verdict::Careful, Reason::OverBudget)
         );
         assert_eq!(j.budget.unwrap().left_after, -300_000);
+    }
+
+    #[test]
+    fn savings_are_not_spendable() {
+        let j = judge(&Inputs {
+            savings_locked: 2_500_000,
+            ..base()
+        });
+        assert_eq!(j.free_before, 500_000);
+        assert_eq!((j.verdict, j.reason), (Verdict::Careful, Reason::BigShare));
+        let j = judge(&Inputs {
+            amount: 3_000_000,
+            savings_locked: 2_500_000,
+            ..base()
+        });
+        assert_eq!((j.verdict, j.reason), (Verdict::No, Reason::NoBalance));
     }
 
     #[test]

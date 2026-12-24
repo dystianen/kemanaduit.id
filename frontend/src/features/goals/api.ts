@@ -25,9 +25,17 @@ export function useGoalEntries(gid: Gid, goalId: MaybeRefOrGetter<number | null>
   })
 }
 
+/** Goals kept in wallets change wallet balances, reserves and transfers too. */
 function useInvalidate(gid: Gid) {
   const qc = useQueryClient()
-  return () => qc.invalidateQueries({ queryKey: ['goals', toValue(gid)] })
+  return () => {
+    const id = toValue(gid)
+    return Promise.all(
+      ['goals', 'wallets', 'transfers', 'overview'].map((k) =>
+        qc.invalidateQueries({ queryKey: [k, id] }),
+      ),
+    )
+  }
 }
 
 export function useSaveGoal(gid: Gid) {
@@ -53,8 +61,16 @@ export function useDeleteGoal(gid: Gid) {
 export function useAddGoalEntry(gid: Gid) {
   const invalidate = useInvalidate(gid)
   return useMutation({
-    mutationFn: ({ id, amount, note }: { id: number; amount: number; note: string }) =>
-      api<Goal>('POST', `/groups/${toValue(gid)}/goals/${id}/entries`, { amount, note }),
+    mutationFn: ({
+      id,
+      ...body
+    }: {
+      id: number
+      amount: number
+      note: string
+      /** Dedicated savings wallet: where the money comes from / goes to. */
+      wallet_id?: number | null
+    }) => api<Goal>('POST', `/groups/${toValue(gid)}/goals/${id}/entries`, body),
     onSuccess: invalidate,
   })
 }

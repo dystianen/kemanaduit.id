@@ -46,6 +46,12 @@ pub enum Msg {
     GoalTarget,
     EntryAmount,
     WithdrawTooMuch,
+    GoalWalletMode,
+    GoalWalletDefault,
+    GoalWalletTaken,
+    GoalWalletIsSavings,
+    GoalSameWallet,
+    WalletUsedBySavings,
     PersonLength,
     DebtAmount,
     PaymentTooMuch,
@@ -207,6 +213,30 @@ impl Msg {
             Msg::EntryAmount => (
                 "Nominal tidak boleh 0 dan paling besar Rp1 triliun.",
                 "The amount can't be 0 and must be at most Rp1 trillion.",
+            ),
+            Msg::GoalWalletMode => (
+                "Pilih kantong dan cara menyimpannya.",
+                "Pick a wallet and how the money is kept.",
+            ),
+            Msg::GoalWalletDefault => (
+                "Kantong utama tidak bisa jadi kantong tabungan khusus. Pilih kantong lain atau sisihkan saja.",
+                "The main wallet can't be a dedicated savings wallet. Pick another wallet or set the money aside.",
+            ),
+            Msg::GoalWalletTaken => (
+                "Kantong ini sudah jadi kantong khusus target lain.",
+                "This wallet is already the dedicated wallet of another goal.",
+            ),
+            Msg::GoalWalletIsSavings => (
+                "Kantong ini kantong khusus target lain; pilih kantong biasa untuk disisihkan.",
+                "This wallet belongs to another goal; pick an everyday wallet to set money aside in.",
+            ),
+            Msg::GoalSameWallet => (
+                "Pilih kantong lain sebagai asal/tujuan, bukan kantong tabungannya sendiri.",
+                "Pick another wallet to move money from or to, not the savings wallet itself.",
+            ),
+            Msg::WalletUsedBySavings => (
+                "Kantong ini dipakai sebagai kantong tabungan target. Ubah targetnya dulu.",
+                "This wallet holds a savings goal. Change the goal first.",
             ),
             Msg::WithdrawTooMuch => (
                 "Penarikan melebihi jumlah yang sudah terkumpul.",

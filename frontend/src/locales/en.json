@@ -255,7 +255,10 @@
       "nameRequired": "Give the wallet a name.",
       "balanceTooLarge": "The starting balance is too large.",
       "aliasMax": "Aliases can be at most {max} characters."
-    }
+    },
+    "savingsFor": "Savings: {goal}",
+    "reserved": "For goals",
+    "free": "Free to spend"
   },
   "categories": {
     "intro": "Keywords help the bot guess the category from your message, e.g. “coffee” → Food.",
@@ -514,7 +517,7 @@
     "deleted": "Goal deleted.",
     "loadFailed": "Couldn't load goals",
     "totalSaved": "Total saved",
-    "separateNote": "Savings here are tracked separately and don't change wallet balances.",
+    "separateNote": "Each goal can be tracked separately, set aside in an everyday wallet, or kept in its own savings wallet (edit the goal to choose).",
     "emptyTitle": "No goals yet",
     "emptyDesc": "An emergency fund, a holiday, a new gadget… Create your first goal.",
     "done": "Reached 🎉",
@@ -537,7 +540,22 @@
       "deadline": "Deadline (optional)",
       "deadlineHint": "We'll work out how much to put aside each month.",
       "nameRequired": "Goal name is required (max 60 characters).",
-      "targetInvalid": "The target must be more than 0 and at most Rp1 trillion."
+      "targetInvalid": "The target must be more than 0 and at most Rp1 trillion.",
+      "storage": {
+        "label": "Money is kept",
+        "none": "Separate",
+        "earmark": "Set aside",
+        "dedicated": "Own",
+        "hint": {
+          "none": "Tracked on its own, not tied to a wallet.",
+          "earmark": "The money stays in an everyday wallet, set aside for this goal. The wallet shows what's still free to spend.",
+          "dedicated": "A wallet just for this goal (e.g. a bank savings pocket). Its balance is what's saved; deposits and withdrawals are transfers."
+        }
+      },
+      "walletEarmark": "Set aside in wallet",
+      "walletDedicated": "Savings wallet",
+      "walletPick": "Pick a wallet",
+      "walletRequired": "Pick the wallet"
     },
     "entry": {
       "open": "Add / Take out",
@@ -548,8 +566,13 @@
       "history": "History",
       "undo": "Remove this entry",
       "saved": "Saved.",
-      "amountRequired": "Enter an amount."
-    }
+      "amountRequired": "Enter an amount.",
+      "fromWallet": "From wallet",
+      "toWallet": "To wallet",
+      "transferHint": "Recorded as a transfer with {wallet}."
+    },
+    "inEarmark": "Set aside in {wallet}",
+    "inDedicated": "Own wallet: {wallet}"
   },
   "debts": {
     "intro": "Keep track of who borrowed from you and who you borrowed from. In the bot: /lent andi 100k",
@@ -657,7 +680,7 @@
       "bigShare": "That's more than half of your spare money ({free}) until {until}.",
       "overBudget": "Only {left} is left in the {cat} budget; this goes {over} over.",
       "short": "After buying it you'd be about {short} short until payday ({until}).",
-      "noBalance": "All your wallets together ({balance}) aren't enough."
+      "noBalance": "Your spendable money ({balance}) isn't enough."
     },
     "rows": {
       "balance": "All wallets",
@@ -665,7 +688,8 @@
       "goals": "Savings goals share",
       "debts": "Debts due",
       "free": "Spare money",
-      "budget": "{cat} budget left after buying"
+      "budget": "{cat} budget left after buying",
+      "savings": "Savings (kept aside)"
     },
     "noHistory": "No expenses recorded in the last 30 days, so the estimate is rough.",
     "saveFirst": "Save up first with a savings goal"

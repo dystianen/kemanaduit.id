@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CloudOff, Pencil, PiggyBank, Plus, Trash2 } from 'lucide-vue-next'
+import { CloudOff, Landmark, Pencil, PiggyBank, Plus, Trash2, WalletCards } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSessionStore } from '@/features/auth/store'
@@ -14,6 +14,7 @@ import EmptyState from '@/shared/ui/EmptyState.vue'
 import GlassCard from '@/shared/ui/GlassCard.vue'
 import Skeleton from '@/shared/ui/Skeleton.vue'
 import { useToast } from '@/shared/ui/useToast'
+import { useWallets } from '@/features/wallets/api'
 import { useDeleteGoal, useGoals, useSaveGoal } from '../api'
 import GoalEntryModal from '../components/GoalEntryModal.vue'
 import GoalFormModal from '../components/GoalFormModal.vue'
@@ -24,6 +25,7 @@ const { t } = useI18n()
 const gid = computed(() => session.activeGroup?.id)
 
 const list = useGoals(gid)
+const walletList = useWallets(gid)
 const goals = computed(() => list.data.value ?? [])
 const totalSaved = computed(() => goals.value.reduce((s, g) => s + g.saved_amount, 0))
 
@@ -223,6 +225,24 @@ const errorMessage = (e: unknown) =>
                   :style="{ width: `${view(g).width}%` }"
                 />
               </div>
+              <p
+                v-if="g.wallet"
+                class="mt-2 flex items-center gap-1.5 text-xs text-fg-muted"
+                data-test="goal-wallet-line"
+              >
+                <component
+                  :is="g.wallet_mode === 'dedicated' ? Landmark : WalletCards"
+                  :size="14"
+                  :stroke-width="1.75"
+                  class="shrink-0"
+                  aria-hidden="true"
+                />
+                <span class="truncate">{{
+                  g.wallet_mode === 'dedicated'
+                    ? t('goals.inDedicated', { wallet: g.wallet.name })
+                    : t('goals.inEarmark', { wallet: g.wallet.name })
+                }}</span>
+              </p>
               <p v-if="!view(g).done" class="mt-2 text-xs text-fg-muted" data-test="goal-hint">
                 <template v-if="view(g).perMonth">
                   {{ t('goals.perMonth', { amount: formatRupiah(view(g).perMonth ?? 0) }) }}
@@ -254,6 +274,7 @@ const errorMessage = (e: unknown) =>
     <GoalFormModal
       :open="formOpen"
       :initial="editing ?? undefined"
+      :wallets="walletList.data.value ?? []"
       :error="formError"
       :submitting="save.isPending.value"
       @submit="onSubmit"

@@ -9,10 +9,12 @@ import { formatShortDate } from '@/shared/lib/period'
 import { useRupiahInput } from '@/shared/lib/useRupiahInput'
 import AppButton from '@/shared/ui/AppButton.vue'
 import AppInput from '@/shared/ui/AppInput.vue'
+import AppSelect from '@/shared/ui/AppSelect.vue'
 import FormAlert from '@/shared/ui/FormAlert.vue'
 import Modal from '@/shared/ui/Modal.vue'
 import SegmentedToggle from '@/shared/ui/SegmentedToggle.vue'
 import { useToast } from '@/shared/ui/useToast'
+import { useWallets } from '@/features/wallets/api'
 import { useAddGoalEntry, useDeleteGoalEntry, useGoalEntries } from '../api'
 
 type Mode = 'deposit' | 'withdraw'
@@ -34,6 +36,25 @@ const note = ref('')
 const amountError = ref<string | null>(null)
 const formError = ref<string | null>(null)
 const amount = useRupiahInput({ onChange: () => (amountError.value = null) })
+// Dedicated savings wallet: the other side of the transfer.
+const dedicated = computed(() => props.goal?.wallet_mode === 'dedicated')
+const walletList = useWallets(() => (dedicated.value ? props.gid : null))
+const otherWallet = ref<number | null>(null)
+const otherOptions = computed(() =>
+  (walletList.data.value ?? [])
+    .filter((w) => w.id !== props.goal?.wallet?.id && w.savings_goal == null)
+    .map((w) => ({ value: w.id, label: `${w.name} · ${formatRupiah(w.balance)}` })),
+)
+watch(
+  [() => walletList.data.value, () => props.goal?.id],
+  () => {
+    const list = walletList.data.value ?? []
+    if (otherWallet.value == null || !otherOptions.value.some((o) => o.value === otherWallet.value))
+      otherWallet.value = list.find((w) => w.is_default)?.id ?? otherOptions.value[0]?.value ?? null
+  },
+  { immediate: true },
+)
+
 const modes = computed(() => [
   { value: 'deposit' as const, label: t('goals.entry.deposit') },
   { value: 'withdraw' as const, label: t('goals.entry.withdraw') },
@@ -66,6 +87,7 @@ async function onSubmit() {
       id: g.id,
       amount: mode.value === 'deposit' ? a : -a,
       note: note.value.trim(),
+      wallet_id: dedicated.value ? otherWallet.value : null,
     })
     const reached =
       mode.value === 'deposit' &&
@@ -123,6 +145,14 @@ async function undo(entry: number) {
         class="font-display text-lg font-semibold tabular-nums"
         :error="amountError"
         @input="amount.onInput"
+      />
+      <AppSelect
+        v-if="dedicated"
+        v-model="otherWallet"
+        :label="mode === 'deposit' ? t('goals.entry.fromWallet') : t('goals.entry.toWallet')"
+        :hint="t('goals.entry.transferHint', { wallet: goal?.wallet?.name ?? '' })"
+        :options="otherOptions"
+        data-test="goal-entry-wallet"
       />
       <AppInput
         v-model="note"

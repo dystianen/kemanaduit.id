@@ -5,6 +5,7 @@ import {
   ArrowRight,
   CloudOff,
   Pencil,
+  PiggyBank,
   Plus,
   Star,
   Trash2,
@@ -305,6 +306,37 @@ const errorMessage = (e: unknown) =>
               <p class="mt-0.5 text-xs text-fg-subtle tabular-nums">
                 {{ t('wallets.initialBalanceOf', { amount: money(w.initial_balance) }) }}
               </p>
+              <p
+                v-if="w.savings_goal"
+                class="mt-2 inline-flex max-w-full items-center gap-1.5 rounded-full bg-accent/15 px-2.5 py-1 text-xs font-semibold text-accent"
+                data-test="wallet-savings"
+              >
+                <PiggyBank :size="13" :stroke-width="2" class="shrink-0" aria-hidden="true" />
+                <span class="truncate">{{
+                  t('wallets.savingsFor', { goal: w.savings_goal })
+                }}</span>
+              </p>
+              <dl
+                v-else-if="w.reserved > 0"
+                class="mt-2 grid grid-cols-2 gap-2 text-xs tabular-nums"
+                data-test="wallet-reserved"
+              >
+                <div class="rounded-inner bg-glass px-2.5 py-1.5">
+                  <dt class="text-fg-subtle">{{ t('wallets.reserved') }}</dt>
+                  <dd class="font-semibold text-fg">{{ money(w.reserved) }}</dd>
+                </div>
+                <div class="rounded-inner bg-glass px-2.5 py-1.5">
+                  <dt class="text-fg-subtle">{{ t('wallets.free') }}</dt>
+                  <dd
+                    :class="[
+                      'font-semibold',
+                      w.balance - w.reserved < 0 ? 'text-expense' : 'text-fg',
+                    ]"
+                  >
+                    {{ money(w.balance - w.reserved) }}
+                  </dd>
+                </div>
+              </dl>
             </div>
 
             <div class="mt-auto border-t border-glass-border pt-4">

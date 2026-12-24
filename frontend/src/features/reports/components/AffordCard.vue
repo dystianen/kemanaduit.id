@@ -79,7 +79,7 @@ const reasonText = computed(() => {
     case 'short':
       return t('afford.reason.short', { short: money(-r.free_after), until })
     default:
-      return t('afford.reason.noBalance', { balance: money(r.balance) })
+      return t('afford.reason.noBalance', { balance: money(r.balance - r.savings_locked) })
   }
 })
 
@@ -88,6 +88,9 @@ const rows = computed(() => {
   if (!r) return []
   const list = [
     { key: 'balance', label: t('afford.rows.balance'), value: r.balance, sign: '' },
+    ...(r.savings_locked > 0
+      ? [{ key: 'savings', label: t('afford.rows.savings'), value: r.savings_locked, sign: '−' }]
+      : []),
     {
       key: 'spend',
       label: t('afford.rows.spend', {

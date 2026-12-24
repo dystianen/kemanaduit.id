@@ -7,15 +7,16 @@ use super::record::app_err;
 use crate::{
     domain::{
         debts::{self, DebtInput},
-        goals::{self, Goal, GoalInput},
+        goals::{self, Goal, GoalInput, NewEntry},
         groups,
         period::today_in,
-        types::DebtDirection,
+        types::{DebtDirection, GoalWalletMode, Source},
         users::User,
+        wallets,
     },
     error::AppError,
     i18n::{bot, plans as txt, Lang},
-    parser::amount::parse_amount_token,
+    parser::{self, amount::parse_amount_token},
     state::AppState,
     util::format_rupiah,
 };
@@ -116,6 +117,8 @@ pub async fn target(
                     icon: Some(g.icon.clone()),
                     target_amount: amount,
                     deadline: g.deadline,
+                    wallet_id: g.wallet.as_ref().map(|w| w.id),
+                    wallet_mode: g.wallet_mode,
                 },
             )
             .await
@@ -130,6 +133,8 @@ pub async fn target(
                     icon: None,
                     target_amount: amount,
                     deadline: None,
+                    wallet_id: None,
+                    wallet_mode: None,
                 },
             )
             .await
@@ -175,7 +180,25 @@ pub async fn deposit(
         return reply(state, chat_id, &txt::goal_not_found(lang, &name)).await;
     };
     let was_reached = goal.saved_amount >= goal.target_amount;
-    let g = match goals::add_entry(&state.pool, gid, goal.id, user.id, amount * sign, &note).await {
+    // Dedicated savings wallet: "/nabung liburan 500rb dari bca" picks the other wallet.
+    let other_wallet_id = match goal.wallet_mode {
+        Some(GoalWalletMode::Dedicated) => {
+            let refs = wallets::refs(&state.pool, gid).await.map_err(app_err)?;
+            parser::wallet_in(&note, &refs)
+        }
+        _ => None,
+    };
+    let transfer_note = txt::savings_transfer_note(lang, &goal.name, withdraw);
+    let entry = NewEntry {
+        amount: amount * sign,
+        note: &note,
+        other_wallet_id,
+        user_id: user.id,
+        source: Source::Telegram,
+        occurred_on: today_in(&user.timezone, (state.clock)()),
+        transfer_note: &transfer_note,
+    };
+    let g = match goals::add_entry(&state.pool, &state.crypto, gid, goal.id, entry).await {
         Ok(g) => g,
         Err(AppError::Validation(msg)) => return reply(state, chat_id, &msg.render(lang)).await,
         Err(e) => return Err(app_err(e)),

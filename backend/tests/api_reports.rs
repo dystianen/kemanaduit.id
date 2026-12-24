@@ -323,3 +323,140 @@ async fn non_member_404(pool: PgPool) {
         assert_eq!(status, StatusCode::NOT_FOUND, "{path}");
     }
 }
+
+#[sqlx::test(migrations = "./migrations")]
+async fn recent_is_five_newest_first(pool: PgPool) {
+    let app = TestApp::new(pool.clone());
+    let (user, cookie) = app.login(1, "Anto").await;
+    let gid = user.active_group_id;
+    for (i, date) in [
+        "2026-03-03",
+        "2026-03-01",
+        "2026-03-07",
+        "2026-03-05",
+        "2026-03-02",
+        "2026-03-06",
+        "2026-03-04",
+    ]
+    .iter()
+    .enumerate()
+    {
+        insert_tx(
+            &pool,
+            gid,
+            user.id,
+            "expense",
+            1_000,
+            None,
+            date,
+            &format!("rec{i}"),
+        )
+        .await;
+    }
+    let (status, body) = get(
+        &app,
+        &cookie,
+        &format!("/api/groups/{gid}/reports/overview?from=2026-03-01&to=2026-03-02"),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let dates: Vec<&str> = body["recent"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t["occurred_on"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        dates,
+        vec![
+            "2026-03-07",
+            "2026-03-06",
+            "2026-03-05",
+            "2026-03-04",
+            "2026-03-03"
+        ]
+    );
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn other_group_data_is_isolated(pool: PgPool) {
+    let app = TestApp::new(pool.clone());
+    let (a, cookie_a) = app.login(1, "Anto").await;
+    let (b, _) = app.login(2, "Budi").await;
+    let (ga, gb) = (a.active_group_id, b.active_group_id);
+    let cat_a = category_id(&pool, ga, "expense").await;
+    insert_tx(
+        &pool,
+        ga,
+        a.id,
+        "income",
+        1_000,
+        None,
+        "2026-03-02",
+        "isoa1",
+    )
+    .await;
+    insert_tx(
+        &pool,
+        ga,
+        a.id,
+        "expense",
+        400,
+        Some(cat_a),
+        "2026-03-02",
+        "isoa2",
+    )
+    .await;
+
+    let q = "from=2026-03-01&to=2026-03-03";
+    let paths = [
+        format!("/api/groups/{ga}/reports/overview?{q}"),
+        format!("/api/groups/{ga}/reports/summary?{q}"),
+        format!("/api/groups/{ga}/reports/daily?kind=expense&{q}"),
+    ];
+    let mut before = Vec::new();
+    for p in &paths {
+        before.push(get(&app, &cookie_a, p).await.1);
+    }
+
+    let cat_b = category_id(&pool, gb, "expense").await;
+    insert_tx(
+        &pool,
+        gb,
+        b.id,
+        "income",
+        9_000,
+        None,
+        "2026-03-02",
+        "isob1",
+    )
+    .await;
+    insert_tx(
+        &pool,
+        gb,
+        b.id,
+        "expense",
+        7_000,
+        Some(cat_b),
+        "2026-03-02",
+        "isob2",
+    )
+    .await;
+    insert_tx(
+        &pool,
+        gb,
+        b.id,
+        "expense",
+        3_000,
+        None,
+        "2026-03-02",
+        "isob3",
+    )
+    .await;
+
+    for (p, old) in paths.iter().zip(before) {
+        let (status, now) = get(&app, &cookie_a, p).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(now, old, "{p}");
+    }
+}

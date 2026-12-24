@@ -91,10 +91,11 @@ pub async fn daily(
     to: NaiveDate,
 ) -> AppResult<Vec<DailyTotal>> {
     let rows = sqlx::query_as(
-        "SELECT d.day::date AS date, COALESCE(SUM(t.amount), 0)::BIGINT AS total \
-         FROM generate_series($3::date, $4::date, interval '1 day') AS d(day) \
+        "SELECT d.day AS date, COALESCE(SUM(t.amount), 0)::BIGINT AS total \
+         FROM (SELECT ($3::date + n) AS day \
+               FROM generate_series(0, $4::date - $3::date) AS n) AS d \
          LEFT JOIN transactions t \
-           ON t.group_id = $1 AND t.kind = $2 AND t.occurred_on = d.day::date \
+           ON t.group_id = $1 AND t.kind = $2 AND t.occurred_on = d.day \
          GROUP BY d.day ORDER BY d.day",
     )
     .bind(gid)

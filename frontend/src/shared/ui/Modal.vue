@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { X } from 'lucide-vue-next'
 import { nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
+import { isTopModal, pushModal, removeModal } from './modalStack'
 
 const props = withDefaults(
   defineProps<{
@@ -18,6 +19,7 @@ const descId = useId()
 const panel = ref<HTMLElement | null>(null)
 const body = ref<HTMLElement | null>(null)
 let returnFocus: HTMLElement | null = null
+const stackId = Symbol('modal')
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
@@ -36,6 +38,8 @@ function focusInitial() {
 }
 
 function onKeydown(e: KeyboardEvent) {
+  // Nested dialogs (e.g. ConfirmDialog over a form modal): only the top one reacts.
+  if (!isTopModal(stackId)) return
   if (e.key === 'Escape') {
     e.stopPropagation()
     emit('close')
@@ -62,14 +66,14 @@ function onKeydown(e: KeyboardEvent) {
 
 function activate() {
   returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
+  pushModal(stackId)
   document.addEventListener('keydown', onKeydown)
-  document.body.style.overflow = 'hidden'
   void nextTick(focusInitial)
 }
 
 function deactivate() {
   document.removeEventListener('keydown', onKeydown)
-  document.body.style.overflow = ''
+  removeModal(stackId)
   const target = returnFocus
   returnFocus = null
   if (target?.isConnected) void nextTick(() => target.focus())

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory } from 'vue-router'
 import { createAppRouter, safeRedirect } from '@/app/router'
 import { useSessionStore } from '@/features/auth/store'
+import { queryClient } from '@/shared/api/queryClient'
 import type { Me } from '@/shared/api/types'
 
 const me: Me = {
@@ -55,6 +56,17 @@ describe('router guard', () => {
     expect(router.currentRoute.value.name).toBe('summary')
     expect(meCalls()).toBe(1)
     expect(useSessionStore().activeGroup?.name).toBe('Pribadi')
+  })
+
+  it('keeps the user on the route when /me fails with 5xx and records the error', async () => {
+    fetchMock.mockImplementation(async () => json(500, { error: 'internal', message: 'boom' }))
+    const router = createAppRouter(createMemoryHistory())
+
+    await router.push('/dashboard/wallets')
+
+    expect(router.currentRoute.value.name).toBe('wallets')
+    expect(useSessionStore().me).toBeNull()
+    expect(useSessionStore().loadError).toBe('boom')
   })
 
   it('sends a logged-in user from /login to the redirect target', async () => {
@@ -135,5 +147,40 @@ describe('session store', () => {
     expect(session.me).toBeNull()
     expect(await session.load()).toBeNull()
     expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('refresh() always starts a new /me request', async () => {
+    fetchMock.mockImplementation(async () => json(200, me))
+    const session = useSessionStore()
+
+    await Promise.all([session.refresh(), session.refresh()])
+
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('load() de-duplicates concurrent calls', async () => {
+    fetchMock.mockImplementation(async () => json(200, me))
+    const session = useSessionStore()
+
+    await Promise.all([session.load(), session.load()])
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('clears cached queries when a different user logs in, not for the same user', async () => {
+    const clearSpy = vi.spyOn(queryClient, 'clear')
+    const session = useSessionStore()
+
+    fetchMock.mockImplementation(async () => json(200, me))
+    await session.devLogin(1, 'Budi')
+    clearSpy.mockClear()
+
+    await session.loginMagic('tok')
+    expect(clearSpy).not.toHaveBeenCalled()
+
+    fetchMock.mockImplementation(async () => json(200, { ...me, id: 2, display_name: 'Ani' }))
+    await session.loginTelegram({ id: 2, first_name: 'Ani', auth_date: 1, hash: 'h' })
+    expect(clearSpy).toHaveBeenCalledTimes(1)
+    clearSpy.mockRestore()
   })
 })

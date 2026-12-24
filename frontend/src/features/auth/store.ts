@@ -10,6 +10,11 @@ export const useSessionStore = defineStore('session', () => {
   /** True once the server has told us whether we are logged in (so a guest is not re-checked). */
   let known = false
   let pending: Promise<Me | null> | null = null
+  let requestSeq = 0
+  /** Id of the user whose data is in the query cache (survives `clear()`). */
+  let cachedUserId: number | null = null
+  /** Message of the last failed `/me` load that was not a 401 (network/5xx). */
+  const loadError = ref<string | null>(null)
 
   const activeGroup = computed<GroupSummary | null>(() => {
     const m = me.value
@@ -17,35 +22,48 @@ export const useSessionStore = defineStore('session', () => {
     return m.groups.find((g) => g.id === m.active_group_id) ?? m.groups[0] ?? null
   })
 
-  /** Fetches `/me` once and caches it. Resolves null when not logged in (401); other errors throw. */
+  /** Fetches `/me` once and caches it (concurrent calls share one request).
+   *  Resolves null when not logged in (401); other errors throw and set `loadError`. */
   function load(): Promise<Me | null> {
     if (me.value || known) return Promise.resolve(me.value)
-    return refresh()
-  }
-
-  /** Re-fetches `/me` (e.g. after joining or creating a group). */
-  function refresh(): Promise<Me | null> {
-    pending ??= authApi
-      .me()
-      .then((m) => {
-        known = true
-        return (me.value = m)
-      })
-      .catch((e: unknown) => {
-        if (e instanceof ApiError && e.status === 401) {
-          known = true
-          me.value = null
-          return null
-        }
-        throw e
-      })
-      .finally(() => {
-        pending = null
-      })
+    pending ??= refresh().finally(() => {
+      pending = null
+    })
     return pending
   }
 
+  /** Always starts a new `/me` request (e.g. after joining a group or to retry). */
+  async function refresh(): Promise<Me | null> {
+    const seq = ++requestSeq
+    try {
+      const m = await authApi.me()
+      if (seq === requestSeq) {
+        known = true
+        loadError.value = null
+        setMe(m)
+      }
+      return m
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) {
+        if (seq === requestSeq) {
+          known = true
+          loadError.value = null
+          me.value = null
+        }
+        return null
+      }
+      if (seq === requestSeq) {
+        loadError.value = e instanceof ApiError ? e.message : 'Gagal memuat sesi.'
+      }
+      throw e
+    }
+  }
+
+  /** Sets the user; drops cached server data if it belonged to someone else. */
   function setMe(m: Me) {
+    if (cachedUserId !== null && cachedUserId !== m.id) queryClient.clear()
+    cachedUserId = m.id
+    known = true
     me.value = m
   }
 
@@ -65,6 +83,7 @@ export const useSessionStore = defineStore('session', () => {
   function clear() {
     known = true
     me.value = null
+    cachedUserId = null
     queryClient.clear()
   }
 
@@ -82,6 +101,7 @@ export const useSessionStore = defineStore('session', () => {
 
   return {
     me,
+    loadError,
     activeGroup,
     load,
     refresh,

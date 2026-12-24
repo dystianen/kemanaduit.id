@@ -1,6 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
 import { defineComponent, h, nextTick, ref } from 'vue'
+import ConfirmDialog from '@/shared/ui/ConfirmDialog.vue'
 import Modal from '@/shared/ui/Modal.vue'
 
 const Host = defineComponent({
@@ -89,6 +90,87 @@ describe('Modal', () => {
     await nextTick()
 
     expect(document.activeElement).toBe(opener)
+    w.unmount()
+  })
+})
+
+const Nested = defineComponent({
+  setup() {
+    const outer = ref(true)
+    const inner = ref(false)
+    return { outer, inner }
+  },
+  render() {
+    return [
+      h(Modal, { open: this.outer, title: 'Luar', onClose: () => (this.outer = false) }, () => [
+        h('input', { id: 'outer-input' }),
+        h('button', { id: 'open-inner', onClick: () => (this.inner = true) }, 'hapus'),
+      ]),
+      h(ConfirmDialog, {
+        open: this.inner,
+        title: 'Yakin?',
+        onCancel: () => (this.inner = false),
+        onConfirm: () => (this.inner = false),
+      }),
+    ]
+  },
+})
+
+const esc = () =>
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+
+describe('Modal stacking', () => {
+  afterEach(() => {
+    document.body.innerHTML = ''
+    document.body.style.overflow = ''
+  })
+
+  it('Esc closes only the top dialog; body stays locked until both close', async () => {
+    const w = mount(Nested, { attachTo: document.body })
+    await nextTick()
+    expect(document.body.style.overflow).toBe('hidden')
+
+    ;(document.getElementById('open-inner') as HTMLButtonElement).click()
+    await nextTick()
+    await nextTick()
+    expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(2)
+
+    esc()
+    await nextTick()
+    expect(w.vm.inner).toBe(false)
+    expect(w.vm.outer).toBe(true)
+    expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(1)
+    expect(document.body.style.overflow).toBe('hidden')
+
+    esc()
+    await nextTick()
+    expect(w.vm.outer).toBe(false)
+    expect(document.body.style.overflow).toBe('')
+    w.unmount()
+  })
+
+  it('Tab cycles inside the top dialog only', async () => {
+    const w = mount(Nested, { attachTo: document.body })
+    await nextTick()
+    ;(document.getElementById('open-inner') as HTMLButtonElement).click()
+    await nextTick()
+    await nextTick()
+
+    const dialogs = document.querySelectorAll<HTMLElement>('[role="dialog"]')
+    const top = dialogs[dialogs.length - 1]
+    const items = top.querySelectorAll<HTMLElement>('button')
+    // Second-to-last control: Tab must move forward normally, not be pulled elsewhere.
+    items[0].focus()
+    const ev = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+    items[0].dispatchEvent(ev)
+    expect(ev.defaultPrevented).toBe(false)
+
+    const last = items[items.length - 1]
+    last.focus()
+    const wrap = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+    last.dispatchEvent(wrap)
+    expect(wrap.defaultPrevented).toBe(true)
+    expect(document.activeElement).toBe(items[0])
     w.unmount()
   })
 })

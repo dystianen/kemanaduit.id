@@ -42,16 +42,15 @@ const sizes = {
 }
 
 const inactive = computed(() => props.disabled || props.loading)
-const tag = computed(() => (props.to ? RouterLink : props.href ? 'a' : 'button'))
+const tag = computed(() =>
+  props.to ? (inactive.value ? 'a' : RouterLink) : props.href ? 'a' : 'button',
+)
 const attrs = computed(() => {
-  if (props.to) return { to: props.to, 'aria-disabled': inactive.value || undefined }
-  if (props.href)
-    return {
-      href: props.href,
-      target: '_blank',
-      rel: 'noopener noreferrer',
-      'aria-disabled': inactive.value || undefined,
-    }
+  // Disabled links render as a plain, unfocusable <a> without href/to.
+  if ((props.to || props.href) && inactive.value)
+    return { role: 'link', 'aria-disabled': true, tabindex: -1 }
+  if (props.to) return { to: props.to }
+  if (props.href) return { href: props.href, target: '_blank', rel: 'noopener noreferrer' }
   return { type: props.type, disabled: inactive.value }
 })
 </script>

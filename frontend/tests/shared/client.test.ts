@@ -97,4 +97,15 @@ describe('api client', () => {
     expect(err.status).toBe(0)
     expect(err.code).toBe('network')
   })
+
+  it('maps a malformed 2xx JSON body to ApiError internal', async () => {
+    fetchMock.mockResolvedValue(new Response('<html>oops', { status: 200 }))
+
+    const err = (await api('GET', '/me').catch((e: unknown) => e)) as ApiError
+
+    expect(err).toBeInstanceOf(ApiError)
+    expect(err.status).toBe(200)
+    expect(err.code).toBe('internal')
+    expect(err.message).toBe('Respons server tidak valid.')
+  })
 })

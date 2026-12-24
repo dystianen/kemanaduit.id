@@ -9,9 +9,8 @@ const tones = { success: 'text-income', error: 'text-expense', info: 'text-accen
 
 <template>
   <div
-    class="pointer-events-none fixed inset-x-0 bottom-[calc(6.5rem+env(safe-area-inset-bottom))] z-[60] flex flex-col items-center gap-2 px-4 md:top-6 md:right-6 md:bottom-auto md:left-auto md:items-end md:px-0"
     aria-live="polite"
-    role="status"
+    class="pointer-events-none fixed inset-x-0 bottom-[calc(6.5rem+env(safe-area-inset-bottom))] z-[60] flex flex-col items-center gap-2 px-4 md:top-6 md:right-6 md:bottom-auto md:left-auto md:items-end md:px-0"
   >
     <TransitionGroup
       enter-active-class="transition duration-200 ease-out"
@@ -22,6 +21,8 @@ const tones = { success: 'text-income', error: 'text-expense', info: 'text-accen
       <div
         v-for="t in toasts"
         :key="t.id"
+        data-toast
+        :role="t.tone === 'error' ? 'alert' : 'status'"
         class="glass-strong pointer-events-auto flex w-full max-w-sm items-center gap-3 rounded-inner py-2 pr-2 pl-4"
       >
         <component

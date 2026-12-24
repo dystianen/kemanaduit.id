@@ -113,10 +113,8 @@ export function createAppRouter(history: RouterHistory = createWebHistory()): Ro
       try {
         await session.load()
       } catch {
-        if (needsAuth) {
-          useToast().error('Tidak dapat terhubung ke server. Coba lagi nanti.')
-          return { name: 'login', query: { redirect: to.fullPath } }
-        }
+        // Network/5xx: stay on the route; DashboardLayout shows a retry state.
+        if (needsAuth) useToast().error(session.loadError ?? 'Tidak dapat terhubung ke server.')
         return true
       }
     }

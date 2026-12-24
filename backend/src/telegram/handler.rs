@@ -10,6 +10,7 @@ use crate::{
         categories, groups, sessions, transactions,
         users::{self, TelegramIdentity},
     },
+    error::AppError,
     state::AppState,
 };
 
@@ -164,14 +165,15 @@ async fn process_callback(
     else {
         return Ok(Some(TX_NOT_FOUND));
     };
-    if groups::require_member(&state.pool, gid, user.id)
-        .await
-        .is_err()
-    {
-        return Ok(Some(TX_NOT_FOUND));
+    match groups::require_member(&state.pool, gid, user.id).await {
+        Ok(_) => {}
+        Err(AppError::NotFound) => return Ok(Some(TX_NOT_FOUND)),
+        Err(e) => return Err(app_err(e)),
     }
-    let Ok(tx) = transactions::get(&state.pool, gid, tx_id).await else {
-        return Ok(Some(TX_NOT_FOUND));
+    let tx = match transactions::get(&state.pool, gid, tx_id).await {
+        Ok(t) => t,
+        Err(AppError::NotFound) => return Ok(Some(TX_NOT_FOUND)),
+        Err(e) => return Err(app_err(e)),
     };
 
     match callback {

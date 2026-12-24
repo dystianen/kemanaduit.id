@@ -67,12 +67,15 @@ impl TestApp {
             .header("X-Telegram-Bot-Api-Secret-Token", "test-secret")
             .body(Body::from(v.to_string()))
             .expect("build request");
-        self.router
+        let status = self
+            .router
             .clone()
             .oneshot(req)
             .await
             .expect("router is infallible")
-            .status()
+            .status();
+        assert_eq!(status, StatusCode::OK, "webhook must answer 200");
+        status
     }
 
     /// Sends a request; returns status and the body parsed as JSON.

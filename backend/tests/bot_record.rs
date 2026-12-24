@@ -184,7 +184,7 @@ async fn callback_set_category(pool: PgPool) {
 #[sqlx::test(migrations = "./migrations")]
 async fn callback_on_tx_of_left_group(pool: PgPool) {
     let app = TestApp::new(pool.clone());
-    let (owner, owner_cookie) = app.login(1, "Owner").await;
+    let (_owner, owner_cookie) = app.login(1, "Owner").await;
     let (member, _) = app.login(TG, "Tester").await;
     let (_, g) = app
         .request(
@@ -220,7 +220,6 @@ async fn callback_on_tx_of_left_group(pool: PgPool) {
     cash_tracker::domain::groups::remove_member(&pool, gid, member.id, member.id)
         .await
         .unwrap();
-    let _ = owner;
     app.send_update(tg_callback(2, TG, &format!("td:{id}"), 5))
         .await;
     let sent = app.bot.take();
@@ -228,4 +227,103 @@ async fn callback_on_tx_of_left_group(pool: PgPool) {
     assert!(sent
         .iter()
         .any(|s| s.kind == SentKind::Answer && s.text == "Transaksi tidak ditemukan"));
+}
+
+/// A shared group the Tester never joined, holding one expense tx.
+async fn foreign_tx(app: &TestApp) -> (i64, i64) {
+    let (owner, cookie) = app.login(1, "Owner").await;
+    let (_, g) = app
+        .request(
+            axum::http::Method::POST,
+            "/api/groups",
+            Some(serde_json::json!({"name": "Asing"})),
+            Some(&cookie),
+        )
+        .await;
+    let gid = g["id"].as_i64().unwrap();
+    let tx = cash_tracker::domain::transactions::create(
+        &app.pool,
+        gid,
+        cash_tracker::domain::transactions::NewTx {
+            kind: cash_tracker::domain::types::TxKind::Expense,
+            amount: 1000,
+            category_id: None,
+            wallet_id: None,
+            note: "x".into(),
+            occurred_on: NaiveDate::from_ymd_opt(2026, 1, 1).unwrap(),
+            source: cash_tracker::domain::types::Source::Web,
+            raw_text: None,
+            created_by: owner.id,
+        },
+    )
+    .await
+    .unwrap();
+    (gid, tx.id)
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn tc_ts_on_foreign_group_tx_not_found(pool: PgPool) {
+    let app = TestApp::new(pool.clone());
+    app.send_update(tg_text(1, TG, "/start")).await;
+    app.bot.take();
+    let (gid, id) = foreign_tx(&app).await;
+    let cat: i64 = sqlx::query_scalar(
+        "SELECT id FROM categories WHERE group_id = $1 AND kind = 'expense' LIMIT 1",
+    )
+    .bind(gid)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    for (n, data) in [format!("tc:{id}"), format!("ts:{id}:{cat}")]
+        .iter()
+        .enumerate()
+    {
+        app.send_update(tg_callback(10 + n as i64, TG, data, 5))
+            .await;
+        let sent = app.bot.take();
+        assert!(sent.iter().all(|s| s.kind != SentKind::Edit));
+        assert!(sent
+            .iter()
+            .any(|s| s.kind == SentKind::Answer && s.text == "Transaksi tidak ditemukan"));
+    }
+    let got: Option<i64> = sqlx::query_scalar("SELECT category_id FROM transactions WHERE id = $1")
+        .bind(id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(got, None);
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn ts_with_other_group_category_is_invalid(pool: PgPool) {
+    let app = TestApp::new(pool.clone());
+    let tx_id = record_one(&app).await;
+    let (gid, _) = foreign_tx(&app).await;
+    let cat: i64 = sqlx::query_scalar(
+        "SELECT id FROM categories WHERE group_id = $1 AND kind = 'expense' LIMIT 1",
+    )
+    .bind(gid)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let before: Option<i64> =
+        sqlx::query_scalar("SELECT category_id FROM transactions WHERE id = $1")
+            .bind(tx_id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    app.send_update(tg_callback(10, TG, &format!("ts:{tx_id}:{cat}"), 5))
+        .await;
+    let sent = app.bot.take();
+    assert!(sent.iter().all(|s| s.kind != SentKind::Edit));
+    assert!(sent
+        .iter()
+        .any(|s| s.kind == SentKind::Answer && s.text == "Kategori tidak valid"));
+    let after: Option<i64> =
+        sqlx::query_scalar("SELECT category_id FROM transactions WHERE id = $1")
+            .bind(tx_id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(before, after);
 }

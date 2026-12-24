@@ -76,14 +76,30 @@ struct Clean {
     aliases: Vec<String>,
 }
 
+/// Largest absolute initial balance of a wallet (Rp10 triliun).
+pub const MAX_INITIAL_BALANCE: i64 = 10_000_000_000_000;
+pub const MAX_NAME_CHARS: usize = 50;
+pub const MAX_ALIAS_CHARS: usize = 40;
+
 fn clean(input: &WalletInput) -> AppResult<Clean> {
     let name = input.name.trim().to_string();
     if name.is_empty() {
         return Err(AppError::Validation("Nama kantong wajib diisi.".into()));
     }
+    if name.chars().count() > MAX_NAME_CHARS {
+        return Err(AppError::Validation(
+            "Nama kantong maksimal 50 karakter.".into(),
+        ));
+    }
+    if input.initial_balance.unsigned_abs() > MAX_INITIAL_BALANCE.unsigned_abs() {
+        return Err(AppError::Validation("Saldo awal terlalu besar.".into()));
+    }
     let mut aliases: Vec<String> = Vec::new();
     for a in &input.aliases {
         let a = a.trim().to_lowercase();
+        if a.chars().count() > MAX_ALIAS_CHARS {
+            return Err(AppError::Validation("Alias maksimal 40 karakter.".into()));
+        }
         if !a.is_empty() && !aliases.contains(&a) {
             aliases.push(a);
         }

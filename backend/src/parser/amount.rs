@@ -4,7 +4,7 @@ use std::sync::LazyLock;
 
 use regex::{Captures, Regex};
 
-const MAX_AMOUNT: i128 = 1_000_000_000_000;
+const MAX_AMOUNT: i128 = crate::domain::transactions::MAX_AMOUNT as i128;
 
 static AMOUNT_RE: LazyLock<Regex> = LazyLock::new(|| {
     // Regex statis: aman untuk di-unwrap.

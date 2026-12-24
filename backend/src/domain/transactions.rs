@@ -169,9 +169,17 @@ const SELECT: &str = "SELECT t.id, t.short_id, t.kind, t.amount, t.note, t.occur
      JOIN wallets w ON w.id = t.wallet_id \
      JOIN users u ON u.id = t.created_by";
 
+/// Largest amount of a single transaction (Rp1 triliun).
+pub const MAX_AMOUNT: i64 = 1_000_000_000_000;
+
 fn validate_amount(amount: i64) -> AppResult<()> {
     if amount <= 0 {
         return Err(AppError::Validation("Jumlah harus lebih dari 0.".into()));
+    }
+    if amount > MAX_AMOUNT {
+        return Err(AppError::Validation(
+            "Jumlah maksimal Rp1.000.000.000.000.".into(),
+        ));
     }
     Ok(())
 }

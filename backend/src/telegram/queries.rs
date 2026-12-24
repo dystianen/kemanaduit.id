@@ -60,10 +60,10 @@ pub async fn saldo(state: &AppState, user: &User, chat_id: i64) -> anyhow::Resul
         .await
         .map_err(app_err)?;
     let mut lines = vec![format!("💼 Saldo {name}")];
-    let mut total = 0;
+    let mut total: i64 = 0;
     for w in &list {
         lines.push(format!("• {}: {}", w.name, format_rupiah(w.balance)));
-        total += w.balance;
+        total = total.saturating_add(w.balance);
     }
     lines.push(format!("Total: {}", format_rupiah(total)));
     state

@@ -11,6 +11,9 @@ use crate::{
 };
 
 const MAX_KEYWORDS: usize = 30;
+pub const MAX_NAME_CHARS: usize = 50;
+pub const MAX_ICON_BYTES: usize = 16;
+pub const MAX_KEYWORD_CHARS: usize = 40;
 
 #[derive(Debug, Clone, Serialize)]
 pub struct Category {
@@ -65,15 +68,18 @@ const SELECT: &str = "SELECT id, name, kind, icon, color, keywords FROM categori
 static COLOR_RE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^#[0-9a-fA-F]{6}$").expect("static regex"));
 
-fn normalize_keywords(raw: &[String]) -> Vec<String> {
+fn normalize_keywords(raw: &[String]) -> AppResult<Vec<String>> {
     let mut out: Vec<String> = Vec::new();
     for k in raw {
         let k = k.trim().to_lowercase();
+        if k.chars().count() > MAX_KEYWORD_CHARS {
+            return Err(AppError::Validation("Keyword maksimal 40 karakter.".into()));
+        }
         if !k.is_empty() && !out.contains(&k) {
             out.push(k);
         }
     }
-    out
+    Ok(out)
 }
 
 struct Clean {
@@ -88,6 +94,11 @@ fn clean(input: &CategoryInput) -> AppResult<Clean> {
     if name.is_empty() {
         return Err(AppError::Validation("Nama kategori wajib diisi.".into()));
     }
+    if name.chars().count() > MAX_NAME_CHARS {
+        return Err(AppError::Validation(
+            "Nama kategori maksimal 50 karakter.".into(),
+        ));
+    }
     if let Some(color) = &input.color {
         if !COLOR_RE.is_match(color) {
             return Err(AppError::Validation(
@@ -101,11 +112,14 @@ fn clean(input: &CategoryInput) -> AppResult<Clean> {
         .map(str::trim)
         .filter(|i| !i.is_empty())
         .map(str::to_string);
+    if icon.as_ref().is_some_and(|i| i.len() > MAX_ICON_BYTES) {
+        return Err(AppError::Validation("Ikon terlalu panjang.".into()));
+    }
     Ok(Clean {
         name,
         icon,
         color: input.color.clone(),
-        keywords: normalize_keywords(&input.keywords),
+        keywords: normalize_keywords(&input.keywords)?,
     })
 }
 
@@ -209,7 +223,22 @@ pub async fn update(pool: &PgPool, gid: i64, id: i64, input: CategoryInput) -> A
     let mut tx = pool.begin().await?;
     lock_group(&mut tx, gid).await?;
     // 404 for a missing / foreign category before any keyword message.
-    get_conn(&mut tx, gid, id).await?;
+    let current = get_conn(&mut tx, gid, id).await?;
+    if current.kind != input.kind {
+        let used: bool = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM transactions \
+             WHERE category_id = $1 AND kind <> $2)",
+        )
+        .bind(id)
+        .bind(input.kind.as_str())
+        .fetch_one(&mut *tx)
+        .await?;
+        if used {
+            return Err(AppError::Validation(
+                "Jenis kategori tidak bisa diubah karena sudah dipakai transaksi.".into(),
+            ));
+        }
+    }
     validate_keywords(&mut tx, gid, Some(id), &c.keywords).await?;
     sqlx::query(
         "UPDATE categories SET name = $3, kind = $4, icon = COALESCE($5, icon), \
@@ -252,6 +281,9 @@ pub async fn add_keyword(
     let kw = keyword.trim().to_lowercase();
     if kw.is_empty() {
         return Ok(());
+    }
+    if kw.chars().count() > MAX_KEYWORD_CHARS {
+        return Err(AppError::Validation("Keyword maksimal 40 karakter.".into()));
     }
     let mut tx = pool.begin().await?;
     lock_group(&mut tx, gid).await?;

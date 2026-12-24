@@ -52,7 +52,7 @@ pub async fn totals(pool: &PgPool, gid: i64, from: NaiveDate, to: NaiveDate) -> 
     Ok(Totals {
         income,
         expense,
-        net: income - expense,
+        net: income.saturating_sub(expense),
     })
 }
 

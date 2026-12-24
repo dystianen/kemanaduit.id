@@ -93,7 +93,9 @@ pub async fn overview(
         income: totals.income,
         expense: totals.expense,
         net: totals.net,
-        total_balance: wallets.iter().map(|w| w.balance).sum(),
+        total_balance: wallets
+            .iter()
+            .fold(0_i64, |acc, w| acc.saturating_add(w.balance)),
         wallets,
         recent,
     }))

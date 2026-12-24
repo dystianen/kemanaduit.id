@@ -35,21 +35,30 @@ const id = (v: LocationQuery[string] | undefined): number | null => {
   return Number.isSafeInteger(n) ? n : null
 }
 
+/** A real calendar date `YYYY-MM-DD` (rejects e.g. `2026-02-30`). */
 const isoDate = (v: LocationQuery[string] | undefined): string | null => {
   const s = one(v)
-  return s != null && /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null
+  const m = s == null ? null : /^(\d{4})-(\d{2})-(\d{2})$/.exec(s)
+  if (!m) return null
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])]
+  const t = new Date(Date.UTC(y, mo - 1, d))
+  return t.getUTCFullYear() === y && t.getUTCMonth() === mo - 1 && t.getUTCDate() === d ? s : null
 }
 
 /** Invalid or repeated query values are ignored instead of reaching the API (which would 422). */
 export function filtersFromQuery(query: LocationQuery): TxFilters {
   const kind = one(query.kind)
+  let from = isoDate(query.from)
+  let to = isoDate(query.to)
+  // An inverted range matches nothing: drop it rather than show an empty list.
+  if (from && to && from > to) from = to = null
   return {
     kind: kind === 'income' || kind === 'expense' ? kind : null,
     category_id: id(query[ID_KEYS.category_id]),
     wallet_id: id(query[ID_KEYS.wallet_id]),
     created_by: id(query[ID_KEYS.created_by]),
-    from: isoDate(query.from),
-    to: isoDate(query.to),
+    from,
+    to,
     q: one(query.q) ?? '',
   }
 }

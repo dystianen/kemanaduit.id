@@ -49,4 +49,21 @@ describe('transaction filters <-> URL query', () => {
     expect(toApiFilter(f)).toEqual({ kind: 'income', created_by: 2, q: 'gaji' })
     expect(activeFilterCount(f)).toBe(2)
   })
+
+  it('rejects impossible calendar dates', () => {
+    for (const d of ['2026-99-99', '2026-02-30', '2026-13-01', '2026-00-10', '2026-12-00']) {
+      expect(filtersFromQuery({ from: d }).from).toBeNull()
+    }
+    expect(filtersFromQuery({ from: '2028-02-29' }).from).toBe('2028-02-29')
+  })
+
+  it('drops the date range when from is after to', () => {
+    const f = filtersFromQuery({ from: '2026-12-24', to: '2026-12-01' })
+    expect(f.from).toBeNull()
+    expect(f.to).toBeNull()
+    expect(filtersFromQuery({ from: '2026-12-01', to: '2026-12-01' })).toMatchObject({
+      from: '2026-12-01',
+      to: '2026-12-01',
+    })
+  })
 })

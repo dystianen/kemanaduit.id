@@ -36,6 +36,11 @@ watch(
   },
 )
 
+// The open form refers to the old group's categories/wallets.
+watch(gid, (now, before) => {
+  if (now !== before) composer.close()
+})
+
 // Deep link: /dashboard/transactions?new=1 opens the modal, then drops the param.
 watch(
   () => route.query.new,

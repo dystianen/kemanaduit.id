@@ -39,6 +39,7 @@ const date = ref('')
 const note = ref('')
 const amountError = ref<string | null>(null)
 const dateError = ref<string | null>(null)
+const walletError = ref<string | null>(null)
 
 const today = () => toIsoDate(todayInTimezone(session.me?.timezone ?? 'Asia/Jakarta'))
 const defaultWallet = () =>
@@ -56,6 +57,7 @@ function reset() {
   note.value = tx?.note ?? ''
   amountError.value = null
   dateError.value = null
+  walletError.value = null
 }
 
 watch(
@@ -72,6 +74,9 @@ watch(
     if (props.open && walletId.value == null) walletId.value = defaultWallet()
   },
 )
+watch(walletId, (id) => {
+  if (id != null) walletError.value = null
+})
 
 const categoryOptions = computed(() =>
   props.categories
@@ -126,6 +131,7 @@ function onSubmit() {
         ? 'Jumlah maksimal Rp1.000.000.000.000.'
         : null
   dateError.value = /^\d{4}-\d{2}-\d{2}$/.test(date.value) ? null : 'Tanggal wajib diisi.'
+  walletError.value = walletId.value == null ? 'Pilih kantong.' : null
   if (amountError.value || dateError.value || walletId.value == null) return
   emit('submit', {
     kind: kind.value,
@@ -204,6 +210,7 @@ const kinds: { value: TxKind; label: string }[] = [
           label="Kantong"
           data-test="tx-wallet"
           :options="walletOptions"
+          :error="walletError"
         />
       </div>
 
@@ -237,7 +244,13 @@ const kinds: { value: TxKind; label: string }[] = [
 
     <template #footer>
       <AppButton variant="ghost" @click="emit('close')">Batal</AppButton>
-      <AppButton variant="accent" type="submit" :form="formId" :loading="submitting">
+      <AppButton
+        variant="accent"
+        type="submit"
+        :form="formId"
+        :loading="submitting"
+        :disabled="wallets.length === 0"
+      >
         Simpan
       </AppButton>
     </template>

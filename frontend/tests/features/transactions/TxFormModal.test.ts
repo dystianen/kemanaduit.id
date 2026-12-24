@@ -130,6 +130,19 @@ describe('TxFormModal', () => {
     const wrapper = await open()
     await setInput('[data-test="tx-amount"]', '10000000000000')
     await submit()
+    expect(document.body.textContent).toContain('Jumlah maksimal Rp1.000.000.000.000.')
+    expect(wrapper.emitted('submit')).toBeUndefined()
+  })
+
+  it('without wallets shows "Pilih kantong." and disables Simpan', async () => {
+    const wrapper = await open({ wallets: [] })
+    const save = Array.from(document.body.querySelectorAll('button')).find(
+      (b) => b.textContent?.trim() === 'Simpan',
+    )
+    expect(save?.disabled).toBe(true)
+    await setInput('[data-test="tx-amount"]', '25000')
+    await submit()
+    expect(document.body.textContent).toContain('Pilih kantong.')
     expect(wrapper.emitted('submit')).toBeUndefined()
   })
 

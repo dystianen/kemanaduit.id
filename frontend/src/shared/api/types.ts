@@ -1,0 +1,189 @@
+// JSON shapes of the backend API (see "Kontrak API" in the plan). Dates: `YYYY-MM-DD`; timestamps: RFC3339.
+
+export type TxKind = 'income' | 'expense'
+export type WalletKind = 'cash' | 'bank' | 'ewallet' | 'other'
+export type Role = 'owner' | 'member'
+export type TxSource = 'telegram' | 'web'
+export type InviteStatus = 'valid' | 'expired' | 'used' | 'revoked'
+
+export interface AppConfig {
+  bot_username: string
+  dev_login: boolean
+}
+
+export interface GroupSummary {
+  id: number
+  name: string
+  is_personal: boolean
+  role: Role
+  member_count: number
+}
+
+export interface Me {
+  id: number
+  display_name: string
+  telegram_username: string | null
+  timezone: string
+  period_start_day: number
+  active_group_id: number
+  groups: GroupSummary[]
+}
+
+export interface MePatch {
+  display_name?: string
+  timezone?: string
+  period_start_day?: number
+}
+
+/** Payload passed by the Telegram Login Widget to `data-onauth`. */
+export interface TelegramAuthPayload {
+  id: number
+  first_name: string
+  last_name?: string
+  username?: string
+  photo_url?: string
+  auth_date: number
+  hash: string
+}
+
+export interface Member {
+  user_id: number
+  display_name: string
+  telegram_username: string | null
+  role: Role
+  joined_at: string
+}
+
+export interface Invite {
+  token: string
+  url: string
+  label: string | null
+  expires_at: string
+}
+
+export interface InvitePreview {
+  group_name: string
+  inviter_name: string
+  status: InviteStatus
+}
+
+export interface Wallet {
+  id: number
+  name: string
+  kind: WalletKind
+  initial_balance: number
+  aliases: string[]
+  is_default: boolean
+  balance: number
+}
+
+export interface WalletInput {
+  name: string
+  kind: WalletKind
+  initial_balance: number
+  aliases: string[]
+  is_default: boolean
+}
+
+export interface Category {
+  id: number
+  name: string
+  kind: TxKind
+  icon: string
+  color: string
+  keywords: string[]
+}
+
+export interface CategoryInput {
+  name: string
+  kind: TxKind
+  icon?: string
+  color?: string
+  keywords: string[]
+}
+
+export interface CategoryBrief {
+  id: number
+  name: string
+  icon: string
+  color: string
+}
+
+export interface Tx {
+  id: number
+  short_id: string
+  kind: TxKind
+  amount: number
+  note: string
+  occurred_on: string
+  source: TxSource
+  category: CategoryBrief | null
+  wallet: { id: number; name: string }
+  created_by: { id: number; display_name: string }
+  created_at: string
+}
+
+export interface TxPage {
+  items: Tx[]
+  next_cursor: string | null
+}
+
+export interface TxInput {
+  kind: TxKind
+  amount: number
+  category_id?: number | null
+  wallet_id?: number | null
+  note: string
+  occurred_on?: string
+}
+
+/** PATCH body: every field optional; `category_id: null` clears the category. */
+export type TxPatch = Partial<TxInput>
+
+export interface TxFilter {
+  kind?: TxKind
+  category_id?: number
+  wallet_id?: number
+  created_by?: number
+  from?: string
+  to?: string
+  q?: string
+  limit?: number
+}
+
+export interface CategoryTotal {
+  category_id: number | null
+  name: string
+  icon: string
+  color: string
+  total: number
+}
+
+export interface WalletBalance {
+  id: number
+  name: string
+  kind: WalletKind
+  balance: number
+}
+
+export interface Overview {
+  income: number
+  expense: number
+  net: number
+  total_balance: number
+  wallets: WalletBalance[]
+  recent: Tx[]
+}
+
+export interface Summary {
+  income: number
+  expense: number
+  net: number
+  expense_by_category: CategoryTotal[]
+  income_by_category: CategoryTotal[]
+}
+
+export interface DailyTotal {
+  date: string
+  total: number
+}

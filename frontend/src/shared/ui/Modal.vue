@@ -1,0 +1,171 @@
+<script setup lang="ts">
+import { X } from 'lucide-vue-next'
+import { nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
+
+const props = withDefaults(
+  defineProps<{
+    open: boolean
+    title: string
+    description?: string
+    size?: 'sm' | 'md' | 'lg'
+  }>(),
+  { description: undefined, size: 'md' },
+)
+const emit = defineEmits<{ close: [] }>()
+
+const titleId = useId()
+const descId = useId()
+const panel = ref<HTMLElement | null>(null)
+const body = ref<HTMLElement | null>(null)
+let returnFocus: HTMLElement | null = null
+
+const FOCUSABLE =
+  'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+
+function focusables(): HTMLElement[] {
+  return panel.value ? Array.from(panel.value.querySelectorAll<HTMLElement>(FOCUSABLE)) : []
+}
+
+function focusInitial() {
+  const preferred =
+    body.value?.querySelector<HTMLElement>('[data-autofocus]') ??
+    body.value?.querySelector<HTMLElement>(FOCUSABLE) ??
+    focusables()[0] ??
+    panel.value
+  preferred?.focus()
+}
+
+function onKeydown(e: KeyboardEvent) {
+  if (e.key === 'Escape') {
+    e.stopPropagation()
+    emit('close')
+    return
+  }
+  if (e.key !== 'Tab') return
+  const items = focusables()
+  if (items.length === 0) {
+    e.preventDefault()
+    panel.value?.focus()
+    return
+  }
+  const first = items[0]
+  const last = items[items.length - 1]
+  const active = document.activeElement
+  if (e.shiftKey && (active === first || !panel.value?.contains(active))) {
+    e.preventDefault()
+    last.focus()
+  } else if (!e.shiftKey && (active === last || !panel.value?.contains(active))) {
+    e.preventDefault()
+    first.focus()
+  }
+}
+
+function activate() {
+  returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
+  document.addEventListener('keydown', onKeydown)
+  document.body.style.overflow = 'hidden'
+  void nextTick(focusInitial)
+}
+
+function deactivate() {
+  document.removeEventListener('keydown', onKeydown)
+  document.body.style.overflow = ''
+  const target = returnFocus
+  returnFocus = null
+  if (target?.isConnected) void nextTick(() => target.focus())
+}
+
+watch(
+  () => props.open,
+  (open, wasOpen) => {
+    if (open) activate()
+    else if (wasOpen) deactivate()
+  },
+  { immediate: true },
+)
+
+onBeforeUnmount(() => {
+  if (props.open) deactivate()
+})
+
+const widths = { sm: 'md:max-w-sm', md: 'md:max-w-lg', lg: 'md:max-w-2xl' }
+</script>
+
+<template>
+  <Teleport to="body">
+    <Transition
+      enter-active-class="transition-opacity duration-200 ease-out"
+      leave-active-class="transition-opacity duration-150 ease-out"
+      enter-from-class="opacity-0"
+      leave-to-class="opacity-0"
+    >
+      <div
+        v-if="open"
+        class="fixed inset-0 z-50 flex items-end justify-center md:items-center md:p-6"
+      >
+        <div
+          class="absolute inset-0 bg-bg/60 backdrop-blur-sm"
+          aria-hidden="true"
+          @click="emit('close')"
+        />
+        <div
+          ref="panel"
+          role="dialog"
+          aria-modal="true"
+          :aria-labelledby="titleId"
+          :aria-describedby="description ? descId : undefined"
+          tabindex="-1"
+          :class="[
+            'modal-panel glass-strong relative flex max-h-[92dvh] w-full flex-col rounded-t-card outline-none md:rounded-card',
+            widths[size],
+          ]"
+        >
+          <div
+            class="mx-auto mt-3 h-1.5 w-10 shrink-0 rounded-full bg-fg-subtle/60 md:hidden"
+            aria-hidden="true"
+          />
+          <header class="flex items-start gap-3 px-5 pt-4 md:px-7 md:pt-7">
+            <div class="min-w-0 flex-1">
+              <h2 :id="titleId" class="text-xl text-fg">{{ title }}</h2>
+              <p v-if="description" :id="descId" class="mt-1 text-sm text-fg-muted">
+                {{ description }}
+              </p>
+            </div>
+          </header>
+          <div ref="body" class="min-h-0 flex-1 overflow-y-auto px-5 py-5 md:px-7">
+            <slot />
+          </div>
+          <footer
+            v-if="$slots.footer"
+            class="flex flex-col-reverse gap-3 px-5 pt-1 pb-[max(1.25rem,env(safe-area-inset-bottom))] md:flex-row md:justify-end md:px-7 md:pb-7"
+          >
+            <slot name="footer" />
+          </footer>
+          <div v-else class="pb-[env(safe-area-inset-bottom)]" />
+          <button
+            type="button"
+            class="absolute top-3 right-3 grid size-11 place-items-center rounded-full text-fg-muted transition-colors hover:bg-glass-strong hover:text-fg md:top-5 md:right-5"
+            aria-label="Tutup"
+            @click="emit('close')"
+          >
+            <X :size="20" :stroke-width="1.75" />
+          </button>
+        </div>
+      </div>
+    </Transition>
+  </Teleport>
+</template>
+
+<style scoped>
+.modal-panel {
+  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.opacity-0 .modal-panel {
+  transform: translateY(24px);
+}
+@media (width >= 48rem) {
+  .opacity-0 .modal-panel {
+    transform: translateY(0) scale(0.97);
+  }
+}
+</style>

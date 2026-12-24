@@ -1,0 +1,160 @@
+<script setup lang="ts">
+import { Check, ChevronDown, User, Users } from 'lucide-vue-next'
+import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
+import { useSessionStore } from '@/features/auth/store'
+import { ApiError } from '@/shared/api/client'
+import { useToast } from '@/shared/ui/useToast'
+
+const session = useSessionStore()
+const toast = useToast()
+const open = ref(false)
+const busy = ref(false)
+const root = ref<HTMLElement | null>(null)
+const trigger = ref<HTMLButtonElement | null>(null)
+const menu = ref<HTMLElement | null>(null)
+const menuId = useId()
+
+const groups = computed(() => session.me?.groups ?? [])
+const active = computed(() => session.activeGroup)
+
+function items(): HTMLElement[] {
+  return menu.value
+    ? Array.from(menu.value.querySelectorAll<HTMLElement>('[role="menuitemradio"]'))
+    : []
+}
+
+function close(returnFocus = false) {
+  open.value = false
+  if (returnFocus) trigger.value?.focus()
+}
+
+async function toggle() {
+  open.value = !open.value
+  if (open.value) {
+    await nextTick()
+    const list = items()
+    ;(list.find((el) => el.getAttribute('aria-checked') === 'true') ?? list[0])?.focus()
+  }
+}
+
+function onMenuKey(e: KeyboardEvent) {
+  const list = items()
+  const i = list.indexOf(document.activeElement as HTMLElement)
+  if (e.key === 'ArrowDown') list[(i + 1) % list.length]?.focus()
+  else if (e.key === 'ArrowUp') list[(i - 1 + list.length) % list.length]?.focus()
+  else if (e.key === 'Home') list[0]?.focus()
+  else if (e.key === 'End') list[list.length - 1]?.focus()
+  else if (e.key === 'Escape' || e.key === 'Tab') {
+    if (e.key === 'Escape') e.stopPropagation()
+    close(e.key === 'Escape')
+    return
+  } else return
+  e.preventDefault()
+}
+
+function onDocClick(e: MouseEvent) {
+  if (root.value && !root.value.contains(e.target as Node)) close()
+}
+
+watch(open, (v) => {
+  if (v) document.addEventListener('mousedown', onDocClick)
+  else document.removeEventListener('mousedown', onDocClick)
+})
+onBeforeUnmount(() => document.removeEventListener('mousedown', onDocClick))
+
+async function select(id: number) {
+  close(true)
+  if (id === active.value?.id || busy.value) return
+  busy.value = true
+  try {
+    await session.switchGroup(id)
+  } catch (e) {
+    toast.error(e instanceof ApiError ? e.message : 'Gagal mengganti grup.')
+  } finally {
+    busy.value = false
+  }
+}
+</script>
+
+<template>
+  <div ref="root" class="relative min-w-0">
+    <button
+      ref="trigger"
+      type="button"
+      class="glass flex h-11 max-w-full min-w-0 items-center gap-2 rounded-full pr-3 pl-1.5 text-sm font-semibold text-fg transition-colors hover:bg-glass-strong"
+      aria-haspopup="menu"
+      :aria-expanded="open"
+      :aria-controls="menuId"
+      :aria-busy="busy || undefined"
+      @click="toggle"
+    >
+      <span
+        class="grid size-8 shrink-0 place-items-center rounded-full bg-glass-strong text-accent"
+        aria-hidden="true"
+      >
+        <component :is="active?.is_personal ? User : Users" :size="16" :stroke-width="1.75" />
+      </span>
+      <span class="sr-only">Grup aktif:</span>
+      <span class="truncate">{{ active?.name ?? 'Pilih grup' }}</span>
+      <ChevronDown
+        :class="['shrink-0 text-fg-subtle transition-transform', open && 'rotate-180']"
+        :size="16"
+        :stroke-width="1.75"
+        aria-hidden="true"
+      />
+    </button>
+
+    <Transition
+      enter-active-class="transition duration-150 ease-out"
+      leave-active-class="transition duration-100 ease-out"
+      enter-from-class="-translate-y-1 opacity-0"
+      leave-to-class="opacity-0"
+    >
+      <div
+        v-if="open"
+        :id="menuId"
+        ref="menu"
+        role="menu"
+        aria-label="Pilih grup"
+        class="glass-strong absolute top-full left-0 z-40 mt-2 w-[min(18rem,calc(100vw-2rem))] rounded-inner bg-bg/80 p-1.5 md:right-0 md:left-auto"
+        @keydown="onMenuKey"
+      >
+        <button
+          v-for="g in groups"
+          :key="g.id"
+          type="button"
+          role="menuitemradio"
+          :aria-checked="g.id === active?.id"
+          tabindex="-1"
+          class="flex min-h-12 w-full items-center gap-3 rounded-control px-3 text-left transition-colors hover:bg-glass-strong focus-visible:bg-glass-strong"
+          @click="select(g.id)"
+        >
+          <component
+            :is="g.is_personal ? User : Users"
+            class="shrink-0 text-fg-muted"
+            :size="18"
+            :stroke-width="1.75"
+            aria-hidden="true"
+          />
+          <span class="min-w-0 flex-1">
+            <span class="block truncate text-sm font-semibold text-fg">{{ g.name }}</span>
+            <span class="block text-xs text-fg-subtle">
+              {{
+                g.is_personal
+                  ? 'Pribadi'
+                  : `${g.member_count} anggota · ${g.role === 'owner' ? 'Pemilik' : 'Anggota'}`
+              }}
+            </span>
+          </span>
+          <Check
+            v-if="g.id === active?.id"
+            class="shrink-0 text-accent"
+            :size="18"
+            :stroke-width="2"
+            aria-hidden="true"
+          />
+        </button>
+      </div>
+    </Transition>
+  </div>
+</template>

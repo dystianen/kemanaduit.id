@@ -1,0 +1,39 @@
+import { useQuery } from '@tanstack/vue-query'
+import { computed, toValue, type MaybeRefOrGetter } from 'vue'
+import { api, withQuery } from '@/shared/api/client'
+import type { DailyTotal, Overview, Summary, TxKind } from '@/shared/api/types'
+import type { DateRange } from '@/shared/lib/period'
+
+type Gid = MaybeRefOrGetter<number | null | undefined>
+
+export function useOverview(gid: Gid, range: MaybeRefOrGetter<DateRange>) {
+  const id = computed(() => toValue(gid))
+  const r = computed(() => ({ ...toValue(range) }))
+  return useQuery({
+    queryKey: ['overview', id, r],
+    queryFn: () => api<Overview>('GET', withQuery(`/groups/${id.value}/reports/overview`, r.value)),
+    enabled: computed(() => id.value != null),
+  })
+}
+
+export function useSummary(gid: Gid, range: MaybeRefOrGetter<DateRange>) {
+  const id = computed(() => toValue(gid))
+  const r = computed(() => ({ ...toValue(range) }))
+  return useQuery({
+    queryKey: ['summary', id, r],
+    queryFn: () => api<Summary>('GET', withQuery(`/groups/${id.value}/reports/summary`, r.value)),
+    enabled: computed(() => id.value != null),
+  })
+}
+
+/** One total per day in the range (zero days included). */
+export function useDaily(gid: Gid, params: MaybeRefOrGetter<DateRange & { kind: TxKind }>) {
+  const id = computed(() => toValue(gid))
+  const p = computed(() => ({ ...toValue(params) }))
+  return useQuery({
+    queryKey: ['daily', id, p],
+    queryFn: () =>
+      api<DailyTotal[]>('GET', withQuery(`/groups/${id.value}/reports/daily`, p.value)),
+    enabled: computed(() => id.value != null),
+  })
+}

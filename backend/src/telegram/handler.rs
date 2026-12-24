@@ -82,8 +82,7 @@ async fn handle_message(
                 user.display_name
             )
         };
-        let kb = dashboard_kb(state, user.id).await?;
-        state.bot.send_message(chat_id, &msg, Some(kb)).await?;
+        send_with_dashboard_link(state, chat_id, &msg, user.id).await?;
         return Ok(());
     }
 
@@ -98,10 +97,7 @@ async fn handle_message(
     if text.trim_start().starts_with('/') {
         match command {
             Some(Command::Dashboard) => {
-                let kb = dashboard_kb(state, user.id).await?;
-                state
-                    .bot
-                    .send_message(chat_id, "Link login berlaku 10 menit.", Some(kb))
+                send_with_dashboard_link(state, chat_id, "Link login berlaku 10 menit.", user.id)
                     .await?;
             }
             Some(Command::Start) => {}
@@ -127,14 +123,28 @@ async fn handle_message(
     record::handle_text(state, &user, chat_id, text, now, occurred_on).await
 }
 
-async fn dashboard_kb(state: &AppState, user_id: i64) -> anyhow::Result<super::client::Keyboard> {
+/// Sends `msg` with a one-time dashboard login link: as an inline button when the
+/// dashboard has a public https URL, otherwise appended to the text (local dev).
+async fn send_with_dashboard_link(
+    state: &AppState,
+    chat_id: i64,
+    msg: &str,
+    user_id: i64,
+) -> anyhow::Result<()> {
     let token = sessions::create_magic_link(&state.pool, user_id)
         .await
         .map_err(app_err)?;
-    Ok(keyboards::dashboard_button(
-        &state.config.public_url,
-        &token,
-    ))
+    let url = keyboards::dashboard_url(&state.config.public_url, &token);
+    if keyboards::url_button_allowed(&url) {
+        state
+            .bot
+            .send_message(chat_id, msg, Some(keyboards::dashboard_button(&url)))
+            .await?;
+    } else {
+        let text = format!("{msg}\n\nBuka dashboard: {url}");
+        state.bot.send_message(chat_id, &text, None).await?;
+    }
+    Ok(())
 }
 
 async fn handle_callback(state: &AppState, cb: CallbackQuery) -> anyhow::Result<()> {

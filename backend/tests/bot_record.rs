@@ -23,17 +23,32 @@ async fn start_creates_account_with_dashboard_button(pool: PgPool) {
     assert!(sent[0]
         .text
         .starts_with("Halo Tester! 👋 Akunmu sudah dibuat."));
+    // Local PUBLIC_URL: Telegram rejects localhost URL buttons, so the link is in the text.
+    assert!(sent[0].kb.is_none());
+    assert!(sent[0]
+        .text
+        .contains("Buka dashboard: http://localhost:5173/auth/magic?token="));
+    app.send_update(tg_text(2, TG, "/start")).await;
+    let sent = app.bot.take();
+    assert!(sent[0].text.starts_with("Halo lagi, Tester!"));
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn start_with_public_https_url_uses_button(pool: PgPool) {
+    let mut config = cash_tracker::config::Config::for_tests("postgres://unused");
+    config.public_url = "https://northstar.example.com/".into();
+    let app = TestApp::with_config(pool, config);
+    app.send_update(tg_text(1, TG, "/start")).await;
+    let sent = app.bot.take();
     let kb = sent[0].kb.clone().expect("keyboard");
     match &kb[0][0] {
         InlineButton::Url { text, url } => {
             assert_eq!(text, "Buka Dashboard");
-            assert!(url.starts_with("http://localhost:5173/auth/magic?token="));
+            assert!(url.starts_with("https://northstar.example.com/auth/magic?token="));
         }
         other => panic!("unexpected button {other:?}"),
     }
-    app.send_update(tg_text(2, TG, "/start")).await;
-    let sent = app.bot.take();
-    assert!(sent[0].text.starts_with("Halo lagi, Tester!"));
+    assert!(!sent[0].text.contains("auth/magic"));
 }
 
 #[sqlx::test(migrations = "./migrations")]
@@ -121,8 +136,11 @@ async fn help_and_dashboard_and_unknown_command(pool: PgPool) {
     assert_eq!(app.bot.take()[0].text, help);
     app.send_update(tg_text(4, TG, "/dashboard")).await;
     let sent = app.bot.take();
-    assert_eq!(sent[0].text, "Link login berlaku 10 menit.");
-    assert!(sent[0].kb.is_some());
+    assert!(sent[0].text.starts_with("Link login berlaku 10 menit."));
+    assert!(sent[0]
+        .text
+        .contains("Buka dashboard: http://localhost:5173/auth/magic?token="));
+    assert!(sent[0].kb.is_none());
 }
 
 async fn record_one(app: &TestApp) -> i64 {

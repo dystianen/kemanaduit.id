@@ -41,7 +41,7 @@ async fn insert_tx(
 
 #[sqlx::test(migrations = "./migrations")]
 async fn list_seeded_wallet(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::new(pool).await;
     let (user, cookie) = app.login(1, "Anto").await;
     let (status, body) = app
         .request(
@@ -63,7 +63,7 @@ async fn list_seeded_wallet(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn create_and_set_default_moves_flag(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::new(pool).await;
     let (user, cookie) = app.login(1, "Anto").await;
     let gid = user.active_group_id;
     let (status, bca) = create(
@@ -96,7 +96,7 @@ async fn create_and_set_default_moves_flag(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn validation_errors(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::new(pool).await;
     let (user, cookie) = app.login(1, "Anto").await;
     let gid = user.active_group_id;
     let (status, body) = create(&app, gid, &cookie, json!({"name": "  ", "kind": "bank"})).await;
@@ -111,7 +111,7 @@ async fn validation_errors(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn balance_includes_transactions(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     let (user, cookie) = app.login(1, "Anto").await;
     let gid = user.active_group_id;
     let (_, bca) = create(
@@ -150,7 +150,7 @@ async fn balance_includes_transactions(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn patch_default_false_is_ignored(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::new(pool).await;
     let (user, cookie) = app.login(1, "Anto").await;
     let gid = user.active_group_id;
     let (_, list) = app
@@ -171,7 +171,7 @@ async fn patch_default_false_is_ignored(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn delete_moves_transactions_to_default(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     let (user, cookie) = app.login(1, "Anto").await;
     let gid = user.active_group_id;
     let (_, bca) = create(&app, gid, &cookie, json!({"name": "BCA", "kind": "bank"})).await;
@@ -197,7 +197,7 @@ async fn delete_moves_transactions_to_default(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn delete_default_422(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::new(pool).await;
     let (user, cookie) = app.login(1, "Anto").await;
     let gid = user.active_group_id;
     let (_, list) = app
@@ -218,7 +218,7 @@ async fn delete_default_422(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn non_member_404(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::new(pool).await;
     let (user, _) = app.login(1, "Anto").await;
     let (_, other_cookie) = app.login(2, "Budi").await;
     let (status, _) = app
@@ -234,7 +234,7 @@ async fn non_member_404(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn wallet_of_other_group_404(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     let (a, cookie) = app.login(1, "Anto").await;
     let ga = groups::create_shared(&pool, a.id, "Rumah").await.unwrap();
     let gb = a.active_group_id; // personal group of the same user
@@ -256,7 +256,7 @@ async fn wallet_of_other_group_404(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn patch_default_true_moves_flag(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::new(pool).await;
     let (user, cookie) = app.login(1, "Anto").await;
     let gid = user.active_group_id;
     let (_, bca) = create(&app, gid, &cookie, json!({"name": "BCA", "kind": "bank"})).await;
@@ -286,7 +286,7 @@ async fn patch_default_true_moves_flag(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn patch_name_collision_422(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::new(pool).await;
     let (user, cookie) = app.login(1, "Anto").await;
     let gid = user.active_group_id;
     let (_, bca) = create(&app, gid, &cookie, json!({"name": "BCA", "kind": "bank"})).await;
@@ -305,7 +305,7 @@ async fn patch_name_collision_422(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn non_member_mutations_404(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::new(pool).await;
     let (user, owner_cookie) = app.login(1, "Anto").await;
     let gid = user.active_group_id;
     let (_, other) = app.login(2, "Budi").await;
@@ -334,7 +334,7 @@ async fn non_member_mutations_404(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn non_json_post_415(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::new(pool).await;
     let (user, cookie) = app.login(1, "Anto").await;
     let (status, _, _) = app
         .request_raw(

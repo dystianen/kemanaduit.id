@@ -26,7 +26,7 @@ async fn category_of_kind(pool: &PgPool, gid: i64, kind: &str) -> i64 {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn category_kind_locked_once_used(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     let (user, cookie) = app.login(1, "Anto").await;
     let gid = user.active_group_id;
     let (st, cat) = post(
@@ -87,7 +87,7 @@ async fn category_kind_locked_once_used(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn transaction_amount_upper_bound(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     let (user, cookie) = app.login(1, "Anto").await;
     let gid = user.active_group_id;
     let cat = category_of_kind(&pool, gid, "expense").await;
@@ -122,7 +122,7 @@ async fn transaction_amount_upper_bound(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn wallet_initial_balance_bound(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     let (user, cookie) = app.login(1, "Anto").await;
     let gid = user.active_group_id;
     let path = format!("/api/groups/{gid}/wallets");
@@ -148,7 +148,7 @@ async fn wallet_initial_balance_bound(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn overview_total_does_not_overflow(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     let (user, cookie) = app.login(1, "Anto").await;
     let gid = user.active_group_id;
     // Rows written directly (e.g. legacy data) beyond the API bounds.
@@ -174,7 +174,7 @@ async fn overview_total_does_not_overflow(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn category_length_caps(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     let (user, cookie) = app.login(1, "Anto").await;
     let path = format!("/api/groups/{}/categories", user.active_group_id);
     let ok_name = "é".repeat(50);
@@ -207,7 +207,7 @@ async fn category_length_caps(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn wallet_length_caps(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     let (user, cookie) = app.login(1, "Anto").await;
     let path = format!("/api/groups/{}/wallets", user.active_group_id);
     let (st, _) = post(

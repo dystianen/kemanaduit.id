@@ -48,7 +48,7 @@ async fn preview_status(app: &TestApp, token: &str) -> String {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn create_group_seeded_and_owner(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     let (_, a) = app.login(1, "Ani").await;
     let gid = new_group(&app, &a, "Keluarga").await;
     let (st, groups) = app
@@ -104,7 +104,7 @@ async fn create_group_seeded_and_owner(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn invite_flow(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     let (_, a) = app.login(1, "Ani").await;
     let (b_user, b) = app.login(2, "Budi").await;
     let (_, c) = app.login(3, "Cici").await;
@@ -177,7 +177,7 @@ async fn invite_flow(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn invite_personal_422(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::new(pool).await;
     let (user, a) = app.login(1, "Ani").await;
     let (st, body) = new_invite(&app, user.active_group_id, &a).await;
     assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY);
@@ -189,7 +189,7 @@ async fn invite_personal_422(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn member_cannot_create_invite_403(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::new(pool).await;
     let (_, a) = app.login(1, "Ani").await;
     let (_, b) = app.login(2, "Budi").await;
     let (_, c) = app.login(3, "Cici").await;
@@ -212,7 +212,7 @@ async fn member_cannot_create_invite_403(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn revoked_invite_422_on_accept(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::new(pool).await;
     let (_, a) = app.login(1, "Ani").await;
     let (_, b) = app.login(2, "Budi").await;
     let gid = new_group(&app, &a, "Keluarga").await;
@@ -239,7 +239,7 @@ async fn revoked_invite_422_on_accept(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn expired_invite(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     let (_, a) = app.login(1, "Ani").await;
     let (_, b) = app.login(2, "Budi").await;
     let gid = new_group(&app, &a, "Keluarga").await;
@@ -272,7 +272,7 @@ async fn expired_invite(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn already_member_does_not_consume(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::new(pool).await;
     let (_, a) = app.login(1, "Ani").await;
     let (_, b) = app.login(2, "Budi").await;
     let gid = new_group(&app, &a, "Keluarga").await;
@@ -287,7 +287,7 @@ async fn already_member_does_not_consume(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn member_leave_204(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::new(pool).await;
     let (_, a) = app.login(1, "Ani").await;
     let (b_user, b) = app.login(2, "Budi").await;
     let gid = new_group(&app, &a, "Keluarga").await;
@@ -316,7 +316,7 @@ async fn member_leave_204(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn revoke_via_other_group_404(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::new(pool).await;
     let (_, a) = app.login(1, "Ani").await;
     let g1 = new_group(&app, &a, "Satu").await;
     let g2 = new_group(&app, &a, "Dua").await;
@@ -336,14 +336,14 @@ async fn revoke_via_other_group_404(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn accept_unknown_token_404(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::new(pool).await;
     let (_, a) = app.login(1, "Ani").await;
     assert_eq!(accept(&app, "nope", &a).await.0, StatusCode::NOT_FOUND);
 }
 
 #[sqlx::test(migrations = "./migrations")]
 async fn member_cannot_rename_403(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::new(pool).await;
     let (_, a) = app.login(1, "Ani").await;
     let (_, b) = app.login(2, "Budi").await;
     let gid = new_group(&app, &a, "Keluarga").await;
@@ -362,7 +362,7 @@ async fn member_cannot_rename_403(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn personal_group_invite_not_acceptable(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     let (a_user, _) = app.login(1, "Ani").await;
     let (_, b) = app.login(2, "Budi").await;
     sqlx::query("INSERT INTO group_invites (token, group_id, created_by, expires_at) VALUES ('ptok', $1, $2, now() + interval '1 hour')")

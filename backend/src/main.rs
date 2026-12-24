@@ -5,7 +5,7 @@ use cash_tracker::{
     build_app,
     config::{Config, TelegramMode},
     crypto::Crypto,
-    domain::{identity_migration, maintenance},
+    domain::{identity_migration, key_check, maintenance},
     state::AppState,
     telegram::{
         client::{BotApi, HttpBotApi, NoopBotApi},
@@ -37,6 +37,10 @@ async fn main() -> anyhow::Result<()> {
         &config.data_encryption_key,
         &config.data_index_key,
     ));
+    let check = key_check::ensure(&pool, &crypto)
+        .await
+        .context("encryption key check")?;
+    tracing::info!(?check, "encryption key check passed");
     let stats = identity_migration::run(&pool, &crypto)
         .await
         .context("identity encryption migration")?;
@@ -46,6 +50,11 @@ async fn main() -> anyhow::Result<()> {
             invites = stats.invites,
             "identity migration: encrypted account identity and dropped plaintext columns"
         );
+        if stats.vacuumed {
+            tracing::info!(
+                "identity migration: VACUUM FULL users, group_invites, transactions done"
+            );
+        }
     } else {
         tracing::info!("identity migration: already encrypted, nothing to do");
     }

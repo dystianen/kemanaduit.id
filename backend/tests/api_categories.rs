@@ -29,7 +29,7 @@ fn find<'a>(list: &'a [Value], name: &str) -> &'a Value {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn list_seeded_14(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::new(pool).await;
     let (user, cookie) = app.login(1, "Anto").await;
     let items = list(&app, user.active_group_id, &cookie).await;
     assert_eq!(items.len(), 14);
@@ -48,7 +48,7 @@ async fn list_seeded_14(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn create_with_keywords_normalized(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::new(pool).await;
     let (user, cookie) = app.login(1, "Anto").await;
     let (status, body) = create(
         &app,
@@ -66,7 +66,7 @@ async fn create_with_keywords_normalized(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn duplicate_keyword_other_category_422(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::new(pool).await;
     let (user, cookie) = app.login(1, "Anto").await;
     let gid = user.active_group_id;
     let (status, body) = create(
@@ -87,7 +87,7 @@ async fn duplicate_keyword_other_category_422(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn update_conflict_422_but_own_keywords_ok(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::new(pool).await;
     let (user, cookie) = app.login(1, "Anto").await;
     let gid = user.active_group_id;
     let (_, cat) = create(
@@ -129,7 +129,7 @@ async fn update_conflict_422_but_own_keywords_ok(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn too_many_keywords_422(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::new(pool).await;
     let (user, cookie) = app.login(1, "Anto").await;
     let kws: Vec<String> = (0..31).map(|i| format!("kw{i}")).collect();
     let (status, body) = create(
@@ -145,7 +145,7 @@ async fn too_many_keywords_422(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn name_validation_422(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::new(pool).await;
     let (user, cookie) = app.login(1, "Anto").await;
     let gid = user.active_group_id;
     let (s, b) = create(&app, gid, &cookie, json!({"name": "  ", "kind": "expense"})).await;
@@ -164,7 +164,7 @@ async fn name_validation_422(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn invalid_color_422(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::new(pool).await;
     let (user, cookie) = app.login(1, "Anto").await;
     let gid = user.active_group_id;
     for color in ["red", "#12345", "#12345g", "#1234567"] {
@@ -190,7 +190,7 @@ async fn invalid_color_422(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn same_keyword_other_group_ok(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     let (user, cookie) = app.login(1, "Anto").await;
     let shared = groups::create_shared(&pool, user.id, "Rumah")
         .await
@@ -216,7 +216,7 @@ async fn same_keyword_other_group_ok(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn delete_nulls_transactions(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     let (user, cookie) = app.login(1, "Anto").await;
     let gid = user.active_group_id;
     let items = list(&app, gid, &cookie).await;
@@ -251,7 +251,7 @@ async fn delete_nulls_transactions(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn category_other_group_404(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     let (user, cookie) = app.login(1, "Anto").await;
     let shared = groups::create_shared(&pool, user.id, "Rumah")
         .await
@@ -272,7 +272,7 @@ async fn category_other_group_404(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn non_member_404(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::new(pool).await;
     let (user, owner) = app.login(1, "Anto").await;
     let gid = user.active_group_id;
     let (_, other) = app.login(2, "Budi").await;
@@ -298,7 +298,7 @@ async fn non_member_404(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn non_json_post_415(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::new(pool).await;
     let (user, cookie) = app.login(1, "Anto").await;
     let (status, _, _) = app
         .request_raw(
@@ -314,7 +314,7 @@ async fn non_json_post_415(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn add_keyword_adds_and_rejects_conflict(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     let (user, cookie) = app.login(1, "Anto").await;
     let gid = user.active_group_id;
     let items = list(&app, gid, &cookie).await;

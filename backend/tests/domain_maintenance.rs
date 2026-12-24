@@ -13,7 +13,8 @@ async fn count(pool: &PgPool, table: &str) -> i64 {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn prune_removes_only_stale_rows(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    common::identity_schema(&pool).await;
+    let app = TestApp::new(pool.clone()).await;
     let (user, _cookie) = app.login(1, "Anto").await; // one live session
     let uid = user.id;
     let gid = user.active_group_id;

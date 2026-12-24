@@ -66,6 +66,11 @@ pub fn parse_data_keys(
         .with_context(|| format!("DATA_INDEX_KEY is required ({HINT})"))?;
     let enc = SecretKey::from_base64("DATA_ENCRYPTION_KEY", enc)?;
     let idx = SecretKey::from_base64("DATA_INDEX_KEY", idx)?;
+    for (name, key) in [("DATA_ENCRYPTION_KEY", &enc), ("DATA_INDEX_KEY", &idx)] {
+        if key.is_weak() {
+            bail!("{name} is a test key or a single repeated byte; {HINT}");
+        }
+    }
     if enc == idx {
         bail!("DATA_ENCRYPTION_KEY and DATA_INDEX_KEY must be different keys");
     }
@@ -127,9 +132,10 @@ mod tests {
 
     #[test]
     fn data_keys_are_required_and_validated() {
-        let a = STANDARD.encode([1u8; 32]);
-        let b = STANDARD.encode([2u8; 32]);
-        let short = STANDARD.encode([1u8; 31]);
+        let key = |seed: u8| -> Vec<u8> { (0..32u8).map(|i| i.wrapping_mul(7) ^ seed).collect() };
+        let a = STANDARD.encode(key(1));
+        let b = STANDARD.encode(key(2));
+        let short = STANDARD.encode(&key(1)[..31]);
         assert!(parse_data_keys(Some(&a), Some(&b)).is_ok());
 
         let err = |e: Option<&str>, i: Option<&str>| parse_data_keys(e, i).unwrap_err().to_string();
@@ -140,6 +146,22 @@ mod tests {
         assert!(err(Some(&a), Some(&short)).contains("DATA_INDEX_KEY must decode to 32 bytes"));
         assert!(err(Some("%%%"), Some(&b)).contains("DATA_ENCRYPTION_KEY must be base64"));
         assert!(err(Some(&a), Some(&a)).contains("must be different"));
+    }
+
+    #[test]
+    fn weak_and_test_keys_are_rejected() {
+        let good = STANDARD.encode((0..32u8).collect::<Vec<_>>());
+        let test_enc = STANDARD.encode([0x11u8; 32]);
+        let test_idx = STANDARD.encode([0x22u8; 32]);
+        let zeros = STANDARD.encode([0u8; 32]);
+        let ff = STANDARD.encode([0xFFu8; 32]);
+        let err = |e: &str, i: &str| parse_data_keys(Some(e), Some(i)).unwrap_err().to_string();
+        assert!(err(&test_enc, &good).contains("DATA_ENCRYPTION_KEY is a test key"));
+        assert!(err(&good, &test_idx).contains("DATA_INDEX_KEY is a test key"));
+        assert!(err(&zeros, &good).contains("DATA_ENCRYPTION_KEY is a test key"));
+        assert!(err(&good, &ff).contains("DATA_INDEX_KEY is a test key"));
+        assert!(crate::crypto::test_encryption_key().is_weak());
+        assert!(!SecretKey::from_base64("K", &good).unwrap().is_weak());
     }
 
     #[test]

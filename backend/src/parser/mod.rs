@@ -35,7 +35,8 @@ pub struct ParsedTx {
     pub note: String,
     pub category_id: Option<i64>,
     pub wallet_id: Option<i64>,
-    pub raw: String,
+    // No `raw` field: the original message text is never stored, not even in
+    // pending prompt payloads. Legacy payloads with `raw` still deserialize.
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -188,7 +189,6 @@ fn parse_item(item: &str, ctx: &ParseContext) -> ParseOutcome {
         note,
         category_id,
         wallet_id: wallet.map(|(id, _)| id),
-        raw: item.to_string(),
     })
 }
 

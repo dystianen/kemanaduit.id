@@ -44,6 +44,13 @@ impl SecretKey {
     pub fn from_bytes(bytes: [u8; KEY_LEN]) -> SecretKey {
         SecretKey(bytes)
     }
+
+    /// True for the fixed test keys and any key made of one repeated byte.
+    pub fn is_weak(&self) -> bool {
+        self.0.iter().all(|&b| b == self.0[0])
+            || *self == test_encryption_key()
+            || *self == test_index_key()
+    }
 }
 
 impl fmt::Debug for SecretKey {

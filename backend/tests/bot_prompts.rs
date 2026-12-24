@@ -52,7 +52,7 @@ async fn prompt_id(pool: &PgPool, kind: &str) -> i64 {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn unknown_category_prompts_and_saves_on_pick(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     start(&app).await;
     app.send_update(tg_text(2, TG, "bayar arisan 200rb")).await;
     let sent = app.bot.take();
@@ -99,7 +99,7 @@ async fn unknown_category_prompts_and_saves_on_pick(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn double_tap_creates_one_transaction(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     start(&app).await;
     app.send_update(tg_text(2, TG, "bayar arisan 200rb")).await;
     let pid = prompt_id(&pool, "category").await;
@@ -115,7 +115,7 @@ async fn double_tap_creates_one_transaction(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn learn_keyword_yes_then_auto(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     start(&app).await;
     app.send_update(tg_text(2, TG, "bayar arisan 200rb")).await;
     let pid = prompt_id(&pool, "category").await;
@@ -162,7 +162,7 @@ async fn learn_keyword_yes_then_auto(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn learn_keyword_no_does_not_learn(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     start(&app).await;
     app.send_update(tg_text(2, TG, "bayar arisan 200rb")).await;
     let pid = prompt_id(&pool, "category").await;
@@ -195,7 +195,7 @@ async fn learn_keyword_no_does_not_learn(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn mixed_known_and_unknown(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     start(&app).await;
     app.send_update(tg_text(2, TG, "kopi 18rb, arisan 200rb"))
         .await;
@@ -215,7 +215,7 @@ async fn mixed_known_and_unknown(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn expired_prompt(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     start(&app).await;
     app.send_update(tg_text(2, TG, "bayar arisan 200rb")).await;
     app.bot.take();
@@ -246,7 +246,7 @@ async fn expired_prompt(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn other_users_prompt_is_expired_answer(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     start(&app).await;
     app.send_update(tg_text(2, TG, "bayar arisan 200rb")).await;
     app.send_update(tg_text(3, TG + 1, "/start")).await;
@@ -267,7 +267,7 @@ async fn other_users_prompt_is_expired_answer(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn wrong_kind_category_is_rejected(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     start(&app).await;
     app.send_update(tg_text(2, TG, "bayar arisan 200rb")).await;
     app.bot.take();
@@ -304,7 +304,7 @@ fn encoded_callbacks_fit_in_64_bytes() {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn callback_data_within_64_bytes(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     let mut all = Vec::new();
     app.send_update(tg_text(1, TG, "/start")).await;
     app.send_update(tg_text(2, TG, "bayar arisan 200rb, kopi 18rb"))
@@ -341,7 +341,7 @@ async fn callback_data_within_64_bytes(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn malformed_payload_answers_expired(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     start(&app).await;
     app.send_update(tg_text(2, TG, "bayar arisan 200rb")).await;
     let pid = prompt_id(&pool, "category").await;
@@ -401,7 +401,7 @@ async fn malformed_payload_answers_expired(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn removed_member_gets_expired(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     start(&app).await;
     app.send_update(tg_text(2, TG, "bayar arisan 200rb")).await;
     app.bot.take();
@@ -428,7 +428,7 @@ async fn removed_member_gets_expired(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn keyword_prompt_of_other_user_not_consumed(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     start(&app).await;
     app.send_update(tg_text(2, TG, "bayar arisan 200rb")).await;
     let pid = prompt_id(&pool, "category").await;
@@ -460,7 +460,7 @@ async fn keyword_prompt_of_other_user_not_consumed(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn kw_answer_keeps_tx_actions_and_missing_tx_clears_keyboard(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     start(&app).await;
     app.send_update(tg_text(2, TG, "bayar arisan 200rb")).await;
     let pid = prompt_id(&pool, "category").await;
@@ -527,7 +527,7 @@ async fn occurred_on(pool: &PgPool) -> NaiveDate {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn prompted_tx_uses_message_date_not_tap_date(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     start(&app).await;
     // 23:50 WIB on 24 Dec.
     let sent_at = Utc.with_ymd_and_hms(2026, 12, 24, 16, 50, 0).unwrap();
@@ -553,7 +553,7 @@ async fn prompted_tx_uses_message_date_not_tap_date(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn legacy_prompt_payload_without_date_uses_today(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     start(&app).await;
     app.send_update(tg_text(2, TG, "bayar arisan 200rb")).await;
     let pid = prompt_id(&pool, "category").await;
@@ -582,7 +582,7 @@ async fn legacy_prompt_payload_without_date_uses_today(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn deleted_wallet_answer_passes_validation_message(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     start(&app).await;
     let gid: i64 = sqlx::query_scalar("SELECT active_group_id FROM users")
         .fetch_one(&pool)
@@ -623,7 +623,7 @@ async fn deleted_wallet_answer_passes_validation_message(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn prompt_in_shared_group_names_the_group(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     start(&app).await;
     let uid: i64 = sqlx::query_scalar("SELECT id FROM users")
         .fetch_one(&pool)

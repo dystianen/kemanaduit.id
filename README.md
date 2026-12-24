@@ -99,7 +99,11 @@ curl -k https://localhost:8443/healthz
 
 **Rotasi kunci** belum diimplementasikan. Format data sudah menyediakan byte versi kunci di depan setiap nilai terenkripsi untuk keperluan itu; jangan ganti kunci pada database yang sudah berisi data.
 
-**Migrasi data lama.** Saat start pertama setelah update, backend mengenkripsi kolom identitas lama lalu menghapus kolom plaintext-nya (sekali jalan, dalam satu transaksi; start berikutnya tidak melakukan apa-apa). Backup lama yang dibuat sebelum update masih berisi nama dalam plaintext; hapus atau amankan.
+**Migrasi data lama.** Saat start pertama setelah update, backend mengenkripsi kolom identitas lama lalu menghapus kolom plaintext-nya (sekali jalan, dalam satu transaksi; start berikutnya tidak melakukan apa-apa). Setelah kolom dihapus, backend menjalankan `VACUUM FULL users, group_invites, transactions` agar sisa data plaintext ikut hilang dari file tabel.
+
+**Hancurkan salinan lama.** Semua salinan yang dibuat sebelum update masih berisi nama, username, dan ID Telegram dalam plaintext (serta teks pesan asli): dump/backup `pg_dump`, snapshot volume atau disk VPS, arsip WAL, dan backup fisik (mis. `pg_basebackup`). Hapus salinan tersebut setelah update berhasil.
+
+**Pemeriksaan kunci.** Saat start, backend mencocokkan kunci dengan *canary* di tabel `app_meta`. Kalau kunci salah, backend menolak start dengan pesan "DATA_ENCRYPTION_KEY / DATA_INDEX_KEY tidak cocok dengan database", jadi tidak ada akun ganda atau data yang tak terbaca. Kunci uji dan kunci berisi satu byte berulang juga ditolak.
 
 ## Install sebagai aplikasi (PWA)
 

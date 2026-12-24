@@ -36,7 +36,7 @@ async fn post(app: &TestApp, gid: i64, cookie: &str, body: Value) -> (StatusCode
 
 #[sqlx::test(migrations = "./migrations")]
 async fn create_defaults_wallet_and_date(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::new(pool).await;
     let (user, cookie) = app.login(1, "Anto").await;
     let gid = user.active_group_id;
     let cat = category_id(&app, gid, &cookie, "expense").await;
@@ -71,7 +71,7 @@ async fn create_defaults_wallet_and_date(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn amount_zero_422(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::new(pool).await;
     let (user, cookie) = app.login(1, "Anto").await;
     let (status, body) = post(
         &app,
@@ -86,7 +86,7 @@ async fn amount_zero_422(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn category_from_other_group_422(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::new(pool).await;
     let (a, cookie_a) = app.login(1, "Anto").await;
     let (b, cookie_b) = app.login(2, "Budi").await;
     let foreign = category_id(&app, b.active_group_id, &cookie_b, "expense").await;
@@ -122,7 +122,7 @@ async fn category_from_other_group_422(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn income_with_expense_category_422(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::new(pool).await;
     let (user, cookie) = app.login(1, "Anto").await;
     let gid = user.active_group_id;
     let cat = category_id(&app, gid, &cookie, "expense").await;
@@ -139,7 +139,7 @@ async fn income_with_expense_category_422(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn list_filters_and_cursor(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::new(pool).await;
     let (user, cookie) = app.login(1, "Anto").await;
     let gid = user.active_group_id;
     for i in 0..60 {
@@ -249,7 +249,7 @@ async fn list_filters_and_cursor(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn member_can_edit_others_tx_sets_updated_by(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     let (owner, cookie_o) = app.login(1, "Anto").await;
     let (member, cookie_m) = app.login(2, "Budi").await;
     let shared = groups::create_shared(&pool, owner.id, "Rumah")
@@ -292,7 +292,7 @@ async fn member_can_edit_others_tx_sets_updated_by(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn patch_category_null_clears_and_kind_change_resets(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::new(pool).await;
     let (user, cookie) = app.login(1, "Anto").await;
     let gid = user.active_group_id;
     let cat = category_id(&app, gid, &cookie, "expense").await;
@@ -345,7 +345,7 @@ async fn patch_category_null_clears_and_kind_change_resets(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn patch_tx_via_other_group_path_404(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     let (user, cookie) = app.login(1, "Anto").await;
     let personal = user.active_group_id;
     let shared = groups::create_shared(&pool, user.id, "Rumah")
@@ -397,7 +397,7 @@ async fn patch_tx_via_other_group_path_404(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn non_member_404(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::new(pool).await;
     let (a, _) = app.login(1, "Anto").await;
     let (_, cookie_b) = app.login(2, "Budi").await;
     let (status, _) = app
@@ -408,7 +408,7 @@ async fn non_member_404(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn delete_204_then_404(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::new(pool).await;
     let (user, cookie) = app.login(1, "Anto").await;
     let gid = user.active_group_id;
     let (_, tx) = post(&app, gid, &cookie, json!({"kind": "income", "amount": 100})).await;
@@ -427,7 +427,7 @@ async fn delete_204_then_404(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn invalid_query_params_422_indonesian(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::new(pool).await;
     let (user, cookie) = app.login(1, "Anto").await;
     for qs in ["kind=foo", "limit=abc", "from=2026-13-01"] {
         let (status, body) = app
@@ -445,7 +445,7 @@ async fn invalid_query_params_422_indonesian(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn patch_with_other_group_refs_422(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::new(pool).await;
     let (a, cookie_a) = app.login(1, "Anto").await;
     let (b, cookie_b) = app.login(2, "Budi").await;
     let gid = a.active_group_id;
@@ -490,7 +490,7 @@ async fn patch_with_other_group_refs_422(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn limit_bounds_and_note_length_and_created_by(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     let (owner, cookie_o) = app.login(1, "Anto").await;
     let (member, cookie_m) = app.login(2, "Budi").await;
     let shared = groups::create_shared(&pool, owner.id, "Rumah")

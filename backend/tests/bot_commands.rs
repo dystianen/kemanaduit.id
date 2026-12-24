@@ -44,7 +44,7 @@ async fn short_id(pool: &PgPool) -> String {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn saldo_lists_wallets(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     start(&app, TG).await;
     app.send_update(tg_text(1, TG, "kopi 18rb")).await;
     app.send_update(tg_text(2, TG, "+100rb gaji")).await;
@@ -64,7 +64,7 @@ async fn saldo_lists_wallets(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn bulan_summary_with_top_categories(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     start(&app, TG).await;
     app.set_now(Utc.with_ymd_and_hms(2026, 12, 15, 5, 0, 0).unwrap());
     app.send_update(tg_text(1, TG, "kopi 18rb")).await;
@@ -100,7 +100,7 @@ async fn bulan_summary_with_top_categories(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn undo_deletes_latest_own_tx(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     start(&app, TG).await;
     start(&app, TG2).await;
     let (u1, u2) = (user_id(&pool, TG).await, user_id(&pool, TG2).await);
@@ -140,7 +140,7 @@ async fn undo_deletes_latest_own_tx(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn hapus_by_id_and_unknown_id(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     start(&app, TG).await;
     app.send_update(tg_text(1, TG, "kopi 18rb")).await;
     let id = short_id(&pool).await;
@@ -163,7 +163,7 @@ async fn hapus_by_id_and_unknown_id(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn edit_amount_vs_note(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     start(&app, TG).await;
     app.send_update(tg_text(1, TG, "kopi 18rb")).await;
     let id = short_id(&pool).await;
@@ -204,7 +204,7 @@ async fn edit_amount_vs_note(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn grup_switch_changes_where_next_tx_goes(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     start(&app, TG).await;
     let u1 = user_id(&pool, TG).await;
     let shared = groups::create_shared(&pool, u1, "Rumah").await.unwrap();
@@ -266,7 +266,7 @@ async fn grup_switch_changes_where_next_tx_goes(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn hapus_and_edit_ignore_other_group_tx(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     start(&app, TG).await;
     let u1 = user_id(&pool, TG).await;
     let b = groups::create_shared(&pool, u1, "Rumah").await.unwrap();
@@ -311,7 +311,7 @@ async fn hapus_and_edit_ignore_other_group_tx(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn grup_callback_for_non_member_group_rejected(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     start(&app, TG).await;
     start(&app, TG2).await;
     let (u1, u2) = (user_id(&pool, TG).await, user_id(&pool, TG2).await);

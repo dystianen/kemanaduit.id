@@ -16,7 +16,7 @@ async fn tx_count(pool: &PgPool) -> i64 {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn start_creates_account_with_dashboard_button(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     app.send_update(tg_text(1, TG, "/start")).await;
     let sent = app.bot.take();
     assert_eq!(sent.len(), 1);
@@ -37,7 +37,7 @@ async fn start_creates_account_with_dashboard_button(pool: PgPool) {
 async fn start_with_public_https_url_uses_button(pool: PgPool) {
     let mut config = cash_tracker::config::Config::for_tests("postgres://unused");
     config.public_url = "https://northstar.example.com/".into();
-    let app = TestApp::with_config(pool, config);
+    let app = TestApp::with_config(pool, config).await;
     app.send_update(tg_text(1, TG, "/start")).await;
     let sent = app.bot.take();
     let kb = sent[0].kb.clone().expect("keyboard");
@@ -53,7 +53,7 @@ async fn start_with_public_https_url_uses_button(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn record_two_items_single_reply(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     app.send_update(tg_text(1, TG, "/start")).await;
     app.bot.take();
     app.send_update(tg_text(2, TG, "kopi 18rb, parkir 5rb"))
@@ -72,7 +72,7 @@ async fn record_two_items_single_reply(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn record_single_has_actions(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     app.send_update(tg_text(1, TG, "/start")).await;
     app.bot.take();
     app.send_update(tg_text(2, TG, "kopi 18rb")).await;
@@ -84,7 +84,7 @@ async fn record_single_has_actions(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn record_uses_jakarta_date(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     app.send_update(tg_text(1, TG, "/start")).await;
     app.set_now(Utc.with_ymd_and_hms(2026, 12, 24, 17, 30, 0).unwrap());
     app.send_update(tg_text(2, TG, "kopi 18rb")).await;
@@ -104,7 +104,7 @@ async fn record_uses_jakarta_date(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn no_amount_help_reply(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     app.send_update(tg_text(1, TG, "/start")).await;
     app.bot.take();
     app.send_update(tg_text(2, TG, "halo apa kabar")).await;
@@ -117,7 +117,7 @@ async fn no_amount_help_reply(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn unknown_user_text_asks_start(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     app.send_update(tg_text(1, TG, "kopi 18rb")).await;
     let sent = app.bot.take();
     assert_eq!(
@@ -129,7 +129,7 @@ async fn unknown_user_text_asks_start(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn help_and_dashboard_and_unknown_command(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     app.send_update(tg_text(1, TG, "/start")).await;
     app.bot.take();
     app.send_update(tg_text(2, TG, "/help")).await;
@@ -162,7 +162,7 @@ async fn record_one(app: &TestApp) -> i64 {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn callback_delete(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     let id = record_one(&app).await;
     app.send_update(tg_callback(10, TG, &format!("td:{id}"), 77))
         .await;
@@ -176,7 +176,7 @@ async fn callback_delete(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn callback_set_category(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     let id = record_one(&app).await;
     app.send_update(tg_callback(10, TG, &format!("tc:{id}"), 77))
         .await;
@@ -204,7 +204,7 @@ async fn callback_set_category(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn callback_on_tx_of_left_group(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     let (_owner, owner_cookie) = app.login(1, "Owner").await;
     let (member, _) = app.login(TG, "Tester").await;
     let (_, g) = app
@@ -284,7 +284,7 @@ async fn foreign_tx(app: &TestApp) -> (i64, i64) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn tc_ts_on_foreign_group_tx_not_found(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     app.send_update(tg_text(1, TG, "/start")).await;
     app.bot.take();
     let (gid, id) = foreign_tx(&app).await;
@@ -317,7 +317,7 @@ async fn tc_ts_on_foreign_group_tx_not_found(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn ts_with_other_group_category_is_invalid(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     let tx_id = record_one(&app).await;
     let (gid, _) = foreign_tx(&app).await;
     let cat: i64 = sqlx::query_scalar(
@@ -351,7 +351,7 @@ async fn ts_with_other_group_category_is_invalid(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn tc_with_no_categories_answers_without_edit(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     let id = record_one(&app).await;
     sqlx::query("DELETE FROM categories WHERE kind = 'expense'")
         .execute(&pool)
@@ -369,7 +369,7 @@ async fn tc_with_no_categories_answers_without_edit(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn backlog_message_is_filed_on_its_own_date(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     app.send_update(tg_text(1, TG, "/start")).await;
     // Delivered today (25 Dec WIB) but sent yesterday (24 Dec WIB).
     app.set_now(Utc.with_ymd_and_hms(2026, 12, 25, 3, 0, 0).unwrap());
@@ -385,7 +385,7 @@ async fn backlog_message_is_filed_on_its_own_date(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn items_without_amount_are_listed_as_skipped(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     app.send_update(tg_text(1, TG, "/start")).await;
     app.bot.take();
     app.send_update(tg_text(2, TG, "kopi 18rb, parkir, tisu"))
@@ -405,7 +405,7 @@ async fn items_without_amount_are_listed_as_skipped(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn recorded_in_shared_group_names_the_group(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     app.send_update(tg_text(1, TG, "/start")).await;
     app.bot.take();
     app.send_update(tg_text(2, TG, "kopi 18rb")).await;

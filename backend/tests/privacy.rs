@@ -170,7 +170,7 @@ async fn identity_is_not_stored_in_plaintext(pool: PgPool) {
     let crypto = Crypto::for_tests();
     // Bring the schema to its production shape (plaintext columns dropped).
     identity_migration::run(&pool, &crypto).await.unwrap();
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
 
     app.send_update(json!({
         "update_id": 1,
@@ -316,7 +316,7 @@ async fn identity_is_not_stored_in_plaintext(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn raw_message_text_is_not_stored(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     app.send_update(common::tg_text(1, 4242, "/start")).await;
     app.send_update(common::tg_text(2, 4242, "kopi 18rb")).await;
     let (n, with_raw): (i64, i64) =
@@ -325,4 +325,86 @@ async fn raw_message_text_is_not_stored(pool: PgPool) {
             .await
             .unwrap();
     assert_eq!((n, with_raw), (1, 0));
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn key_check_accepts_same_keys_and_refuses_wrong_ones(pool: PgPool) {
+    use cash_tracker::crypto::{test_encryption_key, test_index_key, SecretKey};
+    use cash_tracker::domain::key_check::{self, KeyCheck, MISMATCH};
+
+    let right = Crypto::for_tests();
+    assert_eq!(
+        key_check::ensure(&pool, &right).await.unwrap(),
+        KeyCheck::Created
+    );
+    // Restart with the same keys.
+    assert_eq!(
+        key_check::ensure(&pool, &right).await.unwrap(),
+        KeyCheck::Verified
+    );
+
+    let other = SecretKey::from_bytes(*b"0123456789abcdef0123456789abcdef");
+    let wrong_enc = Crypto::new(&other, &test_index_key());
+    let wrong_idx = Crypto::new(&test_encryption_key(), &other);
+    for wrong in [&wrong_enc, &wrong_idx] {
+        let err = key_check::ensure(&pool, wrong).await.unwrap_err();
+        assert_eq!(err.to_string(), MISMATCH);
+    }
+    assert_eq!(
+        key_check::ensure(&pool, &right).await.unwrap(),
+        KeyCheck::Verified
+    );
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn key_check_refuses_wrong_key_for_existing_data_without_canary(pool: PgPool) {
+    use cash_tracker::crypto::{test_index_key, SecretKey};
+    use cash_tracker::domain::key_check::{self, MISMATCH};
+
+    // Data encrypted before the canary existed (upgrade from the first release).
+    let app = TestApp::new(pool.clone()).await;
+    app.login(1, "Anto").await;
+    sqlx::query("DELETE FROM app_meta")
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let other = SecretKey::from_bytes(*b"0123456789abcdef0123456789abcdef");
+    let wrong = Crypto::new(&other, &test_index_key());
+    let err = key_check::ensure(&pool, &wrong).await.unwrap_err();
+    assert_eq!(err.to_string(), MISMATCH);
+    let n: i64 = sqlx::query_scalar("SELECT count(*) FROM app_meta")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(n, 0, "no canary written for wrong keys");
+    key_check::ensure(&pool, &Crypto::for_tests())
+        .await
+        .unwrap();
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn pending_prompt_payload_has_no_message_text(pool: PgPool) {
+    let app = TestApp::new(pool.clone()).await;
+    app.send_update(common::tg_text(1, 4242, "/start")).await;
+    // No category matches, so the bot stores a pending category prompt.
+    app.send_update(common::tg_text(2, 4242, "zqxj rahasia 18rb"))
+        .await;
+    let payloads: Vec<serde_json::Value> =
+        sqlx::query_scalar("SELECT payload FROM pending_prompts")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    assert_eq!(payloads.len(), 1);
+    assert!(payloads[0]["tx"].get("raw").is_none(), "{}", payloads[0]);
+    assert!(!payloads[0].to_string().contains("18rb"));
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn identity_migration_vacuums_only_when_it_dropped_columns(pool: PgPool) {
+    let crypto = Crypto::for_tests();
+    let first = identity_migration::run(&pool, &crypto).await.unwrap();
+    assert!(first.ran && first.vacuumed);
+    let second = identity_migration::run(&pool, &crypto).await.unwrap();
+    assert!(!second.ran && !second.vacuumed);
 }

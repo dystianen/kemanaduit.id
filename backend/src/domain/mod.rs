@@ -2,6 +2,7 @@ pub mod categories;
 pub mod groups;
 pub mod identity_migration;
 pub mod invites;
+pub mod key_check;
 pub mod maintenance;
 pub mod period;
 pub mod prompts;

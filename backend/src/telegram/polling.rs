@@ -19,9 +19,25 @@ pub async fn run(state: AppState, api: HttpBotApi) {
                 }
             }
             Err(e) => {
-                tracing::error!("getUpdates failed: {e:#}");
+                log_get_updates_error(&e);
                 tokio::time::sleep(Duration::from_secs(3)).await;
             }
         }
+    }
+}
+
+/// Never logs serde text: it can quote user-supplied values from the update.
+fn log_get_updates_error(e: &anyhow::Error) {
+    match e
+        .chain()
+        .find_map(|c| c.downcast_ref::<serde_json::Error>())
+    {
+        Some(se) => tracing::error!(
+            category = ?se.classify(),
+            line = se.line(),
+            column = se.column(),
+            "getUpdates failed: unparseable response"
+        ),
+        None => tracing::error!("getUpdates failed: {e:#}"),
     }
 }

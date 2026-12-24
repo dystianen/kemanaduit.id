@@ -42,7 +42,7 @@ async fn update_rows(pool: &PgPool) -> i64 {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn webhook_rejects_bad_secret_401(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     let body = start_update(1, "private").to_string();
     assert_eq!(post(&app, None, &body).await, StatusCode::UNAUTHORIZED);
     assert_eq!(
@@ -54,14 +54,14 @@ async fn webhook_rejects_bad_secret_401(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn garbage_body_with_good_secret_is_200(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     assert_eq!(post(&app, Some(SECRET), "not json").await, StatusCode::OK);
     assert_eq!(update_rows(&pool).await, 0);
 }
 
 #[sqlx::test(migrations = "./migrations")]
 async fn duplicate_update_recorded_once(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     let body = start_update(7, "private").to_string();
     assert_eq!(post(&app, Some(SECRET), &body).await, StatusCode::OK);
     assert_eq!(post(&app, Some(SECRET), &body).await, StatusCode::OK);
@@ -70,7 +70,7 @@ async fn duplicate_update_recorded_once(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn duplicate_update_processed_once(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     let body = start_update(8, "private").to_string();
     assert_eq!(post(&app, Some(SECRET), &body).await, StatusCode::OK);
     assert_eq!(post(&app, Some(SECRET), &body).await, StatusCode::OK);
@@ -84,7 +84,7 @@ async fn duplicate_update_processed_once(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn group_chat_ignored(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     let body = start_update(9, "group").to_string();
     assert_eq!(post(&app, Some(SECRET), &body).await, StatusCode::OK);
     assert!(app.bot.take().is_empty());
@@ -92,7 +92,7 @@ async fn group_chat_ignored(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn dedup_insert_failure_is_500_so_telegram_retries(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     sqlx::query("DROP TABLE tg_updates")
         .execute(&pool)
         .await
@@ -107,7 +107,7 @@ async fn dedup_insert_failure_is_500_so_telegram_retries(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn processing_error_after_dedup_is_200(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     // Breaks the handler (user upsert) but not the dedup insert.
     sqlx::query("DROP TABLE group_members, groups, users CASCADE")
         .execute(&pool)

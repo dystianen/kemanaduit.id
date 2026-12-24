@@ -60,7 +60,7 @@ fn valid_payload(auth_date: i64) -> Value {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn telegram_login_creates_user_and_sets_cookie(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::new(pool).await;
     let (status, headers, body) = app
         .request_full(
             Method::POST,
@@ -101,7 +101,7 @@ async fn telegram_login_creates_user_and_sets_cookie(pool: PgPool) {
 async fn cookie_is_secure_when_configured(pool: PgPool) {
     let mut config = Config::for_tests("postgres://unused");
     config.cookie_secure = true;
-    let app = TestApp::with_config(pool, config);
+    let app = TestApp::with_config(pool, config).await;
     let (status, headers, _) = app
         .request_full(
             Method::POST,
@@ -117,7 +117,7 @@ async fn cookie_is_secure_when_configured(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn telegram_login_bad_hash_401(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::new(pool).await;
     let mut payload = valid_payload(now());
     payload["first_name"] = json!("Eve");
     let (status, headers, body) = app
@@ -151,7 +151,7 @@ async fn telegram_login_bad_hash_401(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn telegram_login_expired_or_future_401(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::new(pool).await;
     for date in [now() - 2 * 86400, now() + 3600] {
         let (status, _) = app
             .request(
@@ -167,7 +167,7 @@ async fn telegram_login_expired_or_future_401(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn telegram_login_rejects_malformed_payload_401(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::new(pool).await;
     for payload in [
         json!({}),
         json!({"id": 1, "first_name": "A", "auth_date": now()}),
@@ -183,7 +183,7 @@ async fn telegram_login_rejects_malformed_payload_401(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn me_requires_session_401(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::new(pool).await;
     let (status, body) = app.request(Method::GET, "/api/me", None, None).await;
     assert_eq!(status, StatusCode::UNAUTHORIZED);
     assert_eq!(body["error"], "unauthorized");
@@ -195,7 +195,7 @@ async fn me_requires_session_401(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn expired_session_401(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     let (_, cookie) = app.login(1, "Ani").await;
     let (status, _) = app
         .request(Method::GET, "/api/me", None, Some(&cookie))
@@ -213,7 +213,7 @@ async fn expired_session_401(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn session_stores_only_hash(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     let (_, cookie) = app.login(1, "Ani").await;
     let token = cookie.strip_prefix("ct_session=").unwrap();
     let stored: String = sqlx::query_scalar("SELECT token_hash FROM sessions")
@@ -226,7 +226,7 @@ async fn session_stores_only_hash(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn logout_deletes_session_and_clears_cookie(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::new(pool).await;
     let (_, cookie) = app.login(1, "Ani").await;
     let (status, headers, _) = app
         .request_full(Method::POST, "/api/auth/logout", None, Some(&cookie))
@@ -243,7 +243,7 @@ async fn logout_deletes_session_and_clears_cookie(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn magic_link_single_use(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     let (user, _) = app.login(1, "Ani").await;
     let token = sessions::create_magic_link(&pool, user.id).await.unwrap();
 
@@ -277,7 +277,7 @@ async fn magic_link_single_use(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn magic_link_expired_or_unknown_401(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     let (user, _) = app.login(1, "Ani").await;
     let token = sessions::create_magic_link(&pool, user.id).await.unwrap();
     sqlx::query("UPDATE magic_links SET expires_at = now() - interval '1 second'")
@@ -299,7 +299,7 @@ async fn magic_link_expired_or_unknown_401(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn magic_link_concurrent_use_only_one_wins(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     let (user, _) = app.login(1, "Ani").await;
     let token = sessions::create_magic_link(&pool, user.id).await.unwrap();
     let (a, b) = tokio::join!(
@@ -311,7 +311,7 @@ async fn magic_link_concurrent_use_only_one_wins(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn dev_login_works_when_enabled(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::new(pool).await;
     let (status, headers, body) = app
         .request_full(
             Method::POST,
@@ -329,7 +329,7 @@ async fn dev_login_works_when_enabled(pool: PgPool) {
 async fn dev_login_disabled_404(pool: PgPool) {
     let mut config = Config::for_tests("postgres://unused");
     config.dev_login = false;
-    let app = TestApp::with_config(pool.clone(), config);
+    let app = TestApp::with_config(pool.clone(), config).await;
     let (status, headers, _) = app
         .request_full(
             Method::POST,
@@ -349,7 +349,7 @@ async fn dev_login_disabled_404(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn config_endpoint_is_public(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::new(pool).await;
     let (status, body) = app.request(Method::GET, "/api/config", None, None).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body, json!({"bot_username": "test_bot", "dev_login": true}));
@@ -357,7 +357,7 @@ async fn config_endpoint_is_public(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn mutation_requires_json_415(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::new(pool).await;
     let (_, cookie) = app.login(1, "Ani").await;
     let cases = [
         (Method::PATCH, "/api/me", Some("text/plain"), "{}"),
@@ -402,7 +402,7 @@ async fn mutation_requires_json_415(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn patch_me_updates_period_start_day(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::new(pool).await;
     let (_, cookie) = app.login(1, "Ani").await;
     let (status, body) = app
         .request(
@@ -449,7 +449,7 @@ async fn patch_me_updates_period_start_day(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn switch_active_group_non_member_404(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::new(pool).await;
     let (_, cookie) = app.login(1, "Ani").await;
     let (_, other_cookie) = app.login(2, "Budi").await;
     let (_, shared) = app
@@ -490,7 +490,7 @@ async fn switch_active_group_non_member_404(pool: PgPool) {
 async fn dev_login_disabled_404_for_any_request_shape(pool: PgPool) {
     let mut config = Config::for_tests("postgres://unused");
     config.dev_login = false;
-    let app = TestApp::with_config(pool, config);
+    let app = TestApp::with_config(pool, config).await;
     for (body, ct) in [
         ("{not json", Some("application/json")),
         ("{}", Some("application/json")),
@@ -507,7 +507,7 @@ async fn dev_login_disabled_404_for_any_request_shape(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn dev_login_blank_name_422(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     let (status, body) = app
         .request(
             Method::POST,
@@ -527,7 +527,7 @@ async fn dev_login_blank_name_422(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn logout_clears_cookie_even_if_session_delete_fails(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     // Make deleting sessions fail.
     sqlx::query(
         "CREATE FUNCTION fail_delete() RETURNS trigger AS $$ BEGIN RAISE EXCEPTION 'boom'; END; $$ LANGUAGE plpgsql",

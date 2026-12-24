@@ -1,3 +1,5 @@
+mod common;
+
 use std::collections::HashSet;
 
 use cash_tracker::domain::groups::{self, GroupSummary};
@@ -48,6 +50,7 @@ async fn shared_group(pool: &PgPool) -> (User, User, User, GroupSummary) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn new_telegram_user_gets_personal_group_and_seed(pool: PgPool) {
+    common::identity_schema(&pool).await;
     let (user, created) = users::upsert_from_telegram(
         &pool,
         &cash_tracker::crypto::Crypto::for_tests(),
@@ -85,6 +88,7 @@ async fn new_telegram_user_gets_personal_group_and_seed(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn upsert_is_idempotent(pool: PgPool) {
+    common::identity_schema(&pool).await;
     let (u1, c1) = users::upsert_from_telegram(
         &pool,
         &cash_tracker::crypto::Crypto::for_tests(),
@@ -133,6 +137,7 @@ fn seed_keywords_unique() {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn display_name_combines_and_truncates(pool: PgPool) {
+    common::identity_schema(&pool).await;
     let mut i = ident(5, "Budi");
     i.last_name = Some("Santoso".into());
     let (u, _) = users::upsert_from_telegram(&pool, &cash_tracker::crypto::Crypto::for_tests(), &i)
@@ -150,6 +155,7 @@ async fn display_name_combines_and_truncates(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn member_cannot_remove_other(pool: PgPool) {
+    common::identity_schema(&pool).await;
     let (_a, b, c, g) = shared_group(&pool).await;
     let r = groups::remove_member(&pool, g.id, b.id, c.id).await;
     assert!(matches!(r, Err(AppError::Forbidden)));
@@ -157,6 +163,7 @@ async fn member_cannot_remove_other(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn owner_cannot_leave(pool: PgPool) {
+    common::identity_schema(&pool).await;
     let (a, _b, _c, g) = shared_group(&pool).await;
     let r = groups::remove_member(&pool, g.id, a.id, a.id).await;
     match r {
@@ -169,6 +176,7 @@ async fn owner_cannot_leave(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn owner_can_remove_member_and_member_can_leave(pool: PgPool) {
+    common::identity_schema(&pool).await;
     let (a, b, c, g) = shared_group(&pool).await;
     groups::remove_member(&pool, g.id, a.id, b.id)
         .await
@@ -186,6 +194,7 @@ async fn owner_can_remove_member_and_member_can_leave(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn leaving_resets_active_group(pool: PgPool) {
+    common::identity_schema(&pool).await;
     let (_a, b, _c, g) = shared_group(&pool).await;
     users::set_active_group(&pool, b.id, g.id).await.unwrap();
     assert_eq!(
@@ -211,6 +220,7 @@ async fn leaving_resets_active_group(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn set_active_group_non_member(pool: PgPool) {
+    common::identity_schema(&pool).await;
     let a = mk_user(&pool, 1, "Anto").await;
     let b = mk_user(&pool, 2, "Budi").await;
     let r = users::set_active_group(&pool, b.id, a.active_group_id).await;
@@ -219,6 +229,7 @@ async fn set_active_group_non_member(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn profile_validation(pool: PgPool) {
+    common::identity_schema(&pool).await;
     let a = mk_user(&pool, 1, "Anto").await;
     let r = users::update_profile(
         &pool,
@@ -272,6 +283,7 @@ async fn profile_validation(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn group_listing_order_and_authz(pool: PgPool) {
+    common::identity_schema(&pool).await;
     let a = mk_user(&pool, 1, "Anto").await;
     let b = mk_user(&pool, 2, "Budi").await;
     let g1 = groups::create_shared(&pool, a.id, "Zeta").await.unwrap();

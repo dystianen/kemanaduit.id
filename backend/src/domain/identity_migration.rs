@@ -10,6 +10,8 @@ use crate::crypto::Crypto;
 pub struct MigrationStats {
     /// False when the plaintext columns were already gone (no-op run).
     pub ran: bool,
+    /// `VACUUM FULL` rewrote the tables so dropped plaintext leaves the heap.
+    pub vacuumed: bool,
     pub users: u64,
     pub invites: u64,
 }
@@ -47,6 +49,10 @@ pub async fn run(pool: &PgPool, crypto: &Crypto) -> anyhow::Result<MigrationStat
     if !users_plain && !invites_plain {
         return Ok(MigrationStats::default());
     }
+    // Do not hang startup forever behind a long-running transaction.
+    sqlx::query("SET LOCAL lock_timeout = '30s'")
+        .execute(&mut *tx)
+        .await?;
     // Block concurrent writers (e.g. an old binary still running) and other
     // migrators, then re-check under the lock.
     sqlx::query("LOCK TABLE users, group_invites IN ACCESS EXCLUSIVE MODE")
@@ -115,5 +121,13 @@ pub async fn run(pool: &PgPool, crypto: &Crypto) -> anyhow::Result<MigrationStat
     }
 
     tx.commit().await?;
+    if stats.ran {
+        // Dropped columns stay in the heap until the table is rewritten; the
+        // nulled raw_text (migration 0003) too. Must run outside a transaction.
+        sqlx::raw_sql("VACUUM FULL users, group_invites, transactions")
+            .execute(pool)
+            .await?;
+        stats.vacuumed = true;
+    }
     Ok(stats)
 }

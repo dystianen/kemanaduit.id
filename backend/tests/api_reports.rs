@@ -59,7 +59,7 @@ async fn get(app: &TestApp, cookie: &str, path: &str) -> (StatusCode, Value) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn daily_fills_empty_days(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     let (user, cookie) = app.login(1, "Anto").await;
     let gid = user.active_group_id;
     insert_tx(
@@ -126,7 +126,7 @@ async fn daily_fills_empty_days(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn overview_numbers(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     let (user, cookie) = app.login(1, "Anto").await;
     let gid = user.active_group_id;
     insert_tx(
@@ -194,7 +194,7 @@ async fn overview_numbers(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn summary_groups_null_category(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     let (user, cookie) = app.login(1, "Anto").await;
     let gid = user.active_group_id;
     let cat = category_id(&pool, gid, "expense").await;
@@ -267,7 +267,7 @@ async fn summary_groups_null_category(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn missing_range_422(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::new(pool).await;
     let (user, cookie) = app.login(1, "Anto").await;
     let gid = user.active_group_id;
     for path in [
@@ -283,7 +283,7 @@ async fn missing_range_422(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn invalid_range_422(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::new(pool).await;
     let (user, cookie) = app.login(1, "Anto").await;
     let gid = user.active_group_id;
     for path in [
@@ -310,7 +310,7 @@ async fn invalid_range_422(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn non_member_404(pool: PgPool) {
-    let app = TestApp::new(pool);
+    let app = TestApp::new(pool).await;
     let (a, _) = app.login(1, "Anto").await;
     let (_, cookie_b) = app.login(2, "Budi").await;
     let gid = a.active_group_id;
@@ -326,7 +326,7 @@ async fn non_member_404(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn recent_is_five_newest_first(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     let (user, cookie) = app.login(1, "Anto").await;
     let gid = user.active_group_id;
     for (i, date) in [
@@ -380,7 +380,7 @@ async fn recent_is_five_newest_first(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn other_group_data_is_isolated(pool: PgPool) {
-    let app = TestApp::new(pool.clone());
+    let app = TestApp::new(pool.clone()).await;
     let (a, cookie_a) = app.login(1, "Anto").await;
     let (b, _) = app.login(2, "Budi").await;
     let (ga, gb) = (a.active_group_id, b.active_group_id);

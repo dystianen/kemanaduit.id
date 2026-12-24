@@ -12,7 +12,7 @@ use cash_tracker::{
     config::Config,
     crypto::Crypto,
     domain::{
-        sessions,
+        identity_migration, sessions,
         users::{self, TelegramIdentity, User},
     },
     state::AppState,
@@ -32,11 +32,13 @@ pub struct TestApp {
 }
 
 impl TestApp {
-    pub fn new(pool: PgPool) -> TestApp {
-        Self::with_config(pool, Config::for_tests("postgres://unused"))
+    pub async fn new(pool: PgPool) -> TestApp {
+        Self::with_config(pool, Config::for_tests("postgres://unused")).await
     }
 
-    pub fn with_config(pool: PgPool, config: Config) -> TestApp {
+    /// Also brings the schema to its production shape (see [`identity_schema`]).
+    pub async fn with_config(pool: PgPool, config: Config) -> TestApp {
+        identity_schema(&pool).await;
         let bot = Arc::new(RecordingBotApi::default());
         let now = Arc::new(Mutex::new(Utc::now()));
         let clock_now = now.clone();
@@ -173,6 +175,15 @@ impl TestApp {
             .expect("create session");
         (user, format!("ct_session={token}"))
     }
+}
+
+/// `#[sqlx::test]` applies only the SQL migrations; run the startup identity
+/// migration too so tests use the production schema (plaintext columns
+/// dropped). A no-op when already applied.
+pub async fn identity_schema(pool: &PgPool) {
+    identity_migration::run(pool, &Crypto::for_tests())
+        .await
+        .expect("identity migration");
 }
 
 /// A text message without a `date` (0), so the bot falls back to its clock.

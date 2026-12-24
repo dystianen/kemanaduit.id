@@ -73,7 +73,7 @@ fn compute(num: &str, suffix: Option<&str>) -> Option<i64> {
                 let scale = 10i128.checked_pow(frac_len)?;
                 let scaled = int.checked_mul(scale)?.checked_add(frac)?;
                 let total = scaled.checked_mul(mult)?;
-                (total + scale / 2) / scale
+                total.checked_add(scale / 2)? / scale
             } else {
                 digits_only(&strip_seps(num))?.checked_mul(mult)?
             }
@@ -134,7 +134,7 @@ pub fn extract_amount(line: &str) -> Option<(i64, String)> {
         };
         let mut start = whole.start();
         let mut has_prefix = caps.get(1).is_some();
-        // "grup 5rb": "rp" di tengah kata bukan prefix rupiah.
+        // "warp 5rb": "rp" di tengah kata bukan prefix rupiah.
         if has_prefix
             && line[..start]
                 .chars()
@@ -219,6 +219,23 @@ mod tests {
             extract_amount("jual lemari 1,5jt"),
             Some((1_500_000, "jual lemari".into()))
         );
-        assert_eq!(extract_amount("grup 5rb"), Some((5_000, "grup".into())));
+        assert_eq!(extract_amount("warp 5rb"), Some((5_000, "warp".into())));
+        assert_eq!(extract_amount("kopi Rp5000"), Some((5_000, "kopi".into())));
+    }
+
+    #[test]
+    fn edge_cases() {
+        assert_eq!(
+            parse_amount_token("17014118346046923173168730371588.4105k"),
+            None
+        );
+        assert_eq!(parse_amount_token("1,25rb"), Some(1_250));
+        assert_eq!(parse_amount_token("1,5"), Some(1));
+        assert_eq!(parse_amount_token("1.5"), None);
+        assert_eq!(extract_amount("2rb 3rb"), Some((3_000, "2rb".into())));
+        assert_eq!(
+            extract_amount("kopi 36000 0"),
+            Some((36_000, "kopi 0".into()))
+        );
     }
 }

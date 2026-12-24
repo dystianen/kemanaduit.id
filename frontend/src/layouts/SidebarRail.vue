@@ -120,7 +120,7 @@ const itemClass = (name: string) => [
 }
 
 .rail-tip {
-  @apply glass-strong pointer-events-none absolute top-1/2 left-full ml-4 -translate-x-1 -translate-y-1/2 rounded-full bg-bg/80 px-3 py-1.5 text-[13px] font-medium whitespace-nowrap text-fg opacity-0 transition duration-(--duration-fast) ease-out;
+  @apply surface-raised pointer-events-none absolute top-1/2 left-full ml-4 -translate-x-1 -translate-y-1/2 rounded-full px-3 py-1.5 text-[13px] font-medium whitespace-nowrap text-fg opacity-0 transition duration-(--duration-fast) ease-out;
 }
 .rail-item:hover .rail-tip,
 .rail-item:focus-visible .rail-tip {

@@ -32,7 +32,7 @@ function pin(el: Element) {
         :key="item.id"
         data-toast
         :role="item.tone === 'error' ? 'alert' : 'status'"
-        class="glass-strong pointer-events-auto flex w-full max-w-sm items-center gap-3 rounded-inner py-2 pr-2 pl-4"
+        class="surface-raised pointer-events-auto flex w-full max-w-sm items-center gap-3 rounded-inner py-2 pr-2 pl-4"
       >
         <component
           :is="icons[item.tone]"

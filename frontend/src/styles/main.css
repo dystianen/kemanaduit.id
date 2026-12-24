@@ -24,6 +24,8 @@
   --color-glass-strong: rgb(255 255 255 / 0.1);
   --color-glass-border: rgb(255 255 255 / 0.08);
   --color-glass-fallback: rgb(36 36 38 / 0.95);
+  /* Solid surface for floating layers (toasts, menus, dialogs) that sit over content. */
+  --color-surface-raised: #232326;
   --color-fg: #f4f4f2;
   --color-fg-muted: rgb(244 244 242 / 0.64);
   /* 0.6 (not 0.52) keeps >= 4.5:1 on stacked glass (glass-strong + glass) over the bg. */
@@ -98,6 +100,17 @@
   background-color: var(--color-glass-strong);
   border: 1px solid var(--color-glass-border);
   box-shadow: var(--shadow-glass);
+}
+/*
+ * Floating layers (toasts, dropdown menus, dialogs, tooltips) sit over content, not over the
+ * backdrop photo, so they must be opaque to stay readable.
+ */
+@utility surface-raised {
+  background-color: var(--color-surface-raised);
+  border: 1px solid var(--color-glass-border);
+  box-shadow:
+    0 16px 40px color-mix(in srgb, var(--color-black) 55%, transparent),
+    0 2px 8px color-mix(in srgb, var(--color-black) 35%, transparent);
 }
 
 /* First paint of a page: children rise in, 40 ms apart (capped at 6). Runs once on insert. */

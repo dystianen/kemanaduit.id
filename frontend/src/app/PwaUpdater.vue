@@ -42,7 +42,7 @@ function reload() {
       v-if="needRefresh"
       role="status"
       aria-live="polite"
-      class="glass-strong fixed inset-x-4 bottom-[calc(6.5rem+env(safe-area-inset-bottom))] z-[60] mx-auto flex max-w-sm items-center gap-3 rounded-inner py-2 pr-2 pl-4 md:top-auto md:right-6 md:bottom-6 md:left-auto md:mx-0 md:w-96 md:max-w-none"
+      class="surface-raised fixed inset-x-4 bottom-[calc(6.5rem+env(safe-area-inset-bottom))] z-[60] mx-auto flex max-w-sm items-center gap-3 rounded-inner py-2 pr-2 pl-4 md:top-auto md:right-6 md:bottom-6 md:left-auto md:mx-0 md:w-96 md:max-w-none"
       data-test="pwa-update"
     >
       <RefreshCw class="shrink-0 text-accent" :size="20" :stroke-width="1.75" aria-hidden="true" />

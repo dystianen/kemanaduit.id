@@ -129,7 +129,7 @@ async function select(id: number) {
         ref="menu"
         role="menu"
         :aria-label="t('groups.pick')"
-        class="glass-strong absolute top-full left-0 z-40 mt-2 w-[min(18rem,calc(100vw-2rem))] origin-top-left rounded-inner bg-bg/80 p-1.5 md:right-0 md:left-auto md:origin-top-right"
+        class="surface-raised absolute top-full left-0 z-40 mt-2 w-[min(18rem,calc(100vw-2rem))] origin-top-left rounded-inner bg-bg/80 p-1.5 md:right-0 md:left-auto md:origin-top-right"
         @keydown="onMenuKey"
       >
         <button

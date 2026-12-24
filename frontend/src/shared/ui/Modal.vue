@@ -120,7 +120,7 @@ const duration = () => ({ enter: motionMs(360), leave: motionMs(240) })
           :aria-describedby="description ? descId : undefined"
           tabindex="-1"
           :class="[
-            'modal-panel glass-strong relative flex max-h-[min(92dvh,calc(100dvh-env(safe-area-inset-top)-0.5rem))] w-full flex-col rounded-t-card outline-none md:rounded-card',
+            'modal-panel surface-raised relative flex max-h-[min(92dvh,calc(100dvh-env(safe-area-inset-top)-0.5rem))] w-full flex-col rounded-t-card outline-none md:rounded-card',
             widths[size],
           ]"
         >

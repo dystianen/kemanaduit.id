@@ -7,7 +7,7 @@ use crate::domain::{categories::Category, types::TxKind};
 pub fn tx_actions(tx_id: i64) -> Keyboard {
     vec![vec![
         InlineButton::Callback {
-            text: "✏️ Kategori".into(),
+            text: "✏️ Ganti kategori".into(),
             data: Callback::TxPickCategory(tx_id).encode(),
         },
         InlineButton::Callback {
@@ -52,7 +52,7 @@ pub fn url_button_allowed(url: &str) -> bool {
 
 pub fn dashboard_button(url: &str) -> Keyboard {
     vec![vec![InlineButton::Url {
-        text: "Buka Dashboard".into(),
+        text: "Buka dashboard".into(),
         url: url.to_string(),
     }]]
 }

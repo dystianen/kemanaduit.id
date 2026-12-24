@@ -22,15 +22,15 @@ async fn start_creates_account_with_dashboard_button(pool: PgPool) {
     assert_eq!(sent.len(), 1);
     assert!(sent[0]
         .text
-        .starts_with("Halo Tester! 👋 Akunmu sudah dibuat."));
+        .starts_with("Halo, Tester! 👋\nSelamat datang di Northstar."));
     // Local PUBLIC_URL: Telegram rejects localhost URL buttons, so the link is in the text.
     assert!(sent[0].kb.is_none());
     assert!(sent[0]
         .text
-        .contains("Buka dashboard: http://localhost:5173/auth/magic?token="));
+        .contains("Link masuk dashboard (berlaku 10 menit, sekali pakai):\nhttp://localhost:5173/auth/magic?token="));
     app.send_update(tg_text(2, TG, "/start")).await;
     let sent = app.bot.take();
-    assert!(sent[0].text.starts_with("Halo lagi, Tester!"));
+    assert!(sent[0].text.starts_with("Halo lagi, Tester! 👋"));
 }
 
 #[sqlx::test(migrations = "./migrations")]
@@ -43,7 +43,7 @@ async fn start_with_public_https_url_uses_button(pool: PgPool) {
     let kb = sent[0].kb.clone().expect("keyboard");
     match &kb[0][0] {
         InlineButton::Url { text, url } => {
-            assert_eq!(text, "Buka Dashboard");
+            assert_eq!(text, "Buka dashboard");
             assert!(url.starts_with("https://northstar.example.com/auth/magic?token="));
         }
         other => panic!("unexpected button {other:?}"),
@@ -60,11 +60,9 @@ async fn record_two_items_single_reply(pool: PgPool) {
         .await;
     let sent = app.bot.take();
     assert_eq!(sent.len(), 1);
-    assert!(sent[0].text.contains("✅ 2 transaksi dicatat"));
+    assert!(sent[0].text.contains("✅ 2 transaksi tercatat"));
     assert!(sent[0].text.contains("Rp18.000"));
-    assert!(sent[0]
-        .text
-        .contains("Total pengeluaran hari ini: Rp23.000"));
+    assert!(sent[0].text.contains("Pengeluaran hari ini: Rp23.000"));
     let n: i64 = sqlx::query_scalar("SELECT count(*) FROM transactions WHERE source = 'telegram'")
         .fetch_one(&pool)
         .await
@@ -111,7 +109,9 @@ async fn no_amount_help_reply(pool: PgPool) {
     app.bot.take();
     app.send_update(tg_text(2, TG, "halo apa kabar")).await;
     let sent = app.bot.take();
-    assert!(sent[0].text.starts_with("Aku belum nangkep nominalnya 🤔"));
+    assert!(sent[0]
+        .text
+        .starts_with("Aku belum menemukan nominalnya 🤔"));
     assert_eq!(tx_count(&pool).await, 0);
 }
 
@@ -120,7 +120,10 @@ async fn unknown_user_text_asks_start(pool: PgPool) {
     let app = TestApp::new(pool.clone());
     app.send_update(tg_text(1, TG, "kopi 18rb")).await;
     let sent = app.bot.take();
-    assert_eq!(sent[0].text, "Ketik /start dulu untuk membuat akun.");
+    assert_eq!(
+        sent[0].text,
+        "Halo! Ketik /start dulu supaya akunmu dibuat."
+    );
     assert_eq!(tx_count(&pool).await, 0);
 }
 
@@ -136,10 +139,12 @@ async fn help_and_dashboard_and_unknown_command(pool: PgPool) {
     assert_eq!(app.bot.take()[0].text, help);
     app.send_update(tg_text(4, TG, "/dashboard")).await;
     let sent = app.bot.take();
-    assert!(sent[0].text.starts_with("Link login berlaku 10 menit."));
     assert!(sent[0]
         .text
-        .contains("Buka dashboard: http://localhost:5173/auth/magic?token="));
+        .starts_with("Ini link untuk membuka dashboard kamu."));
+    assert!(sent[0]
+        .text
+        .contains("Link masuk dashboard (berlaku 10 menit, sekali pakai):\nhttp://localhost:5173/auth/magic?token="));
     assert!(sent[0].kb.is_none());
 }
 
@@ -164,7 +169,7 @@ async fn callback_delete(pool: PgPool) {
     let sent = app.bot.take();
     assert!(sent.iter().any(|s| s.kind == SentKind::Edit
         && s.message_id == 77
-        && s.text.starts_with("🗑 Dihapus")));
+        && s.text.starts_with("🗑 Transaksi dihapus")));
     assert!(sent.iter().any(|s| s.kind == SentKind::Answer));
     assert_eq!(tx_count(&pool).await, 1);
 }
@@ -334,7 +339,7 @@ async fn ts_with_other_group_category_is_invalid(pool: PgPool) {
     assert!(sent.iter().all(|s| s.kind != SentKind::Edit));
     assert!(sent
         .iter()
-        .any(|s| s.kind == SentKind::Answer && s.text == "Kategori tidak valid"));
+        .any(|s| s.kind == SentKind::Answer && s.text == "Kategori itu tidak bisa dipakai"));
     let after: Option<i64> =
         sqlx::query_scalar("SELECT category_id FROM transactions WHERE id = $1")
             .bind(tx_id)
@@ -358,7 +363,8 @@ async fn tc_with_no_categories_answers_without_edit(pool: PgPool) {
     assert!(sent.iter().all(|s| s.kind != SentKind::Edit));
     assert!(sent
         .iter()
-        .any(|s| s.kind == SentKind::Answer && s.text == "Belum ada kategori untuk jenis ini"));
+        .any(|s| s.kind == SentKind::Answer
+            && s.text == "Belum ada kategori untuk jenis transaksi ini"));
 }
 
 #[sqlx::test(migrations = "./migrations")]
@@ -390,7 +396,7 @@ async fn items_without_amount_are_listed_as_skipped(pool: PgPool) {
     assert!(
         sent[0]
             .text
-            .ends_with("\nDilewati (tanpa nominal): parkir, tisu"),
+            .ends_with("\n\n⚠️ Belum dicatat karena tidak ada nominal: parkir, tisu"),
         "{}",
         sent[0].text
     );
@@ -420,7 +426,9 @@ async fn recorded_in_shared_group_names_the_group(pool: PgPool) {
     let sent = app.bot.take();
     assert!(sent[0].text.starts_with("✅ "));
     assert!(
-        sent[0].text.ends_with("\n📁 Grup: Rumah"),
+        sent[0]
+            .text
+            .starts_with("✅ Pengeluaran tercatat\n📁 Dicatat di grup Rumah\n\n"),
         "{}",
         sent[0].text
     );

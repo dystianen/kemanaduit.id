@@ -57,7 +57,7 @@ async fn saldo_lists_wallets(pool: PgPool) {
         .unwrap();
     assert_eq!(
         sent[0].text,
-        format!("💼 Saldo {gname}\n• Tunai: Rp82.000\nTotal: Rp82.000")
+        format!("👛 Saldo kantong ({gname})\n\nTunai: Rp82.000\n\nTotal: Rp82.000")
     );
 }
 
@@ -74,24 +74,26 @@ async fn bulan_summary_with_top_categories(pool: PgPool) {
     let sent = app.bot.take();
     assert_eq!(
         sent[0].text,
-        "📊 Bulan ini (01 Des–31 Des)\nPemasukan: Rp1.000.000\nPengeluaran: Rp68.000\nSelisih: Rp932.000\nTerbesar:\n1. 🚗 Transportasi Rp50.000\n2. 🍜 Makanan & Minuman Rp18.000"
+        "📊 Ringkasan bulan ini\n01 Des–31 Des\n\nPemasukan: Rp1.000.000\nPengeluaran: Rp68.000\nSelisih: +Rp932.000\n\nPengeluaran terbesar\n1. 🚗 Transportasi: Rp50.000\n2. 🍜 Makanan & Minuman: Rp18.000"
     );
 
     app.send_update(tg_text(5, TG, "/hari")).await;
     let sent = app.bot.take();
-    assert!(sent[0].text.starts_with("📊 Hari ini (15 Des)\n"));
+    assert!(sent[0].text.starts_with("📊 Ringkasan hari ini\n15 Des\n"));
 
     app.send_update(tg_text(6, TG, "/minggu")).await;
     let sent = app.bot.take();
-    assert!(sent[0].text.starts_with("📊 Minggu ini (14 Des–20 Des)\n"));
+    assert!(sent[0]
+        .text
+        .starts_with("📊 Ringkasan minggu ini\n14 Des–20 Des\n"));
 
-    // Empty period: no "Terbesar" section.
+    // Empty period: no "Pengeluaran terbesar" section.
     app.set_now(Utc.with_ymd_and_hms(2027, 3, 15, 5, 0, 0).unwrap());
     app.send_update(tg_text(7, TG, "/bulan")).await;
     let sent = app.bot.take();
     assert_eq!(
         sent[0].text,
-        "📊 Bulan ini (01 Mar–31 Mar)\nPemasukan: Rp0\nPengeluaran: Rp0\nSelisih: Rp0"
+        "📊 Ringkasan bulan ini\n01 Mar–31 Mar\n\nBelum ada transaksi di periode ini."
     );
 }
 
@@ -118,7 +120,9 @@ async fn undo_deletes_latest_own_tx(pool: PgPool) {
 
     app.send_update(tg_text(3, TG, "/undo")).await;
     let sent = app.bot.take();
-    assert!(sent[0].text.starts_with("↩️ Dibatalkan: "));
+    assert!(sent[0]
+        .text
+        .starts_with("↩️ Transaksi terakhir dibatalkan\n"));
     assert!(sent[0].text.contains("Rp18.000"));
     assert_eq!(tx_count(&pool).await, 1);
     let remaining: i64 = sqlx::query_scalar("SELECT amount FROM transactions")
@@ -129,7 +133,7 @@ async fn undo_deletes_latest_own_tx(pool: PgPool) {
 
     app.send_update(tg_text(4, TG, "/undo")).await;
     let sent = app.bot.take();
-    assert_eq!(sent[0].text, "Belum ada transaksi untuk dibatalkan.");
+    assert_eq!(sent[0].text, "Belum ada transaksi yang bisa dibatalkan.");
     assert_eq!(tx_count(&pool).await, 1);
 }
 
@@ -143,13 +147,16 @@ async fn hapus_by_id_and_unknown_id(pool: PgPool) {
 
     app.send_update(tg_text(2, TG, "/hapus zzzzz")).await;
     let sent = app.bot.take();
-    assert_eq!(sent[0].text, "Transaksi #zzzzz tidak ditemukan.");
+    assert_eq!(
+        sent[0].text,
+        "Transaksi dengan kode ZZZZZ tidak ditemukan. Cek kodenya di pesan konfirmasi transaksi."
+    );
     assert_eq!(tx_count(&pool).await, 1);
 
     app.send_update(tg_text(3, TG, &format!("/hapus #{}", id.to_uppercase())))
         .await;
     let sent = app.bot.take();
-    assert!(sent[0].text.starts_with("🗑 Dihapus: "));
+    assert!(sent[0].text.starts_with("🗑 Transaksi dihapus\n"));
     assert_eq!(tx_count(&pool).await, 0);
 }
 
@@ -164,7 +171,7 @@ async fn edit_amount_vs_note(pool: PgPool) {
     app.send_update(tg_text(2, TG, &format!("/edit {id} 30rb")))
         .await;
     let sent = app.bot.take();
-    assert!(sent[0].text.starts_with("✏️ Diubah: "));
+    assert!(sent[0].text.starts_with("✏️ Transaksi diperbarui\n"));
     assert!(sent[0].text.contains("Rp30.000"));
     let (amount, note): (i64, String) = sqlx::query_as("SELECT amount, note FROM transactions")
         .fetch_one(&pool)
@@ -176,7 +183,9 @@ async fn edit_amount_vs_note(pool: PgPool) {
     app.send_update(tg_text(3, TG, &format!("/edit {id} kopi susu")))
         .await;
     let sent = app.bot.take();
-    assert!(sent[0].text.starts_with("✏️ Diubah: kopi susu"));
+    assert!(sent[0]
+        .text
+        .starts_with("✏️ Transaksi diperbarui\n🍜 kopi susu"));
     let (amount, note): (i64, String) = sqlx::query_as("SELECT amount, note FROM transactions")
         .fetch_one(&pool)
         .await
@@ -186,7 +195,10 @@ async fn edit_amount_vs_note(pool: PgPool) {
 
     app.send_update(tg_text(4, TG, "/edit nope1 10rb")).await;
     let sent = app.bot.take();
-    assert_eq!(sent[0].text, "Transaksi #nope1 tidak ditemukan.");
+    assert_eq!(
+        sent[0].text,
+        "Transaksi dengan kode NOPE1 tidak ditemukan. Cek kodenya di pesan konfirmasi transaksi."
+    );
 }
 
 #[sqlx::test(migrations = "./migrations")]
@@ -199,7 +211,7 @@ async fn grup_switch_changes_where_next_tx_goes(pool: PgPool) {
     app.send_update(tg_text(1, TG, "/grup")).await;
     let sent = app.bot.take();
     assert_eq!(sent.len(), 1);
-    assert!(sent[0].text.ends_with("\nPilih grup:"));
+    assert!(sent[0].text.ends_with("\nPilih grup tujuan:"));
     let kb = sent[0].kb.clone().expect("keyboard");
     assert_eq!(kb.len(), 2);
     assert!(kb.iter().all(|row| row.len() == 1));
@@ -224,7 +236,7 @@ async fn grup_switch_changes_where_next_tx_goes(pool: PgPool) {
     let sent = app.bot.take();
     assert!(sent
         .iter()
-        .any(|s| s.kind == SentKind::Edit && s.text == "Grup aktif sekarang: Rumah"));
+        .any(|s| s.kind == SentKind::Edit && s.text == "✅ Sekarang mencatat di grup Rumah"));
     assert!(sent
         .iter()
         .any(|s| s.kind == SentKind::Answer && s.text == "Grup diganti"));
@@ -268,11 +280,23 @@ async fn hapus_and_edit_ignore_other_group_tx(pool: PgPool) {
     app.send_update(tg_text(2, TG, &format!("/hapus {id}")))
         .await;
     let sent = app.bot.take();
-    assert_eq!(sent[0].text, format!("Transaksi #{id} tidak ditemukan."));
+    assert_eq!(
+        sent[0].text,
+        format!(
+            "Transaksi dengan kode {} tidak ditemukan. Cek kodenya di pesan konfirmasi transaksi.",
+            id.to_uppercase()
+        )
+    );
     app.send_update(tg_text(3, TG, &format!("/edit {id} 30rb")))
         .await;
     let sent = app.bot.take();
-    assert_eq!(sent[0].text, format!("Transaksi #{id} tidak ditemukan."));
+    assert_eq!(
+        sent[0].text,
+        format!(
+            "Transaksi dengan kode {} tidak ditemukan. Cek kodenya di pesan konfirmasi transaksi.",
+            id.to_uppercase()
+        )
+    );
 
     let (amount, gid): (i64, i64) = sqlx::query_as("SELECT amount, group_id FROM transactions")
         .fetch_one(&pool)

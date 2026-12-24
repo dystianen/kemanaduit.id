@@ -59,7 +59,7 @@ async fn unknown_category_prompts_and_saves_on_pick(pool: PgPool) {
     assert_eq!(sent.len(), 1);
     assert_eq!(
         sent[0].text,
-        "Masuk kategori apa?\nBayar arisan — Rp200.000"
+        "Transaksi ini masuk kategori apa?\n\n🧾 Bayar arisan · Rp200.000\n\nPilih salah satu di bawah 👇"
     );
     let kb = sent[0].kb.clone().expect("keyboard");
     assert!(kb.iter().flatten().count() > 5);
@@ -82,7 +82,12 @@ async fn unknown_category_prompts_and_saves_on_pick(pool: PgPool) {
     assert_eq!(cat, sosial);
     let sent = app.bot.take();
     let edit = sent.iter().find(|s| s.kind == SentKind::Edit).unwrap();
-    assert!(edit.text.contains("Ingat \"arisan\""), "{}", edit.text);
+    assert!(
+        edit.text
+            .contains("Mau aku ingat? Lain kali \"arisan\" otomatis masuk Sosial & Donasi."),
+        "{}",
+        edit.text
+    );
     assert!(edit.text.starts_with("✅ "));
     assert!(prompt_id(&pool, "keyword").await > 0);
     let n: i64 = sqlx::query_scalar("SELECT count(*) FROM pending_prompts WHERE kind='category'")
@@ -136,7 +141,7 @@ async fn learn_keyword_yes_then_auto(pool: PgPool) {
     assert!(edit.text.starts_with("✅ "));
     assert!(edit
         .text
-        .contains("🧠 Oke, \"arisan\" sekarang masuk Sosial & Donasi."));
+        .contains("🧠 Siap! Mulai sekarang \"arisan\" otomatis masuk Sosial & Donasi."));
 
     app.send_update(tg_text(5, TG, "bayar arisan 100rb")).await;
     let sent = app.bot.take();
@@ -183,7 +188,9 @@ async fn learn_keyword_no_does_not_learn(pool: PgPool) {
     assert!(!edit.text.contains("🧠"));
     app.send_update(tg_text(5, TG, "bayar arisan 100rb")).await;
     let sent = app.bot.take();
-    assert!(sent[0].text.starts_with("Masuk kategori apa?"));
+    assert!(sent[0]
+        .text
+        .starts_with("Transaksi ini masuk kategori apa?"));
 }
 
 #[sqlx::test(migrations = "./migrations")]
@@ -195,7 +202,9 @@ async fn mixed_known_and_unknown(pool: PgPool) {
     let sent = app.bot.take();
     assert_eq!(sent.len(), 2);
     assert!(sent[0].text.starts_with("✅ "));
-    assert!(sent[1].text.starts_with("Masuk kategori apa?"));
+    assert!(sent[1]
+        .text
+        .starts_with("Transaksi ini masuk kategori apa?"));
     assert_eq!(tx_count(&pool).await, 1);
     let n: i64 = sqlx::query_scalar("SELECT count(*) FROM pending_prompts")
         .fetch_one(&pool)
@@ -628,9 +637,13 @@ async fn prompt_in_shared_group_names_the_group(pool: PgPool) {
         .unwrap();
     app.send_update(tg_text(2, TG, "bayar arisan 200rb")).await;
     let sent = app.bot.take();
-    assert!(sent[0].text.starts_with("Masuk kategori apa?"));
+    assert!(sent[0]
+        .text
+        .starts_with("Transaksi ini masuk kategori apa?"));
     assert!(
-        sent[0].text.ends_with("\n📁 Grup: Rumah"),
+        sent[0]
+            .text
+            .starts_with("Transaksi ini masuk kategori apa?\n📁 Dicatat di grup Rumah\n\n"),
         "{}",
         sent[0].text
     );

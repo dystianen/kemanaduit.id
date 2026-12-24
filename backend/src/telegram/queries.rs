@@ -40,7 +40,7 @@ fn clean_id(raw: &str) -> &str {
 }
 
 fn not_found(id: &str) -> String {
-    format!("Transaksi #{id} tidak ditemukan.")
+    format::not_found(id)
 }
 
 async fn group_name(state: &AppState, user: &User) -> anyhow::Result<String> {
@@ -59,11 +59,14 @@ pub async fn saldo(state: &AppState, user: &User, chat_id: i64) -> anyhow::Resul
     let list = wallets::list(&state.pool, user.active_group_id)
         .await
         .map_err(app_err)?;
-    let mut lines = vec![format!("💼 Saldo {name}")];
+    let mut lines = vec![format!("👛 Saldo kantong ({name})"), String::new()];
     let mut total: i64 = 0;
     for w in &list {
-        lines.push(format!("• {}: {}", w.name, format_rupiah(w.balance)));
+        lines.push(format!("{}: {}", w.name, format_rupiah(w.balance)));
         total = total.saturating_add(w.balance);
+    }
+    if !list.is_empty() {
+        lines.push(String::new());
     }
     lines.push(format!("Total: {}", format_rupiah(total)));
     state
@@ -85,24 +88,29 @@ pub async fn summary(state: &AppState, user: &User, chat_id: i64, p: Period) -> 
         .await
         .map_err(app_err)?;
     let title = match p {
-        Period::Day => "Hari ini",
-        Period::Week => "Minggu ini",
-        Period::Month | Period::Year => "Bulan ini",
+        Period::Day => "hari ini",
+        Period::Week => "minggu ini",
+        Period::Month | Period::Year => "bulan ini",
     };
-    let mut text = format!(
-        "📊 {title} ({})\nPemasukan: {}\nPengeluaran: {}\nSelisih: {}",
-        date_label(from, to),
+    let mut text = format!("📊 Ringkasan {title}\n{}\n\n", date_label(from, to));
+    if totals.income == 0 && totals.expense == 0 {
+        text.push_str("Belum ada transaksi di periode ini.");
+        state.bot.send_message(chat_id, &text, None).await?;
+        return Ok(());
+    }
+    text.push_str(&format!(
+        "Pemasukan: {}\nPengeluaran: {}\nSelisih: {}",
         format_rupiah(totals.income),
         format_rupiah(totals.expense),
-        format_rupiah(totals.net),
-    );
+        format::signed_rupiah(totals.net),
+    ));
     if !cats.is_empty() {
-        text.push_str("\nTerbesar:");
+        text.push_str("\n\nPengeluaran terbesar");
         let mut top: Vec<_> = cats.iter().collect();
         top.sort_by_key(|c| std::cmp::Reverse(c.total));
         for (i, c) in top.iter().take(3).enumerate() {
             text.push_str(&format!(
-                "\n{}. {} {} {}",
+                "\n{}. {} {}: {}",
                 i + 1,
                 c.icon,
                 c.name,
@@ -120,10 +128,13 @@ pub async fn undo(state: &AppState, user: &User, chat_id: i64) -> anyhow::Result
         .await
         .map_err(app_err)?
     {
-        None => "Belum ada transaksi untuk dibatalkan.".to_string(),
+        None => "Belum ada transaksi yang bisa dibatalkan.".to_string(),
         Some(tx) => match transactions::delete(&state.pool, gid, tx.id).await {
-            Ok(()) => format!("↩️ Dibatalkan: {}", format::tx_line(&tx)),
-            Err(AppError::NotFound) => "Belum ada transaksi untuk dibatalkan.".to_string(),
+            Ok(()) => format!(
+                "↩️ Transaksi terakhir dibatalkan\n{}",
+                format::compact_line(&tx)
+            ),
+            Err(AppError::NotFound) => "Belum ada transaksi yang bisa dibatalkan.".to_string(),
             Err(e) => return Err(app_err(e)),
         },
     };
@@ -147,7 +158,7 @@ pub async fn hapus(
     let text = match find_tx(state, user, raw_id).await? {
         None => not_found(clean_id(raw_id)),
         Some(tx) => match transactions::delete(&state.pool, gid, tx.id).await {
-            Ok(()) => format!("🗑 Dihapus: {}", format::tx_line(&tx)),
+            Ok(()) => format!("🗑 Transaksi dihapus\n{}", format::compact_line(&tx)),
             Err(AppError::NotFound) => not_found(clean_id(raw_id)),
             Err(e) => return Err(app_err(e)),
         },
@@ -181,7 +192,10 @@ pub async fn edit(
             let res: AppResult<TxView> =
                 transactions::update(&state.pool, gid, tx.id, patch, user.id).await;
             match res {
-                Ok(updated) => format!("✏️ Diubah: {}", format::tx_line(&updated)),
+                Ok(updated) => format!(
+                    "✏️ Transaksi diperbarui\n{}",
+                    format::compact_line(&updated)
+                ),
                 Err(AppError::NotFound) => not_found(id),
                 Err(AppError::Validation(msg)) => msg,
                 Err(e) => return Err(app_err(e)),
@@ -201,7 +215,7 @@ pub async fn grup(state: &AppState, user: &User, chat_id: i64) -> anyhow::Result
         .find(|g| g.id == user.active_group_id)
         .map(|g| g.name.as_str())
         .unwrap_or_default();
-    let text = format!("Grup aktif: {active}\nPilih grup:");
+    let text = format!("Kamu sedang mencatat di grup: {active}\nPilih grup tujuan:");
     let kb: Vec<Vec<InlineButton>> = all
         .iter()
         .map(|g| {
@@ -245,7 +259,7 @@ pub async fn set_group(
         .edit_message(
             chat_id,
             message_id,
-            &format!("Grup aktif sekarang: {name}"),
+            &format!("✅ Sekarang mencatat di grup {name}"),
             None,
         )
         .await?;

@@ -120,31 +120,20 @@ pub async fn handle_text(
         return Ok(());
     }
     let group = shared_group_name(state, user).await?;
-    let group_line = format::group_line(group.as_deref());
     if !saved.is_empty() {
         let today = today_in(&user.timezone, now);
-        let expense = reports::totals(&state.pool, gid, today, today)
+        let totals = reports::totals(&state.pool, gid, today, today)
             .await
-            .map_err(app_err)?
-            .expense;
-        let mut text = format::recorded(&saved, expense);
+            .map_err(app_err)?;
+        let mut text = format::recorded(&saved, totals.income, totals.expense, group.as_deref());
         text.push_str(&format::skipped_line(&skipped));
-        text.push_str(&group_line);
         let kb = (saved.len() == 1).then(|| keyboards::tx_actions(saved[0].id));
         state.bot.send_message(chat_id, &text, kb).await?;
     }
     if !prompts_to_send.is_empty() {
         let cats = categories::list(&state.pool, gid).await.map_err(app_err)?;
         for (id, p) in prompts_to_send {
-            let note = if p.note.is_empty() {
-                "(tanpa catatan)"
-            } else {
-                p.note.as_str()
-            };
-            let text = format!(
-                "Masuk kategori apa?\n{note} — {}{group_line}",
-                crate::util::format_rupiah(p.amount)
-            );
+            let text = format::category_prompt(group.as_deref(), &p.note, p.amount);
             let kb = keyboards::category_picker(&cats, p.kind, |c| Callback::PromptCategory(id, c));
             state.bot.send_message(chat_id, &text, Some(kb)).await?;
         }
@@ -153,7 +142,7 @@ pub async fn handle_text(
 }
 
 const PROMPT_TTL_HOURS: i64 = 24;
-const PROMPT_EXPIRED: &str = "Pertanyaan ini sudah kedaluwarsa";
+const PROMPT_EXPIRED: &str = "Pertanyaan ini sudah kedaluwarsa. Kirim ulang transaksinya ya.";
 
 /// Payload of a category prompt: the parsed item plus the message date.
 #[derive(Serialize, Deserialize)]
@@ -245,7 +234,7 @@ pub async fn handle_prompt_category(
         Err(AppError::Validation(msg)) => return Ok(Some(msg)),
         Err(e) => return Err(app_err(e)),
     };
-    let line = format!("✅ {}", format::tx_line(&tx));
+    let line = format::card(format::recorded_header(tx.kind), None, &tx, None);
 
     let cats = categories::list(&state.pool, gid).await.map_err(app_err)?;
     let wals = wallets::refs(&state.pool, gid).await.map_err(app_err)?;
@@ -275,7 +264,7 @@ pub async fn handle_prompt_category(
         .find(|c| c.id == category_id)
         .map(|c| c.name.as_str())
         .unwrap_or("kategori ini");
-    let text = format!("{line}\nIngat \"{keyword}\" → {cat_name}?");
+    let text = format::keyword_question(&line, &keyword, cat_name);
     let payload = serde_json::to_value(KeywordPayload {
         category_id,
         keyword,
@@ -301,11 +290,11 @@ pub async fn handle_prompt_category(
 fn learn_keyboard(prompt_id: i64) -> Keyboard {
     vec![vec![
         InlineButton::Callback {
-            text: "Ya".into(),
+            text: "Ya, ingat".into(),
             data: Callback::LearnKeyword(prompt_id, true).encode(),
         },
         InlineButton::Callback {
-            text: "Tidak".into(),
+            text: "Tidak usah".into(),
             data: Callback::LearnKeyword(prompt_id, false).encode(),
         },
     ]]
@@ -344,7 +333,7 @@ pub async fn handle_learn_keyword(
         }
         Err(e) => return Err(app_err(e)),
     };
-    let line = format!("✅ {}", format::tx_line(&tx));
+    let line = format::card(format::recorded_header(tx.kind), None, &tx, None);
     if !yes {
         state
             .bot
@@ -358,7 +347,7 @@ pub async fn handle_learn_keyword(
                 .await
                 .map_err(app_err)?
                 .name;
-            let text = format!("{line}\n🧠 Oke, \"{}\" sekarang masuk {name}.", k.keyword);
+            let text = format::keyword_learned(&line, &k.keyword, &name);
             state
                 .bot
                 .edit_message(chat_id, message_id, &text, actions())

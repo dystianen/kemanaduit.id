@@ -18,7 +18,7 @@ use crate::{
     state::AppState,
 };
 
-const NEED_START: &str = "Ketik /start dulu untuk membuat akun.";
+const NEED_START: &str = format::NEED_START;
 const TX_NOT_FOUND: &str = "Transaksi tidak ditemukan";
 
 fn identity(u: &TgUser) -> TelegramIdentity {
@@ -72,15 +72,9 @@ async fn handle_message(
             .await
             .map_err(app_err)?;
         let msg = if created {
-            format!(
-                "Halo {}! 👋 Akunmu sudah dibuat.\nSelamat datang di Northstar ✦ catat keuangan cukup lewat chat.\nCoba ketik: kopi 18rb",
-                user.display_name
-            )
+            format::welcome_new(&user.display_name)
         } else {
-            format!(
-                "Halo lagi, {}! Ketik transaksi kapan saja, mis. makan siang 25rb",
-                user.display_name
-            )
+            format::welcome_back(&user.display_name)
         };
         send_with_dashboard_link(state, chat_id, &msg, user.id).await?;
         return Ok(());
@@ -97,8 +91,13 @@ async fn handle_message(
     if text.trim_start().starts_with('/') {
         match command {
             Some(Command::Dashboard) => {
-                send_with_dashboard_link(state, chat_id, "Link login berlaku 10 menit.", user.id)
-                    .await?;
+                send_with_dashboard_link(
+                    state,
+                    chat_id,
+                    "Ini link untuk membuka dashboard kamu.",
+                    user.id,
+                )
+                .await?;
             }
             Some(Command::Start) => {}
             Some(Command::Help) | None => {
@@ -141,7 +140,7 @@ async fn send_with_dashboard_link(
             .send_message(chat_id, msg, Some(keyboards::dashboard_button(&url)))
             .await?;
     } else {
-        let text = format!("{msg}\n\nBuka dashboard: {url}");
+        let text = format!("{msg}{}", format::dashboard_link_suffix(&url));
         state.bot.send_message(chat_id, &text, None).await?;
     }
     Ok(())
@@ -236,7 +235,7 @@ async fn process_callback(state: &AppState, cb: &CallbackQuery) -> anyhow::Resul
                 .edit_message(
                     chat_id,
                     message_id,
-                    &format!("🗑 Dihapus: {}", format::tx_line(&tx)),
+                    &format!("🗑 Transaksi dihapus\n{}", format::compact_line(&tx)),
                     None,
                 )
                 .await?;
@@ -246,12 +245,12 @@ async fn process_callback(state: &AppState, cb: &CallbackQuery) -> anyhow::Resul
             let kb =
                 keyboards::category_picker(&cats, tx.kind, |c| Callback::TxSetCategory(tx_id, c));
             if kb.is_empty() {
-                return Ok(Some("Belum ada kategori untuk jenis ini".into()));
+                return Ok(Some("Belum ada kategori untuk jenis transaksi ini".into()));
             }
             let text = msg
                 .text
                 .clone()
-                .unwrap_or_else(|| format!("✅ {}", format::tx_line(&tx)));
+                .unwrap_or_else(|| format::card(format::recorded_header(tx.kind), None, &tx, None));
             state
                 .bot
                 .edit_message(chat_id, message_id, &text, Some(kb))
@@ -265,7 +264,9 @@ async fn process_callback(state: &AppState, cb: &CallbackQuery) -> anyhow::Resul
             let updated = match transactions::update(&state.pool, gid, tx_id, patch, user.id).await
             {
                 Ok(t) => t,
-                Err(AppError::Validation(_)) => return Ok(Some("Kategori tidak valid".into())),
+                Err(AppError::Validation(_)) => {
+                    return Ok(Some("Kategori itu tidak bisa dipakai".into()))
+                }
                 Err(AppError::NotFound) => return Ok(Some(TX_NOT_FOUND.into())),
                 Err(e) => return Err(app_err(e)),
             };
@@ -274,7 +275,7 @@ async fn process_callback(state: &AppState, cb: &CallbackQuery) -> anyhow::Resul
                 .edit_message(
                     chat_id,
                     message_id,
-                    &format!("✅ {}", format::tx_line(&updated)),
+                    &format::card("✅ Kategori diperbarui", None, &updated, None),
                     Some(keyboards::tx_actions(tx_id)),
                 )
                 .await?;

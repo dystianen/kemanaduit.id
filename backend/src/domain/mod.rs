@@ -6,6 +6,7 @@ pub mod prompts;
 pub mod reports;
 pub mod seed;
 pub mod sessions;
+pub mod tg_updates;
 pub mod transactions;
 pub mod types;
 pub mod users;

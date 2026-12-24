@@ -7,7 +7,7 @@ use axum::{
 };
 
 use super::{handler, types::Update};
-use crate::state::AppState;
+use crate::{domain::tg_updates, state::AppState};
 
 pub fn router() -> Router<AppState> {
     Router::new().route("/telegram/webhook", post(webhook))
@@ -37,21 +37,31 @@ async fn webhook(State(state): State<AppState>, headers: HeaderMap, body: Bytes)
             return StatusCode::OK;
         }
     };
-    if let Err(e) = process_update(&state, update).await {
+    match claim(&state, update.update_id).await {
+        // Dedup bookkeeping failed: let Telegram retry the update later.
+        Err(e) => {
+            tracing::error!("telegram update dedup failed: {e:#}");
+            return StatusCode::INTERNAL_SERVER_ERROR;
+        }
+        Ok(false) => return StatusCode::OK,
+        Ok(true) => {}
+    }
+    // Processing errors are not retried: the update is already claimed.
+    if let Err(e) = handler::handle_update(&state, update).await {
         tracing::error!("telegram update failed: {e:#}");
     }
     StatusCode::OK
 }
 
+async fn claim(state: &AppState, update_id: i64) -> anyhow::Result<bool> {
+    tg_updates::claim(&state.pool, update_id)
+        .await
+        .map_err(super::record::app_err)
+}
+
 /// De-duplicates by `update_id`, then hands the update to the handler.
 pub async fn process_update(state: &AppState, update: Update) -> anyhow::Result<()> {
-    let inserted =
-        sqlx::query("INSERT INTO tg_updates (update_id) VALUES ($1) ON CONFLICT DO NOTHING")
-            .bind(update.update_id)
-            .execute(&state.pool)
-            .await?
-            .rows_affected();
-    if inserted == 0 {
+    if !claim(state, update.update_id).await? {
         return Ok(());
     }
     handler::handle_update(state, update).await

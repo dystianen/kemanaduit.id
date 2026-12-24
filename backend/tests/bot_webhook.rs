@@ -89,3 +89,31 @@ async fn group_chat_ignored(pool: PgPool) {
     assert_eq!(post(&app, Some(SECRET), &body).await, StatusCode::OK);
     assert!(app.bot.take().is_empty());
 }
+
+#[sqlx::test(migrations = "./migrations")]
+async fn dedup_insert_failure_is_500_so_telegram_retries(pool: PgPool) {
+    let app = TestApp::new(pool.clone());
+    sqlx::query("DROP TABLE tg_updates")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let body = start_update(10, "private").to_string();
+    assert_eq!(
+        post(&app, Some(SECRET), &body).await,
+        StatusCode::INTERNAL_SERVER_ERROR
+    );
+    assert!(app.bot.take().is_empty());
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn processing_error_after_dedup_is_200(pool: PgPool) {
+    let app = TestApp::new(pool.clone());
+    // Breaks the handler (user upsert) but not the dedup insert.
+    sqlx::query("DROP TABLE group_members, groups, users CASCADE")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let body = start_update(11, "private").to_string();
+    assert_eq!(post(&app, Some(SECRET), &body).await, StatusCode::OK);
+    assert_eq!(update_rows(&pool).await, 1);
+}

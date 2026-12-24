@@ -237,3 +237,52 @@ pub async fn remove_member(
     tx.commit().await?;
     Ok(())
 }
+
+/// Deletes a shared group and everything in it in one transaction. Only the
+/// owner may do it (member: Forbidden, non-member: NotFound) and never the
+/// Personal group. Members whose active group is this one fall back to their own
+/// Personal group first, so `ON DELETE SET NULL` never leaves them without one.
+pub async fn delete(pool: &PgPool, group_id: i64, actor_id: i64) -> AppResult<()> {
+    let mut tx = pool.begin().await?;
+    let is_personal: bool =
+        sqlx::query_scalar("SELECT is_personal FROM groups WHERE id = $1 FOR UPDATE")
+            .bind(group_id)
+            .fetch_optional(&mut *tx)
+            .await?
+            .ok_or(AppError::NotFound)?;
+    let role: Option<String> =
+        sqlx::query_scalar("SELECT role FROM group_members WHERE group_id = $1 AND user_id = $2")
+            .bind(group_id)
+            .bind(actor_id)
+            .fetch_optional(&mut *tx)
+            .await?;
+    match parse_role(&role.ok_or(AppError::NotFound)?)? {
+        Role::Owner => {}
+        Role::Member => return Err(AppError::Forbidden),
+    }
+    if is_personal {
+        return Err(AppError::Validation(Msg::PersonalGroupUndeletable));
+    }
+
+    sqlx::query(
+        "UPDATE users u SET active_group_id = (SELECT p.id FROM groups p \
+         WHERE p.owner_id = u.id AND p.is_personal LIMIT 1) \
+         WHERE u.active_group_id = $1",
+    )
+    .bind(group_id)
+    .execute(&mut *tx)
+    .await?;
+    // Transactions reference wallets without a cascade: remove them first.
+    // Everything else (wallets, categories, invites, members, pending prompts)
+    // goes with the group via ON DELETE CASCADE; there is no budgets table.
+    sqlx::query("DELETE FROM transactions WHERE group_id = $1")
+        .bind(group_id)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("DELETE FROM groups WHERE id = $1")
+        .bind(group_id)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(())
+}

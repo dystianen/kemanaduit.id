@@ -51,6 +51,15 @@ pub async fn rename(
     Ok(Json(groups::rename(&state.pool, gid, &input.name).await?))
 }
 
+pub async fn delete(
+    State(state): State<AppState>,
+    cu: CurrentUser,
+    Path(gid): Path<i64>,
+) -> AppResult<StatusCode> {
+    groups::delete(&state.pool, gid, cu.user.id).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
 pub async fn members(
     State(state): State<AppState>,
     cu: CurrentUser,

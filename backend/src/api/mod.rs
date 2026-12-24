@@ -24,7 +24,10 @@ pub fn router(dev_login: bool) -> Router<AppState> {
         .route("/me", get(me::get_me).patch(me::patch_me))
         .route("/me/active-group", put(me::set_active_group))
         .route("/groups", get(groups::list).post(groups::create))
-        .route("/groups/{gid}", patch(groups::rename))
+        .route(
+            "/groups/{gid}",
+            patch(groups::rename).delete(groups::delete),
+        )
         .route("/groups/{gid}/members", get(groups::members))
         .route("/groups/{gid}/members/{uid}", delete(groups::remove_member))
         .route(

@@ -371,7 +371,16 @@
       "revokeFailed": "Couldn't revoke the link. Please try again.",
       "revokeTitle": "Revoke invite link?",
       "revokeMessage": "Nobody will be able to join with this link anymore."
-    }
+    },
+    "delete": "Delete group",
+    "deleteTitle": "Delete {name}?",
+    "deleteBody": "This group and all its transactions, wallets, categories and members will be permanently deleted. This can't be undone.",
+    "deleteTip": "Need a copy? Export its transactions to Excel from the Transactions page first.",
+    "deleteConfirmLabel": "Type the group name to confirm",
+    "deleteConfirm": "Delete permanently",
+    "deleted": "{name} deleted.",
+    "deleteFailed": "Couldn't delete the group. Please try again.",
+    "dangerZone": "Danger zone"
   },
   "invite": {
     "invalid": "This invite link is no longer valid.",

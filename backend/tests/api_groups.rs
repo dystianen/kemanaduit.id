@@ -375,3 +375,156 @@ async fn personal_group_invite_not_acceptable(pool: PgPool) {
     assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY);
     assert_eq!(body["message"], "Link undangan sudah tidak berlaku.");
 }
+
+async fn count(pool: &PgPool, table: &str, gid: i64) -> i64 {
+    sqlx::query_scalar(&format!("SELECT count(*) FROM {table} WHERE group_id = $1"))
+        .bind(gid)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+async fn add_tx(app: &TestApp, gid: i64, cookie: &str) {
+    let (_, cats) = app
+        .request(
+            Method::GET,
+            &format!("/api/groups/{gid}/categories"),
+            None,
+            Some(cookie),
+        )
+        .await;
+    let cat = cats
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|c| c["kind"] == "expense")
+        .unwrap()["id"]
+        .as_i64()
+        .unwrap();
+    let (st, body) = app
+        .request(
+            Method::POST,
+            &format!("/api/groups/{gid}/transactions"),
+            Some(json!({"kind": "expense", "amount": 1000, "category_id": cat})),
+            Some(cookie),
+        )
+        .await;
+    assert_eq!(st, StatusCode::CREATED, "{body}");
+}
+
+async fn delete_group(app: &TestApp, gid: i64, cookie: &str) -> (StatusCode, Value) {
+    app.request(
+        Method::DELETE,
+        &format!("/api/groups/{gid}"),
+        None,
+        Some(cookie),
+    )
+    .await
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn owner_deletes_shared_group(pool: PgPool) {
+    let app = TestApp::new(pool.clone()).await;
+    let (a_user, a) = app.login(1, "Ani").await;
+    let (b_user, b) = app.login(2, "Budi").await;
+    let gid = new_group(&app, &a, "Keluarga").await;
+    let other = new_group(&app, &a, "Kantor").await;
+    let (_, inv) = new_invite(&app, gid, &a).await;
+    let token = inv["token"].as_str().unwrap().to_string();
+    assert_eq!(accept(&app, &token, &b).await.0, StatusCode::OK);
+    new_invite(&app, gid, &a).await;
+    add_tx(&app, gid, &a).await;
+    add_tx(&app, gid, &b).await;
+    add_tx(&app, other, &a).await;
+    // Both users are looking at the group being deleted.
+    sqlx::query("UPDATE users SET active_group_id = $1 WHERE id IN ($2, $3)")
+        .bind(gid)
+        .bind(a_user.id)
+        .bind(b_user.id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let other_tx = count(&pool, "transactions", other).await;
+    let other_wallets = count(&pool, "wallets", other).await;
+    let other_cats = count(&pool, "categories", other).await;
+    assert!(count(&pool, "transactions", gid).await >= 2);
+
+    let (st, _) = delete_group(&app, gid, &a).await;
+    assert_eq!(st, StatusCode::NO_CONTENT);
+
+    let groups_left: i64 = sqlx::query_scalar("SELECT count(*) FROM groups WHERE id = $1")
+        .bind(gid)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(groups_left, 0);
+    for t in [
+        "transactions",
+        "wallets",
+        "categories",
+        "group_members",
+        "group_invites",
+        "pending_prompts",
+    ] {
+        assert_eq!(count(&pool, t, gid).await, 0, "{t}");
+    }
+    for u in [&a_user, &b_user] {
+        let active: i64 = sqlx::query_scalar("SELECT active_group_id FROM users WHERE id = $1")
+            .bind(u.id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(active, u.active_group_id, "falls back to Personal");
+    }
+    assert_eq!(count(&pool, "transactions", other).await, other_tx);
+    assert_eq!(count(&pool, "wallets", other).await, other_wallets);
+    assert_eq!(count(&pool, "categories", other).await, other_cats);
+    let (st, me) = app.request(Method::GET, "/api/me", None, Some(&b)).await;
+    assert_eq!(st, StatusCode::OK, "{me}");
+
+    // Second delete: gone.
+    assert_eq!(delete_group(&app, gid, &a).await.0, StatusCode::NOT_FOUND);
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn delete_member_403_nonmember_404(pool: PgPool) {
+    let app = TestApp::new(pool.clone()).await;
+    let (_, a) = app.login(1, "Ani").await;
+    let (_, b) = app.login(2, "Budi").await;
+    let (_, c) = app.login(3, "Cici").await;
+    let gid = new_group(&app, &a, "Keluarga").await;
+    let (_, inv) = new_invite(&app, gid, &a).await;
+    let token = inv["token"].as_str().unwrap().to_string();
+    accept(&app, &token, &b).await;
+    assert_eq!(delete_group(&app, gid, &b).await.0, StatusCode::FORBIDDEN);
+    assert_eq!(delete_group(&app, gid, &c).await.0, StatusCode::NOT_FOUND);
+    let left: i64 = sqlx::query_scalar("SELECT count(*) FROM groups WHERE id = $1")
+        .bind(gid)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(left, 1);
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn delete_personal_422_in_both_languages(pool: PgPool) {
+    let app = TestApp::new(pool.clone()).await;
+    let (user, a) = app.login(1, "Ani").await;
+    let personal = user.active_group_id;
+    let (st, body) = delete_group(&app, personal, &a).await;
+    assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(body["message"], "Grup Personal tidak bisa dihapus.");
+    let (st, _) = app
+        .request(
+            Method::PATCH,
+            "/api/me",
+            Some(json!({"language": "en"})),
+            Some(&a),
+        )
+        .await;
+    assert_eq!(st, StatusCode::OK);
+    let (st, body) = delete_group(&app, personal, &a).await;
+    assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(body["message"], "Your Personal group can't be deleted.");
+    assert!(count(&pool, "wallets", personal).await > 0);
+}

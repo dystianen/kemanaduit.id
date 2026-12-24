@@ -112,3 +112,18 @@ export function useAcceptInvite() {
     onSuccess: changed,
   })
 }
+
+/** Deletes a shared group (owner only). Its data is gone, so group-scoped caches are dropped. */
+export function useDeleteGroup() {
+  const qc = useQueryClient()
+  const session = useSessionStore()
+  return useMutation({
+    mutationFn: (gid: number) => api<void>('DELETE', `/groups/${gid}`),
+    onSuccess: async (_, gid) => {
+      qc.removeQueries({ queryKey: ['members', gid] })
+      qc.removeQueries({ queryKey: ['invites', gid] })
+      await session.refresh()
+      await qc.invalidateQueries()
+    },
+  })
+}

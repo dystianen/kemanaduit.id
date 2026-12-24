@@ -371,7 +371,16 @@
       "revokeFailed": "Gagal mencabut link. Coba lagi.",
       "revokeTitle": "Cabut link undangan?",
       "revokeMessage": "Link ini tidak bisa dipakai lagi untuk bergabung."
-    }
+    },
+    "delete": "Hapus grup",
+    "deleteTitle": "Hapus grup {name}?",
+    "deleteBody": "Grup ini beserta semua transaksi, kantong, kategori, dan anggotanya akan dihapus permanen. Tindakan ini tidak bisa dibatalkan.",
+    "deleteTip": "Butuh arsip? Ekspor transaksinya ke Excel dulu dari halaman Transaksi.",
+    "deleteConfirmLabel": "Ketik nama grup untuk konfirmasi",
+    "deleteConfirm": "Hapus permanen",
+    "deleted": "Grup {name} dihapus.",
+    "deleteFailed": "Tidak bisa menghapus grup. Coba lagi.",
+    "dangerZone": "Zona berbahaya"
   },
   "invite": {
     "invalid": "Link undangan sudah tidak berlaku.",

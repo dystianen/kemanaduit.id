@@ -21,6 +21,7 @@ pub enum Msg {
     // Groups / invites
     GroupNameLength,
     OwnerCannotLeave,
+    PersonalGroupUndeletable,
     PersonalGroupNoInvites,
     InviteLabelTooLong,
     InviteNoLongerValid,
@@ -115,6 +116,10 @@ impl Msg {
             Msg::OwnerCannotLeave => (
                 "Owner tidak bisa keluar dari grupnya sendiri.",
                 "The owner can't leave their own group.",
+            ),
+            Msg::PersonalGroupUndeletable => (
+                "Grup Personal tidak bisa dihapus.",
+                "Your Personal group can't be deleted.",
             ),
             Msg::PersonalGroupNoInvites => (
                 "Grup Personal tidak bisa mengundang anggota.",

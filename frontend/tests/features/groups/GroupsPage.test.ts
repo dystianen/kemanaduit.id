@@ -251,4 +251,97 @@ describe('GroupsPage', () => {
       'Tekan Ctrl+C / ⌘C untuk menyalin link.',
     )
   })
+
+  describe('delete group', () => {
+    const openDelete = async () => {
+      button('Hapus grup')?.click()
+      await nextTick()
+      await nextTick()
+      return document.body.querySelector('[role="dialog"]')
+    }
+    const type = async (value: string) => {
+      const input = document.body.querySelector<HTMLInputElement>(
+        '[data-test="delete-group-confirm"]',
+      )
+      if (input) {
+        input.value = value
+        input.dispatchEvent(new Event('input'))
+      }
+      await nextTick()
+    }
+    const confirmBtn = () =>
+      Array.from(document.body.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')).find(
+        (b) => b.textContent?.trim() === 'Hapus permanen',
+      )
+
+    it('shows only to the owner of a shared group', async () => {
+      setup(7, 'owner')
+      await mountPage('/dashboard/groups?group=1')
+      expect(button('Hapus grup')).toBeUndefined()
+      await router.push('/dashboard/groups?group=5')
+      await flushPromises()
+      expect(button('Hapus grup')).toBeDefined()
+      w?.unmount()
+      w = null
+      document.body.innerHTML = ''
+      setup(8, 'member')
+      await mountPage()
+      expect(button('Hapus grup')).toBeUndefined()
+    })
+
+    it('renders Indonesian text and keeps confirm disabled until the exact name', async () => {
+      setup(7, 'owner')
+      await mountPage()
+      const dialog = await openDelete()
+      expect(dialog?.textContent).toContain('Hapus grup Keluarga?')
+      expect(dialog?.textContent).toContain(
+        'Grup ini beserta semua transaksi, kantong, kategori, dan anggotanya akan dihapus permanen. Tindakan ini tidak bisa dibatalkan.',
+      )
+      expect(dialog?.textContent).toContain(
+        'Butuh arsip? Ekspor transaksinya ke Excel dulu dari halaman Transaksi.',
+      )
+      expect(dialog?.textContent).toContain('Ketik nama grup untuk konfirmasi')
+      expect(confirmBtn()?.disabled).toBe(true)
+      await type('keluarga')
+      expect(confirmBtn()?.disabled).toBe(true)
+      await type('Keluarga!')
+      expect(confirmBtn()?.disabled).toBe(true)
+      await type('  Keluarga ')
+      expect(confirmBtn()?.disabled).toBe(false)
+    })
+
+    it('deletes, refreshes the session, clears ?group and goes to the dashboard', async () => {
+      setup(7, 'owner')
+      await mountPage()
+      await openDelete()
+      await type('Keluarga')
+      confirmBtn()?.click()
+      await flushPromises()
+      expect(requests()).toContainEqual({ url: '/api/groups/5', method: 'DELETE' })
+      expect(requests()).toContainEqual({ url: '/api/me', method: 'GET' })
+      expect(useToast().toasts.value.map((t) => t.message)).toContain('Grup Keluarga dihapus.')
+      expect(useSessionStore().activeGroup?.id).toBe(1)
+      expect(router.currentRoute.value.path).toBe('/dashboard')
+      expect(router.currentRoute.value.query.group).toBeUndefined()
+    })
+
+    it('shows the server error inside the modal', async () => {
+      setup(7, 'owner')
+      const base = fetchMock.getMockImplementation()!
+      fetchMock.mockImplementation(async (url, init) =>
+        init?.method === 'DELETE'
+          ? json({ error: 'forbidden', message: 'Kamu tidak punya izin.' }, 403)
+          : base(url, init),
+      )
+      await mountPage()
+      await openDelete()
+      await type('Keluarga')
+      confirmBtn()?.click()
+      await flushPromises()
+      expect(document.body.querySelector('[role="dialog"] [role="alert"]')?.textContent).toContain(
+        'Kamu tidak punya izin.',
+      )
+      expect(router.currentRoute.value.query.group).toBe('5')
+    })
+  })
 })

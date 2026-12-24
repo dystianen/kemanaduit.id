@@ -1,6 +1,16 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import { Check, CloudOff, LogOut, Pencil, Plus, User, UserMinus, Users } from 'lucide-vue-next'
+import {
+  Check,
+  CloudOff,
+  LogOut,
+  Pencil,
+  Plus,
+  Trash2,
+  User,
+  UserMinus,
+  Users,
+} from 'lucide-vue-next'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useSessionStore } from '@/features/auth/store'
@@ -13,7 +23,15 @@ import EmptyState from '@/shared/ui/EmptyState.vue'
 import GlassCard from '@/shared/ui/GlassCard.vue'
 import Skeleton from '@/shared/ui/Skeleton.vue'
 import { useToast } from '@/shared/ui/useToast'
-import { useCreateGroup, useGroups, useMembers, useRemoveMember, useRenameGroup } from '../api'
+import {
+  useCreateGroup,
+  useDeleteGroup,
+  useGroups,
+  useMembers,
+  useRemoveMember,
+  useRenameGroup,
+} from '../api'
+import DeleteGroupModal from '../components/DeleteGroupModal.vue'
 import GroupInvites from '../components/GroupInvites.vue'
 import GroupNameModal from '../components/GroupNameModal.vue'
 
@@ -140,10 +158,38 @@ async function confirmLeave() {
   }
 }
 
+// ---- Delete group (owner, shared groups only) ------------------------------------------------
+const del = useDeleteGroup()
+const pendingDelete = ref(false)
+const deleteError = ref<string | null>(null)
+
+function openDelete() {
+  deleteError.value = null
+  pendingDelete.value = true
+}
+
+async function confirmDelete() {
+  const g = selected.value
+  if (!g) return
+  // The backend moves everyone's active group to their Personal group when this one is deleted.
+  const wasActive = g.id === session.activeGroup?.id
+  deleteError.value = null
+  try {
+    await del.mutateAsync(g.id)
+    pendingDelete.value = false
+    toast.success(t('groups.deleted', { name: g.name }))
+    if (wasActive) await router.push('/dashboard')
+    else await router.replace({ query: { ...route.query, group: undefined } })
+  } catch (e) {
+    deleteError.value = e instanceof ApiError ? e.message : t('groups.deleteFailed')
+  }
+}
+
 // Dialogs refer to the previously selected group.
 watch(selectedId, () => {
   pendingRemove.value = null
   pendingLeave.value = false
+  pendingDelete.value = false
 })
 
 const initial = (name: string) => [...name.trim()][0]?.toUpperCase() ?? '?'
@@ -357,6 +403,28 @@ const errorMessage = (e: unknown) =>
             {{ t('groups.personalNote') }}
           </p>
         </GlassCard>
+
+        <GlassCard
+          v-if="isOwner && !selected.is_personal"
+          as="section"
+          padding="none"
+          class="p-4 md:p-6"
+          aria-labelledby="danger-heading"
+          data-test="danger-zone"
+        >
+          <h3
+            id="danger-heading"
+            class="font-sans text-base font-semibold tracking-normal text-expense"
+          >
+            {{ t('groups.dangerZone') }}
+          </h3>
+          <div class="mt-3 flex justify-end">
+            <AppButton variant="danger" size="sm" aria-haspopup="dialog" @click="openDelete">
+              <Trash2 :size="16" :stroke-width="1.75" aria-hidden="true" />
+              {{ t('groups.delete') }}
+            </AppButton>
+          </div>
+        </GlassCard>
       </section>
     </div>
 
@@ -367,6 +435,15 @@ const errorMessage = (e: unknown) =>
       :submitting="create.isPending.value || rename.isPending.value"
       @submit="onSubmitName"
       @close="form = null"
+    />
+
+    <DeleteGroupModal
+      :open="pendingDelete"
+      :name="selected?.name ?? ''"
+      :error="deleteError"
+      :submitting="del.isPending.value"
+      @confirm="confirmDelete"
+      @close="pendingDelete = false"
     />
 
     <ConfirmDialog

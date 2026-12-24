@@ -1,0 +1,330 @@
+mod common;
+
+use cash_tracker::telegram::{
+    callbacks::Callback,
+    client::{InlineButton, Sent, SentKind},
+};
+use common::{tg_callback, tg_text, TestApp};
+use sqlx::PgPool;
+
+const TG: i64 = 4242;
+
+async fn start(app: &TestApp) {
+    app.send_update(tg_text(1, TG, "/start")).await;
+    app.bot.take();
+}
+
+async fn cat_id(pool: &PgPool, name: &str) -> i64 {
+    sqlx::query_scalar("SELECT id FROM categories WHERE name = $1")
+        .bind(name)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+async fn tx_count(pool: &PgPool) -> i64 {
+    sqlx::query_scalar("SELECT count(*) FROM transactions")
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+fn callback_data(sent: &[Sent]) -> Vec<String> {
+    sent.iter()
+        .filter_map(|s| s.kb.as_ref())
+        .flatten()
+        .flatten()
+        .filter_map(|b| match b {
+            InlineButton::Callback { data, .. } => Some(data.clone()),
+            InlineButton::Url { .. } => None,
+        })
+        .collect()
+}
+
+async fn prompt_id(pool: &PgPool, kind: &str) -> i64 {
+    sqlx::query_scalar("SELECT id FROM pending_prompts WHERE kind = $1")
+        .bind(kind)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn unknown_category_prompts_and_saves_on_pick(pool: PgPool) {
+    let app = TestApp::new(pool.clone());
+    start(&app).await;
+    app.send_update(tg_text(2, TG, "bayar arisan 200rb")).await;
+    let sent = app.bot.take();
+    assert_eq!(sent.len(), 1);
+    assert_eq!(
+        sent[0].text,
+        "Masuk kategori apa?\nBayar arisan — Rp200.000"
+    );
+    let kb = sent[0].kb.clone().expect("keyboard");
+    assert!(kb.iter().flatten().count() > 5);
+    assert_eq!(tx_count(&pool).await, 0);
+
+    let pid = prompt_id(&pool, "category").await;
+    let sosial = cat_id(&pool, "Sosial & Donasi").await;
+    app.send_update(tg_callback(
+        3,
+        TG,
+        &Callback::PromptCategory(pid, sosial).encode(),
+        77,
+    ))
+    .await;
+    assert_eq!(tx_count(&pool).await, 1);
+    let cat: i64 = sqlx::query_scalar("SELECT category_id FROM transactions")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(cat, sosial);
+    let sent = app.bot.take();
+    let edit = sent.iter().find(|s| s.kind == SentKind::Edit).unwrap();
+    assert!(edit.text.contains("Ingat \"arisan\""), "{}", edit.text);
+    assert!(edit.text.starts_with("✅ "));
+    assert!(prompt_id(&pool, "keyword").await > 0);
+    let n: i64 = sqlx::query_scalar("SELECT count(*) FROM pending_prompts WHERE kind='category'")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(n, 0);
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn double_tap_creates_one_transaction(pool: PgPool) {
+    let app = TestApp::new(pool.clone());
+    start(&app).await;
+    app.send_update(tg_text(2, TG, "bayar arisan 200rb")).await;
+    let pid = prompt_id(&pool, "category").await;
+    let sosial = cat_id(&pool, "Sosial & Donasi").await;
+    let data = Callback::PromptCategory(pid, sosial).encode();
+    app.send_update(tg_callback(3, TG, &data, 77)).await;
+    app.bot.take();
+    app.send_update(tg_callback(4, TG, &data, 77)).await;
+    assert_eq!(tx_count(&pool).await, 1);
+    let sent = app.bot.take();
+    assert!(sent.iter().any(|s| s.text.contains("kedaluwarsa")));
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn learn_keyword_yes_then_auto(pool: PgPool) {
+    let app = TestApp::new(pool.clone());
+    start(&app).await;
+    app.send_update(tg_text(2, TG, "bayar arisan 200rb")).await;
+    let pid = prompt_id(&pool, "category").await;
+    let sosial = cat_id(&pool, "Sosial & Donasi").await;
+    app.send_update(tg_callback(
+        3,
+        TG,
+        &Callback::PromptCategory(pid, sosial).encode(),
+        77,
+    ))
+    .await;
+    app.bot.take();
+    let kid = prompt_id(&pool, "keyword").await;
+    app.send_update(tg_callback(
+        4,
+        TG,
+        &Callback::LearnKeyword(kid, true).encode(),
+        77,
+    ))
+    .await;
+    let sent = app.bot.take();
+    let edit = sent.iter().find(|s| s.kind == SentKind::Edit).unwrap();
+    assert!(edit.text.starts_with("✅ "));
+    assert!(edit
+        .text
+        .contains("🧠 Oke, \"arisan\" sekarang masuk Sosial & Donasi."));
+
+    app.send_update(tg_text(5, TG, "bayar arisan 100rb")).await;
+    let sent = app.bot.take();
+    assert_eq!(sent.len(), 1);
+    assert!(sent[0].text.starts_with("✅ "));
+    assert_eq!(tx_count(&pool).await, 2);
+    let n: i64 = sqlx::query_scalar("SELECT count(*) FROM pending_prompts")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(n, 0);
+    let cats: Vec<i64> = sqlx::query_scalar("SELECT category_id FROM transactions")
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    assert!(cats.iter().all(|c| *c == sosial));
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn learn_keyword_no_does_not_learn(pool: PgPool) {
+    let app = TestApp::new(pool.clone());
+    start(&app).await;
+    app.send_update(tg_text(2, TG, "bayar arisan 200rb")).await;
+    let pid = prompt_id(&pool, "category").await;
+    let sosial = cat_id(&pool, "Sosial & Donasi").await;
+    app.send_update(tg_callback(
+        3,
+        TG,
+        &Callback::PromptCategory(pid, sosial).encode(),
+        77,
+    ))
+    .await;
+    let kid = prompt_id(&pool, "keyword").await;
+    app.bot.take();
+    app.send_update(tg_callback(
+        4,
+        TG,
+        &Callback::LearnKeyword(kid, false).encode(),
+        77,
+    ))
+    .await;
+    let sent = app.bot.take();
+    let edit = sent.iter().find(|s| s.kind == SentKind::Edit).unwrap();
+    assert!(!edit.text.contains("🧠"));
+    app.send_update(tg_text(5, TG, "bayar arisan 100rb")).await;
+    let sent = app.bot.take();
+    assert!(sent[0].text.starts_with("Masuk kategori apa?"));
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn mixed_known_and_unknown(pool: PgPool) {
+    let app = TestApp::new(pool.clone());
+    start(&app).await;
+    app.send_update(tg_text(2, TG, "kopi 18rb, arisan 200rb"))
+        .await;
+    let sent = app.bot.take();
+    assert_eq!(sent.len(), 2);
+    assert!(sent[0].text.starts_with("✅ "));
+    assert!(sent[1].text.starts_with("Masuk kategori apa?"));
+    assert_eq!(tx_count(&pool).await, 1);
+    let n: i64 = sqlx::query_scalar("SELECT count(*) FROM pending_prompts")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(n, 1);
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn expired_prompt(pool: PgPool) {
+    let app = TestApp::new(pool.clone());
+    start(&app).await;
+    app.send_update(tg_text(2, TG, "bayar arisan 200rb")).await;
+    app.bot.take();
+    let pid = prompt_id(&pool, "category").await;
+    sqlx::query("UPDATE pending_prompts SET expires_at = now() - interval '1 hour'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let sosial = cat_id(&pool, "Sosial & Donasi").await;
+    app.send_update(tg_callback(
+        3,
+        TG,
+        &Callback::PromptCategory(pid, sosial).encode(),
+        77,
+    ))
+    .await;
+    assert_eq!(tx_count(&pool).await, 0);
+    let sent = app.bot.take();
+    assert!(sent
+        .iter()
+        .any(|s| s.kind == SentKind::Answer && s.text.contains("kedaluwarsa")));
+    let n: i64 = sqlx::query_scalar("SELECT count(*) FROM pending_prompts")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(n, 0);
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn other_users_prompt_is_expired_answer(pool: PgPool) {
+    let app = TestApp::new(pool.clone());
+    start(&app).await;
+    app.send_update(tg_text(2, TG, "bayar arisan 200rb")).await;
+    app.send_update(tg_text(3, TG + 1, "/start")).await;
+    app.bot.take();
+    let pid = prompt_id(&pool, "category").await;
+    let sosial = cat_id(&pool, "Sosial & Donasi").await;
+    app.send_update(tg_callback(
+        4,
+        TG + 1,
+        &Callback::PromptCategory(pid, sosial).encode(),
+        77,
+    ))
+    .await;
+    assert_eq!(tx_count(&pool).await, 0);
+    let sent = app.bot.take();
+    assert!(sent.iter().any(|s| s.text.contains("kedaluwarsa")));
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn wrong_kind_category_is_rejected(pool: PgPool) {
+    let app = TestApp::new(pool.clone());
+    start(&app).await;
+    app.send_update(tg_text(2, TG, "bayar arisan 200rb")).await;
+    app.bot.take();
+    let pid = prompt_id(&pool, "category").await;
+    let gaji = cat_id(&pool, "Gaji").await;
+    app.send_update(tg_callback(
+        3,
+        TG,
+        &Callback::PromptCategory(pid, gaji).encode(),
+        77,
+    ))
+    .await;
+    assert_eq!(tx_count(&pool).await, 0);
+    let sent = app.bot.take();
+    assert!(sent.iter().any(|s| s.text == "Kategori tidak valid"));
+}
+
+#[test]
+fn encoded_callbacks_fit_in_64_bytes() {
+    let m = i64::MAX;
+    let all = [
+        Callback::TxDelete(m),
+        Callback::TxPickCategory(m),
+        Callback::TxSetCategory(m, m),
+        Callback::PromptCategory(m, m),
+        Callback::LearnKeyword(m, true),
+        Callback::LearnKeyword(m, false),
+        Callback::SetGroup(m),
+    ];
+    for c in all {
+        assert!(c.encode().len() <= 64, "{c:?}");
+    }
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn callback_data_within_64_bytes(pool: PgPool) {
+    let app = TestApp::new(pool.clone());
+    let mut all = Vec::new();
+    app.send_update(tg_text(1, TG, "/start")).await;
+    app.send_update(tg_text(2, TG, "bayar arisan 200rb, kopi 18rb"))
+        .await;
+    all.extend(app.bot.take());
+    let pid = prompt_id(&pool, "category").await;
+    let sosial = cat_id(&pool, "Sosial & Donasi").await;
+    app.send_update(tg_callback(
+        3,
+        TG,
+        &Callback::PromptCategory(pid, sosial).encode(),
+        77,
+    ))
+    .await;
+    all.extend(app.bot.take());
+    let tx_id: i64 = sqlx::query_scalar("SELECT id FROM transactions ORDER BY id LIMIT 1")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    app.send_update(tg_callback(
+        4,
+        TG,
+        &Callback::TxPickCategory(tx_id).encode(),
+        78,
+    ))
+    .await;
+    all.extend(app.bot.take());
+    let data = callback_data(&all);
+    assert!(data.len() > 20, "expected many buttons, got {}", data.len());
+    for d in data {
+        assert!(d.len() <= 64, "{d}");
+    }
+}

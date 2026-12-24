@@ -81,7 +81,7 @@ async fn record_uses_jakarta_date(pool: PgPool) {
         .unwrap();
     assert_eq!(d, NaiveDate::from_ymd_opt(2026, 12, 25).unwrap());
     app.set_now(Utc.with_ymd_and_hms(2026, 12, 24, 16, 30, 0).unwrap());
-    app.send_update(tg_text(3, TG, "teh 5rb")).await;
+    app.send_update(tg_text(3, TG, "kopi 5rb")).await;
     let d: NaiveDate = sqlx::query_scalar("SELECT min(occurred_on) FROM transactions")
         .fetch_one(&pool)
         .await

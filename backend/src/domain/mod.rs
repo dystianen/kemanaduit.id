@@ -2,6 +2,7 @@ pub mod categories;
 pub mod groups;
 pub mod invites;
 pub mod period;
+pub mod prompts;
 pub mod reports;
 pub mod seed;
 pub mod sessions;

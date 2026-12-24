@@ -126,7 +126,7 @@ async fn handle_callback(state: &AppState, cb: CallbackQuery) -> anyhow::Result<
     let result = process_callback(state, &cb).await;
     // Always answer, even when processing failed, so the client spinner stops.
     match result {
-        Ok(answer) => state.bot.answer_callback(&cb.id, answer).await?,
+        Ok(answer) => state.bot.answer_callback(&cb.id, answer.as_deref()).await?,
         Err(e) => {
             state.bot.answer_callback(&cb.id, None).await?;
             return Err(e);
@@ -136,26 +136,48 @@ async fn handle_callback(state: &AppState, cb: CallbackQuery) -> anyhow::Result<
 }
 
 /// Returns the optional toast text for `answer_callback`.
-async fn process_callback(
-    state: &AppState,
-    cb: &CallbackQuery,
-) -> anyhow::Result<Option<&'static str>> {
+async fn process_callback(state: &AppState, cb: &CallbackQuery) -> anyhow::Result<Option<String>> {
     let Some(msg) = cb.message.as_ref() else {
-        return Ok(Some("Pesan tidak ditemukan"));
+        return Ok(Some("Pesan tidak ditemukan".into()));
     };
     let (chat_id, message_id) = (msg.chat.id, msg.message_id);
     let Some(user) = users::find_by_telegram_id(&state.pool, cb.from.id)
         .await
         .map_err(app_err)?
     else {
-        return Ok(Some(NEED_START));
+        return Ok(Some(NEED_START.into()));
     };
     let Some(callback) = cb.data.as_deref().and_then(Callback::decode) else {
         return Ok(None);
     };
+    match callback {
+        Callback::PromptCategory(pid, cat_id) => {
+            return record::handle_prompt_category(
+                state,
+                &user,
+                (chat_id, message_id),
+                pid,
+                cat_id,
+                (state.clock)(),
+            )
+            .await;
+        }
+        Callback::LearnKeyword(pid, yes) => {
+            return record::handle_learn_keyword(
+                state,
+                &user,
+                (chat_id, message_id),
+                pid,
+                yes,
+                (state.clock)(),
+            )
+            .await;
+        }
+        _ => {}
+    }
     let tx_id = match callback {
         Callback::TxDelete(t) | Callback::TxPickCategory(t) | Callback::TxSetCategory(t, _) => t,
-        _ => return Ok(Some(COMING_SOON)),
+        _ => return Ok(Some(COMING_SOON.into())),
     };
 
     // The transaction must belong to a group the user is still a member of.
@@ -163,16 +185,16 @@ async fn process_callback(
         .await
         .map_err(app_err)?
     else {
-        return Ok(Some(TX_NOT_FOUND));
+        return Ok(Some(TX_NOT_FOUND.into()));
     };
     match groups::require_member(&state.pool, gid, user.id).await {
         Ok(_) => {}
-        Err(AppError::NotFound) => return Ok(Some(TX_NOT_FOUND)),
+        Err(AppError::NotFound) => return Ok(Some(TX_NOT_FOUND.into())),
         Err(e) => return Err(app_err(e)),
     }
     let tx = match transactions::get(&state.pool, gid, tx_id).await {
         Ok(t) => t,
-        Err(AppError::NotFound) => return Ok(Some(TX_NOT_FOUND)),
+        Err(AppError::NotFound) => return Ok(Some(TX_NOT_FOUND.into())),
         Err(e) => return Err(app_err(e)),
     };
 
@@ -196,7 +218,7 @@ async fn process_callback(
             let kb =
                 keyboards::category_picker(&cats, tx.kind, |c| Callback::TxSetCategory(tx_id, c));
             if kb.is_empty() {
-                return Ok(Some("Belum ada kategori untuk jenis ini"));
+                return Ok(Some("Belum ada kategori untuk jenis ini".into()));
             }
             let text = msg
                 .text
@@ -215,8 +237,8 @@ async fn process_callback(
             let updated = match transactions::update(&state.pool, gid, tx_id, patch, user.id).await
             {
                 Ok(t) => t,
-                Err(AppError::Validation(_)) => return Ok(Some("Kategori tidak valid")),
-                Err(AppError::NotFound) => return Ok(Some(TX_NOT_FOUND)),
+                Err(AppError::Validation(_)) => return Ok(Some("Kategori tidak valid".into())),
+                Err(AppError::NotFound) => return Ok(Some(TX_NOT_FOUND.into())),
                 Err(e) => return Err(app_err(e)),
             };
             state

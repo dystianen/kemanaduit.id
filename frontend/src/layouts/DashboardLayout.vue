@@ -3,6 +3,8 @@ import { CloudOff } from 'lucide-vue-next'
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useSessionStore } from '@/features/auth/store'
+import { queryClient } from '@/shared/api/queryClient'
+import { usePullToRefresh } from '@/shared/lib/usePullToRefresh'
 import TxComposer from '@/features/transactions/components/TxComposer.vue'
 import AppButton from '@/shared/ui/AppButton.vue'
 import EmptyState from '@/shared/ui/EmptyState.vue'
@@ -10,6 +12,7 @@ import { useToast } from '@/shared/ui/useToast'
 import AppBackground from './AppBackground.vue'
 import BottomNav from './BottomNav.vue'
 import PublicLayout from './PublicLayout.vue'
+import PullIndicator from './PullIndicator.vue'
 import SidebarRail from './SidebarRail.vue'
 import TopBar from './TopBar.vue'
 
@@ -18,6 +21,12 @@ const router = useRouter()
 const toast = useToast()
 
 const retrying = ref(false)
+
+/** Pull down at the top on touch screens to refetch everything on screen (no page reload). */
+const scrollEl = ref<HTMLElement | null>(null)
+const pull = usePullToRefresh(scrollEl, () =>
+  Promise.all([queryClient.invalidateQueries(), session.refresh().catch(() => null)]),
+)
 
 /** The guard lets us in without a session when /me failed with a network/5xx error. */
 async function retry() {
@@ -60,11 +69,24 @@ async function logout() {
       backdrop) along with them; with the document never scrolling, the toolbars stay put and
       the backdrop stays still.
     -->
+    <PullIndicator
+      :distance="pull.distance.value"
+      :refreshing="pull.refreshing.value"
+      :dragging="pull.dragging.value"
+    />
     <div
       id="app-scroll"
+      ref="scrollEl"
       class="fixed inset-0 overflow-y-auto overscroll-y-contain px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] md:pr-6 md:pb-10 md:pl-[104px] lg:pr-8 lg:pl-[112px]"
     >
-      <div class="mx-auto w-full max-w-[1440px]">
+      <div
+        :class="['mx-auto w-full max-w-[1440px]', !pull.dragging.value && 'pull-settle']"
+        :style="
+          pull.distance.value
+            ? { transform: `translate3d(0, ${pull.distance.value}px, 0)` }
+            : undefined
+        "
+      >
         <TopBar />
         <main>
           <!--
@@ -96,6 +118,11 @@ async function logout() {
 /* Route transition (global: it targets the routed page's root element): the old page leaves at
  * once and the new one fades in with a short rise, so there is no empty frame in between.
  * Safe to fade because glass panels use no live backdrop-filter. */
+/* Content springs back (or to its hold position) when a pull is released. */
+.pull-settle {
+  transition: transform var(--duration-slow) var(--ease-out);
+}
+
 .page-enter-active {
   transition:
     opacity var(--duration-page) var(--ease-out),

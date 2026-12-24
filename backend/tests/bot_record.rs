@@ -327,3 +327,20 @@ async fn ts_with_other_group_category_is_invalid(pool: PgPool) {
             .unwrap();
     assert_eq!(before, after);
 }
+
+#[sqlx::test(migrations = "./migrations")]
+async fn tc_with_no_categories_answers_without_edit(pool: PgPool) {
+    let app = TestApp::new(pool.clone());
+    let id = record_one(&app).await;
+    sqlx::query("DELETE FROM categories WHERE kind = 'expense'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    app.send_update(tg_callback(10, TG, &format!("tc:{id}"), 5))
+        .await;
+    let sent = app.bot.take();
+    assert!(sent.iter().all(|s| s.kind != SentKind::Edit));
+    assert!(sent
+        .iter()
+        .any(|s| s.kind == SentKind::Answer && s.text == "Belum ada kategori untuk jenis ini"));
+}

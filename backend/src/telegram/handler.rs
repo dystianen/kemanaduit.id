@@ -195,14 +195,16 @@ async fn process_callback(
             let cats = categories::list(&state.pool, gid).await.map_err(app_err)?;
             let kb =
                 keyboards::category_picker(&cats, tx.kind, |c| Callback::TxSetCategory(tx_id, c));
+            if kb.is_empty() {
+                return Ok(Some("Belum ada kategori untuk jenis ini"));
+            }
+            let text = msg
+                .text
+                .clone()
+                .unwrap_or_else(|| format!("✅ {}", format::tx_line(&tx)));
             state
                 .bot
-                .edit_message(
-                    chat_id,
-                    message_id,
-                    &format!("✅ {}", format::tx_line(&tx)),
-                    Some(kb),
-                )
+                .edit_message(chat_id, message_id, &text, Some(kb))
                 .await?;
         }
         Callback::TxSetCategory(_, cat_id) => {
@@ -213,7 +215,9 @@ async fn process_callback(
             let updated = match transactions::update(&state.pool, gid, tx_id, patch, user.id).await
             {
                 Ok(t) => t,
-                Err(_) => return Ok(Some("Kategori tidak valid")),
+                Err(AppError::Validation(_)) => return Ok(Some("Kategori tidak valid")),
+                Err(AppError::NotFound) => return Ok(Some(TX_NOT_FOUND)),
+                Err(e) => return Err(app_err(e)),
             };
             state
                 .bot

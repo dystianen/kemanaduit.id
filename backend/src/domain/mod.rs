@@ -1,3 +1,4 @@
+pub mod categories;
 pub mod groups;
 pub mod period;
 pub mod seed;

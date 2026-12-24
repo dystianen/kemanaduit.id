@@ -3,6 +3,7 @@ use axum::{middleware, routing::get, routing::patch, routing::post, routing::put
 use crate::state::AppState;
 
 pub mod auth;
+pub mod categories;
 pub mod extract;
 pub mod me;
 pub mod wallets;
@@ -24,6 +25,14 @@ pub fn router(dev_login: bool) -> Router<AppState> {
         .route(
             "/groups/{gid}/wallets/{id}",
             patch(wallets::update).delete(wallets::delete),
+        )
+        .route(
+            "/groups/{gid}/categories",
+            get(categories::list).post(categories::create),
+        )
+        .route(
+            "/groups/{gid}/categories/{id}",
+            patch(categories::update).delete(categories::delete),
         );
     let router = if dev_login {
         router.route("/auth/dev-login", post(auth::dev_login))

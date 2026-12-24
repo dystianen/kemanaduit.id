@@ -190,7 +190,7 @@ const errorMessage = (e: unknown) =>
               :strong="g.id === selectedId"
               :class="[
                 'relative flex flex-wrap items-center gap-x-3 gap-y-2 p-4 transition-colors',
-                g.id === selectedId ? 'ring-1 ring-accent/60' : 'hover:bg-glass-strong',
+                g.id === selectedId ? 'ring-1 ring-fg/50' : 'hover:bg-glass-strong',
               ]"
             >
               <button
@@ -248,7 +248,6 @@ const errorMessage = (e: unknown) =>
         data-test="group-detail"
       >
         <GlassCard as="div" strong padding="none" class="relative overflow-hidden p-5 md:p-6">
-          <div class="hero-glow" aria-hidden="true" />
           <div class="relative flex flex-wrap items-start justify-between gap-3">
             <div class="min-w-0">
               <p class="text-sm text-fg-muted">Detail grup</p>

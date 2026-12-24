@@ -52,7 +52,7 @@ onMounted(async () => {
         <p class="mt-2 text-[15px] leading-relaxed text-fg-muted" role="alert">{{ error }}</p>
         <RouterLink
           :to="{ name: 'login' }"
-          class="mt-8 inline-flex h-12 items-center rounded-full bg-starlight px-6 font-semibold text-on-accent transition-[filter,scale] hover:brightness-105 active:scale-[0.97]"
+          class="mt-8 inline-flex h-12 items-center rounded-full bg-fg px-6 font-semibold text-on-accent transition-[filter,scale] hover:brightness-95 active:scale-[0.97]"
         >
           Ke halaman masuk
         </RouterLink>

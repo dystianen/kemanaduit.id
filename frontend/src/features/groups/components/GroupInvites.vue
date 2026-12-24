@@ -107,7 +107,7 @@ async function confirmRevoke() {
         maxlength="100"
         autocomplete="off"
       />
-      <AppButton type="submit" variant="accent" :loading="create.isPending.value">
+      <AppButton type="submit" variant="primary" :loading="create.isPending.value">
         <Link2 :size="18" :stroke-width="1.75" aria-hidden="true" />
         Buat link baru
       </AppButton>

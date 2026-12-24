@@ -37,7 +37,7 @@ watch(
 
 const itemClass = (name: string) => [
   'rail-item group relative z-[1] grid size-12 place-items-center rounded-inner transition-colors',
-  route.name === name ? 'text-fg' : 'text-fg-muted hover:bg-glass hover:text-fg',
+  route.name === name ? 'text-on-accent' : 'text-fg-muted hover:bg-glass hover:text-fg',
 ]
 </script>
 
@@ -51,14 +51,7 @@ const itemClass = (name: string) => [
       :class="['rail-pill', ready && 'is-ready', !pill && 'opacity-0']"
       :style="pill ? { transform: `translate3d(${pill.x}px, ${pill.y}px, 0)` } : undefined"
       aria-hidden="true"
-    >
-      <svg class="rail-star" viewBox="0 0 24 24" width="8" height="8">
-        <path
-          d="M12 0c.6 7.4 4.6 11.4 12 12-7.4.6-11.4 4.6-12 12-.6-7.4-4.6-11.4-12-12 7.4-.6 11.4-4.6 12-12Z"
-          fill="currentColor"
-        />
-      </svg>
-    </span>
+    />
 
     <RouterLink
       :to="{ name: 'overview' }"
@@ -110,19 +103,18 @@ const itemClass = (name: string) => [
 <style scoped>
 @reference '@/styles/main.css';
 
-/* One highlight that slides between items (spring), instead of each item toggling its own. */
+/*
+ * One white tile that slides between items (spring), instead of each item toggling its own.
+ * The active item's icon turns dark on it.
+ */
 .rail-pill {
-  @apply pointer-events-none absolute top-0 left-0 size-12 rounded-inner border border-glass-border bg-glass-strong;
-  box-shadow: inset 0 1px 0 var(--color-glass-border);
+  @apply pointer-events-none absolute top-0 left-0 size-12 rounded-inner bg-fg;
   transition: opacity var(--duration-fast) var(--ease-out);
 }
 .rail-pill.is-ready {
   transition:
     transform var(--duration-slow) var(--ease-spring),
     opacity var(--duration-fast) var(--ease-out);
-}
-.rail-star {
-  @apply absolute top-1/2 -right-[13px] -mt-1 text-accent drop-shadow-star;
 }
 
 .rail-tip {

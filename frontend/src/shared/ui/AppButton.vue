@@ -5,7 +5,7 @@ import { RouterLink, type RouteLocationRaw } from 'vue-router'
 
 const props = withDefaults(
   defineProps<{
-    variant?: 'primary' | 'accent' | 'ghost' | 'danger'
+    variant?: 'primary' | 'accent' | 'ghost' | 'danger' | 'ink'
     size?: 'sm' | 'md' | 'lg'
     type?: 'button' | 'submit' | 'reset'
     loading?: boolean
@@ -29,11 +29,14 @@ const props = withDefaults(
 )
 
 const variants = {
-  primary: 'bg-starlight text-on-accent hover:brightness-105',
-  accent:
-    'bg-starlight text-on-accent shadow-accent hover:shadow-accent-strong hover:brightness-105',
-  ghost: 'glass text-fg hover:border-accent/25 hover:bg-glass-strong',
+  /** Solid white pill, dark text, no glow. */
+  primary: 'bg-fg text-on-accent hover:brightness-95',
+  /** Solid lime pill (FAB, "Tambah …"): the lime glow appears on hover only. */
+  accent: 'bg-accent text-on-accent hover:shadow-accent hover:brightness-105',
+  ghost: 'glass text-fg hover:border-fg/20 hover:bg-glass-strong',
   danger: 'bg-expense text-on-accent hover:brightness-105',
+  /** Dark pill for use on a solid lime / cyan surface. */
+  ink: 'bg-on-accent text-fg hover:brightness-150',
 }
 // All sizes keep a ≥44 px touch target.
 const sizes = {

@@ -81,7 +81,12 @@ async function select(id: number) {
     <button
       ref="trigger"
       type="button"
-      class="glass flex h-11 max-w-full min-w-0 items-center gap-2 rounded-full pr-3 pl-1.5 text-sm font-semibold text-fg transition-[background-color,border-color,scale] hover:border-accent/25 hover:bg-glass-strong active:scale-[0.97]"
+      :class="[
+        'flex h-11 max-w-full min-w-0 items-center gap-2 rounded-full pr-3 pl-1.5 text-sm font-semibold transition-[background-color,border-color,color,scale] active:scale-[0.97]',
+        open
+          ? 'border border-fg bg-fg text-on-accent'
+          : 'glass text-fg hover:border-fg/20 hover:bg-glass-strong',
+      ]"
       aria-haspopup="menu"
       :aria-expanded="open"
       :aria-controls="menuId"
@@ -89,7 +94,10 @@ async function select(id: number) {
       @click="toggle"
     >
       <span
-        class="grid size-8 shrink-0 place-items-center rounded-full bg-glass-strong text-accent"
+        :class="[
+          'grid size-8 shrink-0 place-items-center rounded-full transition-colors',
+          open ? 'bg-on-accent text-fg' : 'bg-fg text-on-accent',
+        ]"
         aria-hidden="true"
       >
         <component :is="active?.is_personal ? User : Users" :size="16" :stroke-width="1.75" />
@@ -98,8 +106,8 @@ async function select(id: number) {
       <span class="truncate">{{ active?.name ?? 'Pilih grup' }}</span>
       <ChevronDown
         :class="[
-          'shrink-0 text-fg-subtle transition-[rotate] duration-(--duration-base) ease-out',
-          open && 'rotate-180',
+          'shrink-0 transition-[rotate] duration-(--duration-base) ease-out',
+          open ? 'rotate-180 text-on-accent/60' : 'text-fg-subtle',
         ]"
         :size="16"
         :stroke-width="1.75"
@@ -129,19 +137,29 @@ async function select(id: number) {
           role="menuitemradio"
           :aria-checked="g.id === active?.id"
           tabindex="-1"
-          class="flex min-h-12 w-full items-center gap-3 rounded-control px-3 text-left transition-colors hover:bg-glass-strong focus-visible:bg-glass-strong"
+          :class="[
+            'flex min-h-12 w-full items-center gap-3 rounded-control px-3 text-left transition-colors',
+            g.id === active?.id
+              ? 'bg-fg text-on-accent'
+              : 'text-fg hover:bg-glass-strong focus-visible:bg-glass-strong',
+          ]"
           @click="select(g.id)"
         >
           <component
             :is="g.is_personal ? User : Users"
-            class="shrink-0 text-fg-muted"
+            :class="['shrink-0', g.id === active?.id ? 'text-on-accent' : 'text-fg-muted']"
             :size="18"
             :stroke-width="1.75"
             aria-hidden="true"
           />
           <span class="min-w-0 flex-1">
-            <span class="block truncate text-sm font-semibold text-fg">{{ g.name }}</span>
-            <span class="block text-xs text-fg-subtle">
+            <span class="block truncate text-sm font-semibold">{{ g.name }}</span>
+            <span
+              :class="[
+                'block text-xs',
+                g.id === active?.id ? 'text-on-accent/70' : 'text-fg-subtle',
+              ]"
+            >
               {{
                 g.is_personal
                   ? 'Pribadi'
@@ -151,7 +169,7 @@ async function select(id: number) {
           </span>
           <Check
             v-if="g.id === active?.id"
-            class="shrink-0 text-accent"
+            class="shrink-0 text-on-accent"
             :size="18"
             :stroke-width="2"
             aria-hidden="true"

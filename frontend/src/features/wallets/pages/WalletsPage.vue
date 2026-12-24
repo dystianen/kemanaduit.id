@@ -110,7 +110,6 @@ const errorMessage = (e: unknown) =>
         class="relative overflow-hidden p-5 md:p-8"
         aria-labelledby="wallet-total-label"
       >
-        <div class="hero-glow" aria-hidden="true" />
         <div class="relative flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
           <div class="min-w-0">
             <p id="wallet-total-label" class="text-sm text-fg-muted">Total saldo</p>

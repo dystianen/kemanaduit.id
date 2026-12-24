@@ -115,7 +115,7 @@ const errorMessage = (e: unknown) =>
 
     <div v-else-if="list.isPending.value" class="flex flex-col gap-4" aria-busy="true">
       <Skeleton class="h-6 w-36" />
-      <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <Skeleton v-for="i in 6" :key="i" rounded="card" class="h-48" />
       </div>
     </div>
@@ -152,7 +152,7 @@ const errorMessage = (e: unknown) =>
             {{ s.items.length }}
           </span>
         </div>
-        <div v-if="s.items.length" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div v-if="s.items.length" class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           <CategoryCard
             v-for="c in s.items"
             :key="c.id"

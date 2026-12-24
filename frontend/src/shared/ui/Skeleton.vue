@@ -1,7 +1,12 @@
 <script setup lang="ts">
-withDefaults(defineProps<{ rounded?: 'control' | 'inner' | 'card' | 'full' }>(), {
-  rounded: 'control',
-})
+withDefaults(
+  defineProps<{
+    rounded?: 'control' | 'inner' | 'card' | 'full'
+    /** On a solid lime/cyan surface: a dark placeholder instead of white glass. */
+    onAccent?: boolean
+  }>(),
+  { rounded: 'control', onAccent: false },
+)
 const radius = {
   control: 'rounded-control',
   inner: 'rounded-inner',
@@ -11,11 +16,14 @@ const radius = {
 </script>
 
 <template>
-  <div :class="['skeleton bg-glass-strong', radius[rounded]]" aria-hidden="true" />
+  <div
+    :class="['skeleton', onAccent ? 'bg-on-accent/10' : 'bg-glass-strong', radius[rounded]]"
+    aria-hidden="true"
+  />
 </template>
 
 <style scoped>
-/* A cool starlight sheen sweeps across; static under reduced motion. */
+/* A faint neutral sheen sweeps across; static under reduced motion. */
 .skeleton {
   position: relative;
   overflow: hidden;
@@ -28,7 +36,7 @@ const radius = {
   background: linear-gradient(
     100deg,
     transparent 20%,
-    color-mix(in srgb, var(--color-accent) 10%, transparent) 50%,
+    color-mix(in srgb, var(--color-fg) 8%, transparent) 50%,
     transparent 80%
   );
   transform: translateX(-100%);

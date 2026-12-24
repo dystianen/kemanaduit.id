@@ -179,7 +179,7 @@ const errorMessage = (e: unknown) =>
             Filter
             <span
               v-if="filterCount"
-              class="grid size-6 place-items-center rounded-full bg-accent text-xs font-bold text-bg tabular-nums"
+              class="grid size-6 place-items-center rounded-full bg-accent text-xs font-bold text-on-accent tabular-nums"
               aria-hidden="true"
             >
               {{ filterCount }}

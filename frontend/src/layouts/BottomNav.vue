@@ -57,15 +57,13 @@ function logout() {
       :class="['tab-indicator', activeCell < 0 && 'opacity-0']"
       :style="{ transform: `translate3d(${indicatorCell * 100}%, 0, 0)` }"
       aria-hidden="true"
-    >
-      <i class="tab-dot" />
-    </span>
+    />
     <RouterLink
       v-for="item in left"
       :key="item.name"
       :to="{ name: item.name }"
       :aria-current="route.name === item.name ? 'page' : undefined"
-      :class="['tab', route.name === item.name ? 'text-fg' : 'text-fg-muted']"
+      :class="['tab', route.name === item.name ? 'text-on-accent' : 'text-fg-muted']"
     >
       <component :is="item.icon" :size="20" :stroke-width="1.75" />
       <span>{{ item.label }}</span>
@@ -74,7 +72,7 @@ function logout() {
     <div class="flex justify-center">
       <button
         type="button"
-        class="fab grid size-14 -translate-y-4 place-items-center rounded-full bg-starlight text-on-accent shadow-accent ring-4 ring-bg/80"
+        class="fab grid size-14 -translate-y-4 place-items-center rounded-full bg-accent text-on-accent ring-4 ring-bg/80"
         aria-label="Catat transaksi baru"
         aria-haspopup="dialog"
         @click="composer.openNew()"
@@ -88,7 +86,7 @@ function logout() {
       :key="item.name"
       :to="{ name: item.name }"
       :aria-current="route.name === item.name ? 'page' : undefined"
-      :class="['tab', route.name === item.name ? 'text-fg' : 'text-fg-muted']"
+      :class="['tab', route.name === item.name ? 'text-on-accent' : 'text-fg-muted']"
     >
       <component :is="item.icon" :size="20" :stroke-width="1.75" />
       <span>{{ item.label }}</span>
@@ -96,7 +94,7 @@ function logout() {
 
     <button
       type="button"
-      :class="['tab', inMenu(route.name) ? 'text-fg' : 'text-fg-muted']"
+      :class="['tab', inMenu(route.name) ? 'text-on-accent' : 'text-fg-muted']"
       aria-haspopup="dialog"
       :aria-expanded="menuOpen"
       @click="menuOpen = true"
@@ -114,15 +112,24 @@ function logout() {
           :class="[
             'flex h-14 w-full items-center gap-3 rounded-inner px-4 text-left text-[15px] font-medium transition-colors',
             route.name === item.name
-              ? 'glass-strong text-fg'
+              ? 'bg-fg text-on-accent'
               : 'bg-glass text-fg hover:bg-glass-strong',
           ]"
           :aria-current="route.name === item.name ? 'page' : undefined"
           @click="go(item.name)"
         >
-          <component :is="item.icon" class="text-fg-muted" :size="20" :stroke-width="1.75" />
+          <component
+            :is="item.icon"
+            :class="route.name === item.name ? 'text-on-accent' : 'text-fg-muted'"
+            :size="20"
+            :stroke-width="1.75"
+          />
           <span class="flex-1">{{ item.label }}</span>
-          <ChevronRight class="text-fg-subtle" :size="18" :stroke-width="1.75" />
+          <ChevronRight
+            :class="route.name === item.name ? 'text-on-accent/60' : 'text-fg-subtle'"
+            :size="18"
+            :stroke-width="1.75"
+          />
         </button>
       </li>
       <li class="mt-2">
@@ -146,19 +153,16 @@ function logout() {
   @apply relative z-[1] flex h-full min-h-11 flex-col items-center justify-center gap-1 rounded-inner text-[11px] font-medium transition-colors;
 }
 
-/* One indicator that slides between the five grid cells (spring). */
+/* One white pill that slides between the five grid cells (spring); the active tab turns dark. */
 .tab-indicator {
-  @apply pointer-events-none absolute inset-y-2 left-1 flex justify-center rounded-inner bg-glass-strong;
+  @apply pointer-events-none absolute inset-y-2 left-1 rounded-inner bg-fg;
   width: calc((100% - 0.5rem) / 5);
   transition:
     transform var(--duration-slow) var(--ease-spring),
     opacity var(--duration-fast) var(--ease-out);
 }
-.tab-dot {
-  @apply absolute bottom-1 size-1 rounded-full bg-accent shadow-accent;
-}
 
-/* FAB press: 0.94 → 1 on a spring. */
+/* Lime FAB: the glow shows on hover only. Press: 0.94 → 1 on a spring. */
 .fab {
   transition:
     scale var(--duration-base) var(--ease-spring),
@@ -166,7 +170,7 @@ function logout() {
     filter var(--duration-fast) var(--ease-out);
 }
 .fab:hover {
-  @apply shadow-accent-strong brightness-105;
+  @apply shadow-accent brightness-105;
 }
 .fab:active {
   scale: 0.94;

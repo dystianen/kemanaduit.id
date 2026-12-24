@@ -28,7 +28,7 @@ export interface BarPoint {
 
 const props = defineProps<{ points: BarPoint[]; label: string }>()
 
-/** Hovered bar index: it stays at full opacity while the others dim to 0.55. */
+/** Hovered bar index: it stays solid lime while the others dim to 0.4. */
 let hovered = -1
 
 /** Re-resolves bar colours when the hovered bar changes (including leaving the canvas). */
@@ -45,7 +45,7 @@ const plugins = [hoverDim]
 
 const data = computed<ChartData<'bar'>>(() => {
   const c = canvasColor(token('color-chart-1'))
-  const dim = withAlpha(c, 0.55)
+  const dim = withAlpha(c, 0.4)
   return {
     labels: props.points.map((p) => p.tick),
     datasets: [

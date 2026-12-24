@@ -4,7 +4,7 @@ import { useToast } from './useToast'
 
 const { toasts, dismiss } = useToast()
 const icons = { success: CircleCheck, error: CircleAlert, info: Info }
-const tones = { success: 'text-income', error: 'text-expense', info: 'text-accent' }
+const tones = { success: 'text-income', error: 'text-expense', info: 'text-accent-2' }
 
 /**
  * A leaving toast is pinned where it is and taken out of the flow, so the others slide into

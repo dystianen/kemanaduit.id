@@ -20,11 +20,7 @@ const kinds: { value: TxKind; label: string }[] = [
       :aria-pressed="model === k.value"
       :class="[
         'h-11 flex-1 rounded-full px-4 text-sm font-semibold transition-colors',
-        model === k.value
-          ? k.value === 'income'
-            ? 'bg-income text-bg'
-            : 'bg-expense text-bg'
-          : 'text-fg-muted hover:text-fg',
+        model === k.value ? 'bg-fg text-on-accent' : 'text-fg-muted hover:text-fg',
       ]"
       @click="model = k.value"
     >

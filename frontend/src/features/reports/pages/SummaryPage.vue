@@ -83,13 +83,18 @@ const errorMessage = (e: unknown) =>
 
     <template v-else>
       <div class="col-span-full grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-5">
-        <StatCard label="Pemasukan" :amount="s?.income ?? 0" tone="income" :loading="loading" />
-        <StatCard label="Pengeluaran" :amount="s?.expense ?? 0" tone="expense" :loading="loading" />
+        <StatCard label="Pemasukan" :amount="s?.income ?? 0" strip="income" :loading="loading" />
+        <StatCard
+          label="Pengeluaran"
+          :amount="s?.expense ?? 0"
+          strip="expense"
+          :loading="loading"
+        />
         <div class="col-span-2 md:col-span-1">
           <StatCard
             label="Selisih"
             :amount="s?.net ?? 0"
-            :tone="(s?.net ?? 0) < 0 ? 'expense' : 'chart'"
+            :strip="(s?.net ?? 0) < 0 ? 'expense' : 'chart'"
             :loading="loading"
           />
         </div>

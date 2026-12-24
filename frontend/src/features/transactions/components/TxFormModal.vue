@@ -183,7 +183,7 @@ function onSubmit() {
     <template #footer>
       <AppButton variant="ghost" @click="emit('close')">Batal</AppButton>
       <AppButton
-        variant="accent"
+        variant="primary"
         type="submit"
         :form="formId"
         :loading="submitting"

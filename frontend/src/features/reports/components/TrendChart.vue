@@ -15,11 +15,17 @@ import {
 import { computed, onMounted, ref } from 'vue'
 import { Line } from 'vue-chartjs'
 import type { DailyTotal } from '@/shared/api/types'
-import { canvasColor, token, withAlpha } from '@/shared/lib/color'
+import { token } from '@/shared/lib/color'
 import { formatDate, formatRupiah } from '@/shared/lib/format'
 import { prefersReducedMotion } from '@/shared/lib/motion'
 import { compactRupiah, toCumulative } from '../lib/series'
-import { chartAnimation, faintGrid, tooltipDot, tooltipTheme } from './chartTheme'
+import {
+  chartAnimation,
+  tooltipDot,
+  tooltipTheme,
+  trendColors,
+  type TrendVariant,
+} from './chartTheme'
 
 ChartJS.register(LineElement, PointElement, LinearScale, CategoryScale, Filler, Tooltip)
 
@@ -27,11 +33,18 @@ ChartJS.register(LineElement, PointElement, LinearScale, CategoryScale, Filler, 
  * Cumulative spending of the current window (solid, filled) against the previous window
  * (dashed), aligned by day index on the current window's dates.
  */
-const props = defineProps<{
-  current: DailyTotal[]
-  previous?: DailyTotal[] | null
-  label: string
-}>()
+const props = withDefaults(
+  defineProps<{
+    current: DailyTotal[]
+    previous?: DailyTotal[] | null
+    label: string
+    /** `onAccent`: drawn on the solid lime card (dark ink line, dark grid and ticks). */
+    variant?: TrendVariant
+  }>(),
+  { previous: null, variant: 'default' },
+)
+
+const colors = computed(() => trendColors(props.variant))
 
 const reduced = prefersReducedMotion()
 /** First paint is revealed by the CSS clip-path; Chart.js only tweens later data updates. */
@@ -60,7 +73,7 @@ const crosshair: Plugin<'line'> = {
     ctx.moveTo(x, top)
     ctx.lineTo(x, bottom)
     ctx.lineWidth = 1
-    ctx.strokeStyle = canvasColor(token('color-glass-border'))
+    ctx.strokeStyle = colors.value.crosshair
     ctx.stroke()
     ctx.restore()
   },
@@ -68,29 +81,27 @@ const crosshair: Plugin<'line'> = {
 const plugins = [crosshair]
 
 const data = computed<ChartData<'line'>>(() => {
-  const c1 = canvasColor(token('color-chart-1'))
-  const c2 = canvasColor(token('color-chart-2'))
-  const bg = canvasColor(token('color-bg'))
+  const c = colors.value
   const datasets: ChartData<'line'>['datasets'] = [
     {
       label: 'Total s.d. hari ini',
       data: cumCurrent.value,
-      borderColor: c1,
+      borderColor: c.line,
       borderWidth: 2.5,
       tension: 0.35,
       cubicInterpolationMode: 'monotone',
       pointRadius: 0,
       pointHoverRadius: 4.5,
-      pointHoverBackgroundColor: c1,
-      pointHoverBorderColor: bg,
+      pointHoverBackgroundColor: c.line,
+      pointHoverBorderColor: c.pointRing,
       pointHoverBorderWidth: 2,
       fill: 'origin',
       backgroundColor: (ctx: ScriptableContext<'line'>) => {
         const area = ctx.chart.chartArea
-        if (!area) return withAlpha(c1, 0.12)
+        if (!area) return c.fillTop
         const g = ctx.chart.ctx.createLinearGradient(0, area.top, 0, area.bottom)
-        g.addColorStop(0, withAlpha(c1, 0.26))
-        g.addColorStop(1, withAlpha(c1, 0))
+        g.addColorStop(0, c.fillTop)
+        g.addColorStop(1, c.fillBottom)
         return g
       },
       order: 0,
@@ -100,16 +111,16 @@ const data = computed<ChartData<'line'>>(() => {
     datasets.push({
       label: 'Periode lalu',
       data: cumPrevious.value.slice(0, labels.value.length),
-      borderColor: c2,
-      backgroundColor: c2,
+      borderColor: c.previous,
+      backgroundColor: c.previous,
       borderWidth: 1.5,
       borderDash: [4, 4],
       tension: 0.35,
       cubicInterpolationMode: 'monotone',
       pointRadius: 0,
       pointHoverRadius: 3.5,
-      pointHoverBackgroundColor: c2,
-      pointHoverBorderColor: bg,
+      pointHoverBackgroundColor: c.previous,
+      pointHoverBorderColor: c.pointRing,
       pointHoverBorderWidth: 2,
       fill: false,
       order: 1,
@@ -118,10 +129,8 @@ const data = computed<ChartData<'line'>>(() => {
 })
 
 const options = computed<ChartOptions<'line'>>(() => {
-  const subtle = canvasColor(token('color-fg-subtle'))
+  const c = colors.value
   const font = { family: token('font-sans'), size: 11 }
-  const c1 = canvasColor(token('color-chart-1'))
-  const c2 = canvasColor(token('color-chart-2'))
   const theme = tooltipTheme()
   return {
     responsive: true,
@@ -134,7 +143,7 @@ const options = computed<ChartOptions<'line'>>(() => {
         grid: { display: false },
         border: { display: false },
         ticks: {
-          color: subtle,
+          color: c.ticks,
           font,
           maxRotation: 0,
           autoSkip: true,
@@ -148,10 +157,10 @@ const options = computed<ChartOptions<'line'>>(() => {
         beginAtZero: true,
         // An all-zero range would otherwise get 0…1 ticks.
         suggestedMax: 100_000,
-        grid: { color: faintGrid(), drawTicks: false },
+        grid: { color: c.grid, drawTicks: false },
         border: { display: false },
         ticks: {
-          color: subtle,
+          color: c.ticks,
           font,
           padding: 8,
           maxTicksLimit: 3,
@@ -174,8 +183,9 @@ const options = computed<ChartOptions<'line'>>(() => {
               ]
             return `Periode lalu: ${formatRupiah(cumPrevious.value?.[i] ?? 0)}`
           },
-          labelColor: (item) => tooltipDot(item.datasetIndex === 0 ? c1 : c2).labelColor(),
-          labelPointStyle: tooltipDot(c1).labelPointStyle,
+          labelColor: (item) =>
+            tooltipDot(item.datasetIndex === 0 ? c.dotCurrent : c.dotPrevious).labelColor(),
+          labelPointStyle: tooltipDot(c.dotCurrent).labelPointStyle,
         },
       },
     },

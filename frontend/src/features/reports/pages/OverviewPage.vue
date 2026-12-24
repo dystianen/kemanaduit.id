@@ -93,7 +93,6 @@ const trendDelta = computed(() => {
         :style="{ '--i': 0 }"
         aria-labelledby="hero-title"
       >
-        <div class="hero-glow" aria-hidden="true" />
         <div class="relative flex flex-col gap-6">
           <div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-5">
             <div class="min-w-0">
@@ -102,16 +101,24 @@ const trendDelta = computed(() => {
               </p>
               <p class="mt-4 text-sm text-fg-muted">Selisih bulan ini · {{ monthLabel }}</p>
               <Skeleton v-if="loading" class="mt-2 h-14 w-64 max-w-full" />
-              <p
-                v-else
-                data-test="hero-net"
-                :class="[
-                  'mt-1 font-display text-[clamp(2.5rem,1.6rem+3.6vw,4rem)] leading-none font-semibold tracking-tight tabular-nums [overflow-wrap:anywhere]',
-                  net >= 0 ? 'text-income' : 'text-expense',
-                ]"
-              >
-                <AnimatedAmount :value="net" />
-              </p>
+              <div v-else class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-2">
+                <p
+                  data-test="hero-net"
+                  class="font-display text-[clamp(2.5rem,1.6rem+3.6vw,4rem)] leading-none font-semibold tracking-tight text-fg tabular-nums [overflow-wrap:anywhere]"
+                >
+                  <AnimatedAmount :value="net" />
+                </p>
+                <span
+                  data-test="hero-net-sign"
+                  :class="[
+                    'inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold',
+                    net >= 0 ? 'bg-income/15 text-income' : 'bg-expense/15 text-expense',
+                  ]"
+                >
+                  <span aria-hidden="true">{{ net >= 0 ? '▲' : '▼' }}</span>
+                  {{ net >= 0 ? 'Surplus' : 'Defisit' }}
+                </span>
+              </div>
             </div>
             <AppButton v-if="botUrl" :href="botUrl" variant="primary" size="lg">
               <Send :size="18" :stroke-width="1.75" aria-hidden="true" />
@@ -132,23 +139,23 @@ const trendDelta = computed(() => {
             <div
               class="grid grid-cols-2 gap-2 rounded-card border border-glass-border bg-glass p-1.5 md:p-2 @[46rem]:grid-cols-4"
             >
-              <StatCard
-                label="Pemasukan"
-                :amount="o?.income ?? 0"
-                tone="income"
-                :loading="loading"
-              />
+              <StatCard label="Pemasukan" :amount="o?.income ?? 0" tone="cyan" :loading="loading" />
               <StatCard
                 label="Pengeluaran"
                 :amount="o?.expense ?? 0"
-                tone="expense"
+                strip="expense"
                 :loading="loading"
               />
-              <StatCard label="Selisih" :amount="o?.net ?? 0" tone="chart" :loading="loading" />
+              <StatCard
+                label="Selisih"
+                :amount="o?.net ?? 0"
+                :strip="(o?.net ?? 0) < 0 ? 'expense' : 'income'"
+                :loading="loading"
+              />
               <StatCard
                 label="Total saldo"
                 :amount="o?.total_balance ?? 0"
-                tone="accent"
+                strip="neutral"
                 :loading="loading"
               />
             </div>
@@ -195,62 +202,67 @@ const trendDelta = computed(() => {
 
     <!-- Right column (lg): trend + wallet balances. -->
     <div class="contents lg:col-span-4 lg:flex lg:flex-col lg:gap-5">
-      <GlassCard
-        as="section"
-        class="reveal order-3 flex flex-col md:col-span-3 lg:order-none"
+      <!-- Signature highlight: a solid lime card with dark ink text and a dark line chart. -->
+      <section
+        data-test="trend-card"
+        class="reveal order-3 flex flex-col rounded-card bg-accent p-5 text-on-accent md:col-span-3 md:p-6 lg:order-none"
         :style="{ '--i': 1 }"
         aria-labelledby="trend-title"
       >
         <div class="flex items-start justify-between gap-3">
           <div class="min-w-0">
-            <h2 id="trend-title" class="text-lg text-fg">Pengeluaran 30 hari</h2>
-            <Skeleton v-if="last30.isPending.value" class="mt-2 h-7 w-32" />
-            <p v-else class="mt-1 font-display text-2xl font-semibold text-fg tabular-nums">
+            <h2 id="trend-title" class="text-lg">Pengeluaran 30 hari</h2>
+            <Skeleton v-if="last30.isPending.value" on-accent class="mt-2 h-7 w-32" />
+            <p v-else class="mt-1 font-display text-2xl font-semibold tabular-nums">
               {{ money(total30) }}
             </p>
           </div>
           <span
             v-if="trendDelta"
-            :class="[
-              'mt-1 shrink-0 rounded-full bg-glass-strong px-2.5 py-1 text-xs font-semibold tabular-nums',
-              trendDelta.up ? 'text-expense' : 'text-income',
-            ]"
+            class="mt-1 shrink-0 rounded-full bg-on-accent px-2.5 py-1 text-xs font-semibold text-accent tabular-nums"
+            :aria-label="`${trendDelta.up ? 'Naik' : 'Turun'} ${Math.abs(trendDelta.pct)}% dibanding 30 hari sebelumnya`"
           >
             {{ trendDelta.up ? '+' : '' }}{{ trendDelta.pct }}%
           </span>
         </div>
-        <div v-if="!trendEmpty" class="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-fg-muted">
+        <div
+          v-if="!trendEmpty"
+          class="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs font-medium text-on-accent/75"
+        >
           <span class="inline-flex items-center gap-1.5">
-            <span class="h-0.5 w-4 rounded-full bg-chart-1" aria-hidden="true" />30 hari terakhir
+            <span class="h-0.5 w-4 rounded-full bg-on-accent" aria-hidden="true" />30 hari terakhir
           </span>
           <span class="inline-flex items-center gap-1.5">
-            <span class="h-0 w-4 border-t-2 border-dashed border-chart-2" aria-hidden="true" />30
-            hari sebelumnya
+            <span
+              class="h-0 w-4 border-t-2 border-dashed border-on-accent/35"
+              aria-hidden="true"
+            />30 hari sebelumnya
           </span>
         </div>
         <div class="mt-4 h-48 lg:h-64">
-          <Skeleton v-if="last30.isPending.value" rounded="inner" class="h-full" />
+          <Skeleton v-if="last30.isPending.value" on-accent rounded="inner" class="h-full" />
           <div
             v-else-if="last30.isError.value"
-            class="grid h-full place-items-center content-center gap-3 text-center text-sm text-fg-muted"
+            class="grid h-full place-items-center content-center gap-3 text-center text-sm text-on-accent/75"
           >
             <p>Grafik gagal dimuat.</p>
-            <AppButton variant="ghost" size="sm" @click="last30.refetch()">Coba lagi</AppButton>
+            <AppButton variant="ink" size="sm" @click="last30.refetch()">Coba lagi</AppButton>
           </div>
           <p
             v-else-if="trendEmpty"
-            class="grid h-full place-items-center px-4 text-center text-sm text-fg-muted"
+            class="grid h-full place-items-center px-4 text-center text-sm text-on-accent/75"
           >
             Belum ada pengeluaran dalam 30 hari terakhir.
           </p>
           <TrendChart
             v-else
+            variant="onAccent"
             :current="last30.data.value ?? []"
             :previous="prev30.data.value"
             :label="`Grafik pengeluaran kumulatif 30 hari terakhir, total ${money(total30)}${prev30.data.value ? `, periode lalu ${money(totalPrev30)}` : ''}`"
           />
         </div>
-      </GlassCard>
+      </section>
 
       <GlassCard
         as="section"
@@ -275,7 +287,7 @@ const trendDelta = computed(() => {
           </div>
           <RouterLink
             :to="{ name: 'wallets' }"
-            class="grid size-11 shrink-0 place-items-center rounded-full bg-glass-strong text-fg transition-[background-color,color,box-shadow,scale] hover:bg-accent hover:text-on-accent hover:shadow-accent active:scale-[0.97]"
+            class="grid size-11 shrink-0 place-items-center rounded-control bg-fg text-on-accent transition-[filter,scale] hover:brightness-95 active:scale-[0.97]"
             aria-label="Kelola kantong"
           >
             <ArrowRight :size="18" :stroke-width="1.75" />

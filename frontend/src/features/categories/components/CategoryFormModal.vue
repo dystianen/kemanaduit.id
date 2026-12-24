@@ -154,7 +154,7 @@ function onSubmit() {
 
     <template #footer>
       <AppButton variant="ghost" @click="emit('close')">Batal</AppButton>
-      <AppButton variant="accent" type="submit" :form="formId" :loading="submitting">
+      <AppButton variant="primary" type="submit" :form="formId" :loading="submitting">
         Simpan
       </AppButton>
     </template>

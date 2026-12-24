@@ -56,7 +56,7 @@ function shift(dir: -1 | 1) {
         :aria-pressed="model.period === o.value"
         :class="[
           'h-11 flex-1 rounded-full px-4 text-sm font-semibold transition-colors sm:flex-none',
-          model.period === o.value ? 'bg-fg text-bg' : 'text-fg-muted hover:text-fg',
+          model.period === o.value ? 'bg-fg text-on-accent' : 'text-fg-muted hover:text-fg',
         ]"
         @click="select(o.value)"
       >

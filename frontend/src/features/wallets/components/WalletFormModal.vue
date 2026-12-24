@@ -148,7 +148,7 @@ function onSubmit() {
           :aria-describedby="initial?.is_default ? `${defaultId}-hint` : undefined"
         />
         <span
-          class="grid size-6 shrink-0 place-items-center rounded-lg border border-fg-subtle text-bg transition-colors peer-checked:border-accent peer-checked:bg-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent"
+          class="grid size-6 shrink-0 place-items-center rounded-lg border border-fg-subtle text-on-accent transition-colors peer-checked:border-accent peer-checked:bg-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent"
           aria-hidden="true"
         >
           <Check v-if="isDefault" :size="16" :stroke-width="2.5" />
@@ -169,7 +169,7 @@ function onSubmit() {
 
     <template #footer>
       <AppButton variant="ghost" @click="emit('close')">Batal</AppButton>
-      <AppButton variant="accent" type="submit" :form="formId" :loading="submitting">
+      <AppButton variant="primary" type="submit" :form="formId" :loading="submitting">
         Simpan
       </AppButton>
     </template>

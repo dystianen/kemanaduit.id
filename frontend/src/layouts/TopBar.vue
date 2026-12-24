@@ -52,7 +52,7 @@ const initials = computed(() => {
     </template>
     <RouterLink
       :to="{ name: 'settings' }"
-      class="grid size-11 shrink-0 place-items-center rounded-full bg-linear-to-br from-aurora-2 to-aurora-3 font-display text-sm font-semibold text-fg ring-2 ring-glass-border transition-shadow hover:shadow-accent"
+      class="glass grid size-11 shrink-0 place-items-center rounded-full font-display text-sm font-semibold text-fg transition-[background-color,scale] hover:bg-glass-strong active:scale-[0.97]"
       :aria-label="`Akun: ${session.me?.display_name ?? ''}`"
       :title="session.me?.display_name"
     >

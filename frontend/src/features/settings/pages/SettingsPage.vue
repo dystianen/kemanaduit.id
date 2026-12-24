@@ -165,7 +165,7 @@ async function logout() {
         <FormAlert v-if="error" :message="error" />
 
         <div class="flex justify-end">
-          <AppButton type="submit" variant="accent" :loading="saving">Simpan</AppButton>
+          <AppButton type="submit" variant="primary" :loading="saving">Simpan</AppButton>
         </div>
       </form>
     </GlassCard>

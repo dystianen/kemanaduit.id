@@ -20,8 +20,8 @@
   /* Charcoal, no blue cast. */
   --color-bg: #161617;
   /* Neutral white-alpha glass. */
-  --color-glass: rgb(255 255 255 / 0.055);
-  --color-glass-strong: rgb(255 255 255 / 0.09);
+  --color-glass: rgb(255 255 255 / 0.065);
+  --color-glass-strong: rgb(255 255 255 / 0.1);
   --color-glass-border: rgb(255 255 255 / 0.08);
   --color-glass-fallback: rgb(36 36 38 / 0.95);
   --color-fg: #f4f4f2;
@@ -83,29 +83,21 @@
   --default-transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Frosted glass surfaces. Solid fallback where backdrop-filter is unsupported. */
+/*
+ * Glass surfaces. Deliberately no live backdrop-filter: browsers drop it while an ancestor
+ * animates (cards flashed see-through on every page transition) and it is the costliest
+ * effect on phones. The backdrop photo is pre-blurred instead, so a translucent layer over
+ * it reads as frosted glass and every animation stays smooth.
+ */
 @utility glass {
   background-color: var(--color-glass);
   border: 1px solid var(--color-glass-border);
   box-shadow: var(--shadow-glass);
-  -webkit-backdrop-filter: blur(28px) saturate(110%);
-  backdrop-filter: blur(28px) saturate(110%);
-
-  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-    background-color: var(--color-glass-fallback);
-  }
 }
-
 @utility glass-strong {
   background-color: var(--color-glass-strong);
   border: 1px solid var(--color-glass-border);
   box-shadow: var(--shadow-glass);
-  -webkit-backdrop-filter: blur(28px) saturate(110%);
-  backdrop-filter: blur(28px) saturate(110%);
-
-  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-    background-color: var(--color-glass-fallback);
-  }
 }
 
 /* First paint of a page: children rise in, 40 ms apart (capped at 6). Runs once on insert. */
@@ -139,10 +131,10 @@
   }
 }
 
-/* Transform only: fading a wrapper would drop the backdrop blur of the glass inside it. */
 @keyframes reveal-in {
   from {
-    transform: translateY(12px);
+    opacity: 0;
+    transform: translateY(10px);
   }
 }
 

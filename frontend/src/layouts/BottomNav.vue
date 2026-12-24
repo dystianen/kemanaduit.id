@@ -227,9 +227,7 @@ function logout() {
       color-mix(in srgb, var(--color-white) 7%, transparent),
       color-mix(in srgb, var(--color-white) 4%, transparent)
     ),
-    color-mix(in srgb, var(--color-bg) 90%, transparent);
-  backdrop-filter: blur(24px) saturate(140%);
-  -webkit-backdrop-filter: blur(24px) saturate(140%);
+    color-mix(in srgb, var(--color-bg) 94%, transparent);
 }
 
 .nav-outline {

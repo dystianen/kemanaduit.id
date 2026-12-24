@@ -11,7 +11,8 @@
     "format": "prettier --write .",
     "typecheck": "vue-tsc --noEmit -p tsconfig.app.json && vue-tsc --noEmit -p tsconfig.node.json",
     "test": "vitest run",
-    "generate-pwa-assets": "node scripts/generate-pwa-assets.mjs"
+    "generate-pwa-assets": "node scripts/generate-pwa-assets.mjs",
+    "blur-backdrop": "node scripts/blur-backdrop.mjs"
   },
   "dependencies": {
     "@fontsource/plus-jakarta-sans": "^5.3.1",

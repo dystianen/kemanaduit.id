@@ -3,7 +3,8 @@ import { onMounted, ref } from 'vue'
 
 /*
  * Room backdrop: a dark interior photo behind the glass panels (photo by Levente Gyulai on
- * Unsplash, Unsplash License). The page paints first on the plain graphite background; the
+ * Unsplash, Unsplash License), pre-blurred at build time (scripts/blur-backdrop.mjs) so the
+ * glass panels need no live backdrop-filter. The page paints first on the plain graphite background; the
  * photo is fetched afterwards (960 px on small screens, 1920 px otherwise) and fades in once
  * decoded, so it never delays first paint or the entry bundle.
  */
@@ -11,8 +12,8 @@ const src = ref<string | null>(null)
 
 onMounted(() => {
   const url = window.matchMedia('(max-width: 900px)').matches
-    ? '/bg/room-960.webp'
-    : '/bg/room-1920.webp'
+    ? '/bg/room-soft-960.webp'
+    : '/bg/room-soft-1920.webp'
   const img = new Image()
   img.decoding = 'async'
   img.onload = () => {

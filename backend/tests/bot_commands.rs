@@ -250,3 +250,59 @@ async fn grup_switch_changes_where_next_tx_goes(pool: PgPool) {
         .iter()
         .any(|s| s.kind == SentKind::Answer && s.text == "Grup tidak ditemukan"));
 }
+
+#[sqlx::test(migrations = "./migrations")]
+async fn hapus_and_edit_ignore_other_group_tx(pool: PgPool) {
+    let app = TestApp::new(pool.clone());
+    start(&app, TG).await;
+    let u1 = user_id(&pool, TG).await;
+    let b = groups::create_shared(&pool, u1, "Rumah").await.unwrap();
+    let personal = users::get(&pool, u1).await.unwrap().active_group_id;
+
+    users::set_active_group(&pool, u1, b.id).await.unwrap();
+    app.send_update(tg_text(1, TG, "kopi 18rb")).await;
+    let id = short_id(&pool).await;
+    users::set_active_group(&pool, u1, personal).await.unwrap();
+    app.bot.take();
+
+    app.send_update(tg_text(2, TG, &format!("/hapus {id}")))
+        .await;
+    let sent = app.bot.take();
+    assert_eq!(sent[0].text, format!("Transaksi #{id} tidak ditemukan."));
+    app.send_update(tg_text(3, TG, &format!("/edit {id} 30rb")))
+        .await;
+    let sent = app.bot.take();
+    assert_eq!(sent[0].text, format!("Transaksi #{id} tidak ditemukan."));
+
+    let (amount, gid): (i64, i64) = sqlx::query_as("SELECT amount, group_id FROM transactions")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!((amount, gid), (18_000, b.id));
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn grup_callback_for_non_member_group_rejected(pool: PgPool) {
+    let app = TestApp::new(pool.clone());
+    start(&app, TG).await;
+    start(&app, TG2).await;
+    let (u1, u2) = (user_id(&pool, TG).await, user_id(&pool, TG2).await);
+    let other = groups::create_shared(&pool, u2, "Orang Lain")
+        .await
+        .unwrap();
+    let before = users::get(&pool, u1).await.unwrap().active_group_id;
+
+    app.send_update(tg_callback(
+        2,
+        TG,
+        &Callback::SetGroup(other.id).encode(),
+        77,
+    ))
+    .await;
+    let sent = app.bot.take();
+    assert!(sent
+        .iter()
+        .any(|s| s.kind == SentKind::Answer && s.text == "Grup tidak ditemukan"));
+    assert!(!sent.iter().any(|s| s.kind == SentKind::Edit));
+    assert_eq!(users::get(&pool, u1).await.unwrap().active_group_id, before);
+}

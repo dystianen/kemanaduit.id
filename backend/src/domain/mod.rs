@@ -1,5 +1,6 @@
 pub mod groups;
 pub mod period;
 pub mod seed;
+pub mod sessions;
 pub mod types;
 pub mod users;

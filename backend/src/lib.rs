@@ -1,3 +1,4 @@
+pub mod api;
 pub mod config;
 pub mod domain;
 pub mod error;
@@ -13,6 +14,7 @@ use crate::state::AppState;
 pub fn build_app(state: AppState) -> Router {
     Router::new()
         .route("/healthz", get(healthz))
+        .nest("/api", api::router())
         .with_state(state)
 }
 

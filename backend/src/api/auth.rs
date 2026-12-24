@@ -1,0 +1,148 @@
+use std::collections::BTreeMap;
+
+use axum::{
+    extract::State,
+    http::{header, HeaderValue, StatusCode},
+    response::{IntoResponse, Response},
+    Json,
+};
+use serde::Deserialize;
+use serde_json::{json, Value};
+
+use super::{
+    extract::{cookie_value, ApiJson, SESSION_COOKIE},
+    me::build_me,
+};
+use crate::{
+    config::Config,
+    domain::{
+        sessions,
+        users::{self, TelegramIdentity, User},
+    },
+    error::{AppError, AppResult},
+    state::AppState,
+    telegram::login::verify_login_widget,
+};
+
+const SESSION_MAX_AGE_SECS: u32 = 30 * 24 * 60 * 60;
+
+fn session_cookie(config: &Config, value: &str, max_age: u32) -> AppResult<HeaderValue> {
+    let secure = if config.cookie_secure { "; Secure" } else { "" };
+    HeaderValue::from_str(&format!(
+        "{SESSION_COOKIE}={value}; HttpOnly; SameSite=Strict; Path=/; Max-Age={max_age}{secure}"
+    ))
+    .map_err(|e| AppError::Internal(e.into()))
+}
+
+/// Creates a session for `user` and answers with `Me` plus the session cookie.
+async fn login_response(state: &AppState, user: &User) -> AppResult<Response> {
+    let token = sessions::create(&state.pool, user.id).await?;
+    let cookie = session_cookie(&state.config, &token, SESSION_MAX_AGE_SECS)?;
+    let me = build_me(&state.pool, user).await?;
+    Ok(([(header::SET_COOKIE, cookie)], Json(me)).into_response())
+}
+
+pub async fn config(State(state): State<AppState>) -> Json<Value> {
+    Json(json!({
+        "bot_username": state.config.bot_username,
+        "dev_login": state.config.dev_login,
+    }))
+}
+
+fn now_unix() -> i64 {
+    chrono::Utc::now().timestamp()
+}
+
+/// Flattens the widget's JSON payload into strings (numbers without quotes,
+/// nulls skipped). Nested values make the payload invalid.
+fn stringify_payload(obj: serde_json::Map<String, Value>) -> Option<BTreeMap<String, String>> {
+    let mut map = BTreeMap::new();
+    for (k, v) in obj {
+        let s = match v {
+            Value::Null => continue,
+            Value::String(s) => s,
+            Value::Number(n) => n.to_string(),
+            Value::Bool(b) => b.to_string(),
+            Value::Array(_) | Value::Object(_) => return None,
+        };
+        map.insert(k, s);
+    }
+    Some(map)
+}
+
+pub async fn telegram(
+    State(state): State<AppState>,
+    ApiJson(body): ApiJson<serde_json::Map<String, Value>>,
+) -> AppResult<Response> {
+    let fields = stringify_payload(body).ok_or(AppError::Unauthorized)?;
+    if state.config.bot_token.is_empty()
+        || !verify_login_widget(&fields, &state.config.bot_token, now_unix())
+    {
+        return Err(AppError::Unauthorized);
+    }
+    let id = fields
+        .get("id")
+        .and_then(|v| v.parse::<i64>().ok())
+        .ok_or(AppError::Unauthorized)?;
+    let first_name = fields
+        .get("first_name")
+        .filter(|n| !n.trim().is_empty())
+        .cloned()
+        .ok_or(AppError::Unauthorized)?;
+    let identity = TelegramIdentity {
+        id,
+        first_name,
+        last_name: fields.get("last_name").cloned(),
+        username: fields.get("username").cloned(),
+    };
+    let (user, _) = users::upsert_from_telegram(&state.pool, &identity).await?;
+    login_response(&state, &user).await
+}
+
+#[derive(Deserialize)]
+pub struct MagicBody {
+    token: String,
+}
+
+pub async fn magic(
+    State(state): State<AppState>,
+    ApiJson(body): ApiJson<MagicBody>,
+) -> AppResult<Response> {
+    let user_id = sessions::consume_magic_link(&state.pool, &body.token).await?;
+    let user = users::get(&state.pool, user_id).await?;
+    login_response(&state, &user).await
+}
+
+#[derive(Deserialize)]
+pub struct DevLoginBody {
+    telegram_id: i64,
+    name: String,
+}
+
+pub async fn dev_login(
+    State(state): State<AppState>,
+    ApiJson(body): ApiJson<DevLoginBody>,
+) -> AppResult<Response> {
+    if !state.config.dev_login {
+        return Err(AppError::NotFound);
+    }
+    let identity = TelegramIdentity {
+        id: body.telegram_id,
+        first_name: body.name,
+        last_name: None,
+        username: None,
+    };
+    let (user, _) = users::upsert_from_telegram(&state.pool, &identity).await?;
+    login_response(&state, &user).await
+}
+
+pub async fn logout(
+    State(state): State<AppState>,
+    headers: header::HeaderMap,
+) -> AppResult<Response> {
+    if let Some(token) = cookie_value(&headers, SESSION_COOKIE) {
+        sessions::delete(&state.pool, &token).await?;
+    }
+    let cookie = session_cookie(&state.config, "", 0)?;
+    Ok((StatusCode::NO_CONTENT, [(header::SET_COOKIE, cookie)]).into_response())
+}

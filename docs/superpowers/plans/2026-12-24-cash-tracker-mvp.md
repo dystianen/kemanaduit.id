@@ -9,7 +9,7 @@
 - Logika bisnis ada di `domain/` dan dipakai bersama oleh `api/` dan `telegram/`.
 - Parser pesan murni berbasis aturan (tanpa AI).
 - Frontend Vue 3 SPA memanggil API lewat cookie session.
-- Produksi: Caddy menyajikan SPA statis dan meneruskan `/api` + `/telegram` ke backend. Semua dijalankan dengan Docker Compose di VPS.
+- Produksi: Caddy menyajikan SPA statis dan meneruskan `/api` + `/telegram` ke backend. Semua berjalan sebagai container **Podman** (`podman compose`) di VPS. Database: **PostgreSQL 16**.
 
 **Tech Stack:**
 - Backend: Rust (edition 2021), axum 0.8, tokio, sqlx 0.8 (postgres, macros, migrate, chrono), PostgreSQL 16, reqwest (rustls), serde, chrono + chrono-tz, hmac + sha2, async-trait, tower-http, axum-extra (cookie), tracing.
@@ -33,6 +33,20 @@
 - Format rupiah: `Rp18.000`, `Rp0`, `-Rp5.000`.
 - Teks UI dan teks bot dalam Bahasa Indonesia.
 - Tidak ada AI, WhatsApp, budget, recurring, ekspor, maupun PWA di plan ini (masuk Fase 2+).
+- **Quality gate setiap task (wajib lulus sebelum commit):**
+  - backend: `cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test`
+  - frontend: `npm run lint && npm run typecheck && npm run test` (ESLint flat config `eslint-plugin-vue` + `typescript-eslint` + Prettier, `vue-tsc --noEmit`, `vitest run`)
+- **Layering backend:**
+  - `api/` = handler tipis (extract → panggil `domain/` → map ke JSON);
+  - SQL hanya ada di `domain/`;
+  - `telegram/` memanggil `domain/`, tidak pernah memanggil `api/`;
+  - tidak ada `unwrap()`/`expect()` di jalur request (kecuali regex statis).
+- **Struktur frontend berbasis fitur** (lihat Struktur File):
+  - SFC `<script setup lang="ts">`, nama komponen PascalCase, composable `useXxx`, tanpa `any`;
+  - data server hanya lewat vue-query di `features/*/api.ts`;
+  - state global hanya sesi (pinia).
+- **Desain:** semua UI memakai primitive di `shared/ui` dan token di bagian **Design System**. Tidak boleh ada hex warna mentah di komponen fitur.
+- **Responsif:** layout dicek di lebar 360, 768, 1024, dan 1440 px. Tidak boleh ada scroll horizontal. Target sentuh minimal 44 px.
 
 ## Review Focus
 
@@ -49,14 +63,14 @@
 ```
 cash-tracker/
   PRD.md
-  docker-compose.yml              # db (dev+prod), backend, caddy
-  docker-compose.dev.yml          # hanya db + port 5432 untuk dev/test
+  compose.yaml                    # prod: db (postgres:16), backend, web (caddy) — dijalankan dengan `podman compose`
+  scripts/dev-db.sh               # dev/test: jalankan postgres:16 via `podman run` di port 5432
   Caddyfile
   .env.example
   scripts/set-webhook.sh
   backend/
     Cargo.toml
-    Dockerfile
+    Containerfile
     migrations/0001_init.sql
     src/
       main.rs                     # baca Config, pool, migrate, spawn polling (opsional), serve
@@ -88,21 +102,95 @@ cash-tracker/
       common/mod.rs               # TestApp, login helper, request helper
       api_*.rs  bot_*.rs
   frontend/
-    package.json  vite.config.ts  tsconfig.json  index.html
-    Dockerfile                    # build statis, di-copy ke image caddy
+    package.json  vite.config.ts  tsconfig.json  eslint.config.js  .prettierrc  index.html
+    Containerfile                 # build statis, di-copy ke image caddy
     src/
-      main.ts  App.vue  router.ts  style.css
-      api/client.ts  api/types.ts  api/queries.ts
-      stores/session.ts
-      lib/format.ts  lib/period.ts
-      layouts/DashboardLayout.vue
-      components/ GroupSwitcher.vue StatCard.vue TxList.vue TxFormModal.vue
-                  ConfirmDialog.vue PeriodPicker.vue EmptyState.vue Modal.vue
-      pages/ LoginPage.vue MagicPage.vue InvitePage.vue OverviewPage.vue
-             TransactionsPage.vue WalletsPage.vue CategoriesPage.vue
-             SummaryPage.vue GroupsPage.vue SettingsPage.vue
-    tests/ format.test.ts period.test.ts client.test.ts TxFormModal.test.ts
+      app/        main.ts  App.vue  router.ts
+      styles/     main.css                      # Tailwind v4 + @theme token (Design System)
+      shared/
+        api/      client.ts  types.ts
+        lib/      format.ts  period.ts
+        ui/       GlassCard.vue  AppButton.vue  AppInput.vue  AppSelect.vue  Modal.vue
+                  ConfirmDialog.vue  EmptyState.vue  StatCard.vue  Skeleton.vue  Toast.vue  useToast.ts
+      layouts/    DashboardLayout.vue  SidebarRail.vue  BottomNav.vue  TopBar.vue  AppBackground.vue
+      features/
+        auth/          store.ts  api.ts  components/TelegramLoginButton.vue  pages/{LoginPage,MagicPage}.vue
+        groups/        api.ts  components/GroupSwitcher.vue  pages/{GroupsPage,InvitePage}.vue
+        transactions/  api.ts  components/{TxList,TxFormModal}.vue  pages/TransactionsPage.vue
+        wallets/       api.ts  pages/WalletsPage.vue
+        categories/    api.ts  pages/CategoriesPage.vue
+        reports/       api.ts  components/{PeriodPicker,TrendChart,CategoryDonut}.vue  pages/{OverviewPage,SummaryPage}.vue
+        settings/      pages/SettingsPage.vue
+    tests/        shared/  features/        # struktur cermin src/
 ```
+
+---
+
+## Design System — "Warm Glass" (dark)
+
+Arah visual mengikuti referensi: kartu kaca buram di atas latar gelap dengan cahaya hangat oranye/ungu, angka besar, sudut sangat bulat.
+
+**Token** (didefinisikan sekali di `styles/main.css` lewat `@theme`, dipakai sebagai utility Tailwind):
+
+| Token | Nilai |
+|---|---|
+| `--color-bg` | `#0E0D10` |
+| `--color-glass` / `--color-glass-strong` | `rgb(255 255 255 / 0.06)` / `rgb(255 255 255 / 0.10)` |
+| `--color-glass-border` | `rgb(255 255 255 / 0.10)` |
+| `--color-fg` / `--color-fg-muted` / `--color-fg-subtle` | `#F5F4F2` / `rgb(245 244 242 / 0.66)` / `rgb(245 244 242 / 0.45)` |
+| `--color-accent` (aksen utama, nav aktif, focus ring) | `#FF7A1A` |
+| `--color-income` | `#C6F08A` |
+| `--color-expense` | `#FF8A7A` |
+| `--color-chart-1` / `--color-chart-2` | `#E8F25C` / `#F3EBC4` |
+| `--radius-card` / `--radius-inner` / `--radius-control` | `28px` / `20px` / `14px` (tombol utama berbentuk pill) |
+| Blur kaca | `backdrop-filter: blur(24px) saturate(140%)` + `box-shadow: 0 8px 32px rgb(0 0 0 / 0.35)` |
+| Font | Display **Sora** (600) untuk judul & angka besar; body **Plus Jakarta Sans**; angka `tabular-nums` |
+| Ikon | `lucide-vue-next`, 20 px, stroke 1.75 |
+
+**Latar (`AppBackground.vue`):** `--color-bg` + 3 radial gradient fixed yang di-blur:
+- oranye `#FF6B1A` opacity 0.35 di kanan atas;
+- plum `#6B3B5E` 0.35 di kiri tengah;
+- amber `#FFB36B` 0.15 di bawah.
+
+**Fallback:** `@supports not (backdrop-filter: blur(1px))` → kaca diganti `rgb(32 30 34 / 0.94)`.
+
+**Primitive `shared/ui`:**
+- `GlassCard` (props `strong?`, `padding?: 'sm'|'md'|'lg'`)
+- `AppButton` (variant `primary` = putih dengan teks gelap seperti "Start Now"; `accent` = oranye; `ghost` = kaca; `danger`; size `sm|md|lg`; state `loading`)
+- `AppInput` / `AppSelect` (kaca, label + pesan error + hint)
+- `Modal` (desktop: dialog tengah; < 768 px: bottom sheet; focus trap; Esc menutup)
+- `ConfirmDialog`
+- `EmptyState`
+- `StatCard` (label, nilai besar Sora, delta opsional, garis aksen bawah berwarna seperti strip statistik di referensi)
+- `Skeleton`
+- `Toast` + `useToast()`
+
+**Layout responsif:**
+- **≥ 1024 px:**
+  - `SidebarRail` berupa kaca melayang selebar 72 px berisi ikon + tooltip (Overview, Transaksi, Kantong, Kategori, Summary, Grup), dengan Pengaturan & Keluar di bawah; ikon aktif memakai latar `glass-strong` + titik aksen.
+  - `TopBar`: judul halaman (Sora 32 px) di kiri; `GroupSwitcher`, tombol "Catat via Telegram", dan avatar di kanan.
+  - Konten berupa grid 12 kolom, gap 20 px, max-width 1440 px.
+- **768–1023 px:** rail tetap ada, grid 6 kolom.
+- **< 768 px:**
+  - rail disembunyikan;
+  - `TopBar` ringkas (GroupSwitcher + avatar);
+  - `BottomNav` kaca menempel di bawah berisi Overview, Transaksi, tombol tengah **+** (FAB oranye → `TxFormModal`), Summary, Menu (bottom sheet berisi Kantong, Kategori, Grup, Pengaturan, Keluar);
+  - padding bawah konten memperhitungkan `env(safe-area-inset-bottom)`.
+
+**Komposisi Overview (desktop):**
+- **Kolom kiri (8 kolom):**
+  - kartu hero: "Halo, {nama}", nominal **Selisih bulan ini** besar, tombol primary "Catat via Telegram", lalu strip kaca berisi 4 `StatCard` (Pemasukan, Pengeluaran, Selisih, Jumlah transaksi);
+  - di bawahnya, "Transaksi Terbaru" berupa baris kaca `radius-inner`.
+- **Kolom kanan (4 kolom):**
+  - kartu "Pengeluaran 30 hari" (`TrendChart` garis halus warna chart-1/chart-2, tooltip pill gelap);
+  - kartu "Saldo per Kantong".
+- **Mobile:** semua kartu ditumpuk dengan urutan hero → stat (grid 2×2) → saldo → tren → transaksi.
+
+**Gerak & aksesibilitas:**
+- transisi 150–200 ms ease-out, dimatikan saat `prefers-reduced-motion`;
+- kontras teks ≥ 4.5:1 di atas kaca;
+- focus ring 2 px `--color-accent`;
+- semua tombol ikon punya `aria-label`.
 
 ---
 
@@ -155,7 +243,8 @@ Bentuk JSON:
 ### Task 1: Scaffold backend, skema DB, health check, test harness
 
 **Files:**
-- Create: `backend/Cargo.toml`, `backend/src/{main.rs,lib.rs,config.rs,error.rs,state.rs}`, `backend/migrations/0001_init.sql`, `backend/tests/common/mod.rs`, `backend/tests/api_health.rs`, `docker-compose.dev.yml`, `.env.example`, `.gitignore`
+- Create: `backend/Cargo.toml`, `backend/src/{main.rs,lib.rs,config.rs,error.rs,state.rs}`, `backend/migrations/0001_init.sql`, `backend/tests/common/mod.rs`, `backend/tests/api_health.rs`, `scripts/dev-db.sh`, `.env.example`
+- Modify: `.gitignore` (sudah ada di root)
 
 **Interfaces:**
 - Produces:
@@ -166,7 +255,7 @@ Bentuk JSON:
   - `build_app(state: AppState) -> axum::Router` dengan `GET /healthz → 200 "ok"`.
   - Test helper `TestApp::new(pool: PgPool) -> TestApp { router, pool }` dan `TestApp::request(method, path, body: Option<Value>, cookie: Option<&str>) -> (StatusCode, Value)`. Field `bot: Arc<RecordingBotApi>` ditambahkan di Task 12.
 
-- [ ] **Step 1:** `git init` di root, buat `.gitignore` (`target/`, `node_modules/`, `dist/`, `.env`), `docker-compose.dev.yml` (service `db`: `postgres:16`, user/password/db `cashtracker`, port `5432:5432`, volume `pgdata`), dan `.env.example` berisi semua variabel `Config` dengan contoh nilai (`DATABASE_URL=postgres://cashtracker:cashtracker@localhost:5432/cashtracker`, `TELEGRAM_MODE=polling`, `COOKIE_SECURE=false`, `DEV_LOGIN=true`, `PUBLIC_URL=http://localhost:5173`).
+- [ ] **Step 1:** Repo git sudah ada (branch `feat/mvp`). Buat `scripts/dev-db.sh` (idempoten: kalau container `cashtracker-db` belum ada → `podman run -d --name cashtracker-db -e POSTGRES_USER=cashtracker -e POSTGRES_PASSWORD=cashtracker -e POSTGRES_DB=cashtracker -p 5432:5432 -v cashtracker-pgdata:/var/lib/postgresql/data docker.io/library/postgres:16`; kalau sudah ada tapi berhenti → `podman start`; lalu tunggu `pg_isready` lewat `podman exec`), dan `.env.example` berisi semua variabel `Config` dengan contoh nilai (`DATABASE_URL=postgres://cashtracker:cashtracker@localhost:5432/cashtracker`, `TELEGRAM_MODE=polling`, `COOKIE_SECURE=false`, `DEV_LOGIN=true`, `PUBLIC_URL=http://localhost:5173`).
 - [ ] **Step 2:** Tulis `migrations/0001_init.sql`:
 
 ```sql
@@ -268,7 +357,7 @@ CREATE TABLE tg_updates (update_id BIGINT PRIMARY KEY, received_at TIMESTAMPTZ N
 ```
 
 - [ ] **Step 3:** Tulis test `health_ok` di `tests/api_health.rs` menggunakan `#[sqlx::test(migrations = "./migrations")]`. Assert `GET /healthz` → 200.
-- [ ] **Step 4:** Jalankan `docker compose -f docker-compose.dev.yml up -d db && cd backend && cargo test --test api_health`. Expected: FAIL (kompilasi gagal, `build_app` belum ada).
+- [ ] **Step 4:** Jalankan `./scripts/dev-db.sh && cd backend && cargo test --test api_health`. Expected: FAIL (kompilasi gagal, `build_app` belum ada).
 - [ ] **Step 5:** Implementasikan `config.rs`, `error.rs`, `state.rs`, `lib.rs` (`build_app`), `main.rs`, dan `tests/common/mod.rs`. `main.rs` menjalankan `sqlx::migrate!()` lalu serve di `bind_addr` (default `0.0.0.0:8080`).
 - [ ] **Step 6:** Jalankan `cargo test --test api_health`. Expected: PASS.
 - [ ] **Step 7:** Commit: `git add -A && git commit -m "backend scaffold, schema, health check"`
@@ -774,7 +863,7 @@ Aturan:
   - Unit test: `commands::parse("/edit@CashBot k3d9a 30rb") == Some(Edit("k3d9a","30rb"))`, `parse("/hapus") == None`, dan round-trip `Callback::decode(c.encode()) == Some(c)` untuk semua varian.
 - [ ] **Step 2:** Jalankan `cargo test --test bot_record --test bot_webhook telegram::`. Expected: FAIL.
 - [ ] **Step 3:** Implementasikan, termasuk `clock` di `AppState` (perbarui `TestApp` supaya jamnya bisa diatur lewat `TestApp::set_now`).
-- [ ] **Step 4:** Jalankan `cargo test`. Expected: semua PASS.
+- [ ] **Step 4:** Jalankan quality gate backend (`cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test`). Expected: semua PASS.
 - [ ] **Step 5:** Commit: `git commit -am "bot: onboarding, recording, tx callbacks"`
 
 ---
@@ -802,7 +891,7 @@ Aturan:
   - `callback_data_within_64_bytes`: encode setiap varian `Callback` dengan nilai `i64::MAX` → `len() <= 64`. Semua `data` di keyboard yang terekam selama test ini juga ≤ 64.
 - [ ] **Step 2:** Jalankan `cargo test --test bot_prompts`. Expected: FAIL.
 - [ ] **Step 3:** Implementasikan.
-- [ ] **Step 4:** Jalankan `cargo test`. Expected: semua PASS.
+- [ ] **Step 4:** Jalankan quality gate backend (`cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test`). Expected: semua PASS.
 - [ ] **Step 5:** Commit: `git commit -am "bot: category prompt and keyword learning"`
 
 ---
@@ -827,7 +916,7 @@ Aturan:
 - [ ] **Step 1:** Tulis test `saldo_lists_wallets`, `bulan_summary_with_top_categories` (pakai `set_now`), `undo_deletes_latest_own_tx` (transaksi user lain di grup yang sama tidak terhapus), `hapus_unknown_id`, `edit_amount_vs_note` (`/edit {id} 30rb` mengubah amount, `/edit {id} kopi susu` mengubah note), dan `grup_switch_changes_where_next_tx_goes`.
 - [ ] **Step 2:** Jalankan `cargo test --test bot_commands`. Expected: FAIL.
 - [ ] **Step 3:** Implementasikan.
-- [ ] **Step 4:** Jalankan `cargo test`. Expected: semua PASS.
+- [ ] **Step 4:** Jalankan quality gate backend (`cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test`). Expected: semua PASS.
 - [ ] **Step 5:** Commit: `git commit -am "bot: saldo, summaries, undo, hapus, edit, grup"`
 
 ---
@@ -835,38 +924,36 @@ Aturan:
 ### Task 16: Scaffold frontend, klien API, sesi, login, layout
 
 **Files:**
-- Create: `frontend/` (Vite vue-ts), `src/{main.ts,App.vue,router.ts,style.css}`, `src/api/{client.ts,types.ts,queries.ts}`, `src/stores/session.ts`, `src/lib/{format.ts,period.ts}`, `src/layouts/DashboardLayout.vue`, `src/components/{GroupSwitcher.vue,Modal.vue,ConfirmDialog.vue,EmptyState.vue}`, `src/pages/{LoginPage.vue,MagicPage.vue}`, `tests/{format.test.ts,period.test.ts,client.test.ts}`
+- Create: `frontend/` (Vite vue-ts) dengan `eslint.config.js`, `.prettierrc`, dan script npm `lint`, `typecheck`, `test`; `src/app/{main.ts,App.vue,router.ts}`, `src/styles/main.css` (token Design System), `src/shared/api/{client.ts,types.ts}`, `src/shared/lib/{format.ts,period.ts}`, semua primitive `src/shared/ui/*` (lihat Design System), `src/layouts/*`, `src/features/auth/{store.ts,api.ts,components/TelegramLoginButton.vue,pages/LoginPage.vue,pages/MagicPage.vue}`, `src/features/groups/{api.ts,components/GroupSwitcher.vue}`, kerangka `api.ts` untuk tiap fitur
+- Test: `tests/shared/{format.test.ts,period.test.ts,client.test.ts}`, `tests/shared/ui/Modal.test.ts`
 
 **Interfaces:**
 - Consumes: Kontrak API.
 - Produces:
-  - `api/types.ts`: tipe TS untuk semua bentuk JSON di Kontrak API (nama sama persis: `Me`, `GroupSummary`, `Member`, `Invite`, `InvitePreview`, `Wallet`, `Category`, `Tx`, `TxPage`, `CategoryTotal`, `Overview`, `Summary`).
-  - `api/client.ts`: `class ApiError extends Error { status: number; code: string }` dan `api<T>(method: string, path: string, body?: unknown): Promise<T>` (prefix `/api`, `credentials: 'include'`, JSON). Status 401 memanggil callback `onUnauthorized` yang didaftarkan lewat `setUnauthorizedHandler(fn)`.
-  - `lib/format.ts`: `formatRupiah(n: number): string` (output sama dengan Rust), `formatDate(iso: string): string` (`"24 Des 2026"`), `parseRupiahInput(s: string): number | null` (`"25.000"` → 25000).
-  - `lib/period.ts`: `type Period = 'day'|'week'|'month'|'year'` dan `periodRange(p: Period, today: Date, startDay: number): { from: string; to: string }`, port dari Task 4 dengan kasus uji yang sama.
-  - `stores/session.ts` (pinia): state `me: Me | null`. Actions `load()`, `loginTelegram(payload)`, `loginMagic(token)`, `devLogin(id, name)`, `logout()`, `switchGroup(id)`. Getter `activeGroup`.
-  - `api/queries.ts`: composable vue-query dengan key `[resource, gid, params]`: `useWallets(gid)`, `useCategories(gid)`, `useTransactions(gid, filter)` (infinite), `useOverview(gid, range)`, `useSummary(gid, range)`, `useGroups()`, `useMembers(gid)`, `useInvites(gid)`, plus mutation per resource. Setiap mutation meng-invalidate key resource-nya, dan mutation transaksi juga meng-invalidate `overview`, `summary`, dan `wallets`.
+  - `shared/api/types.ts`: tipe TS untuk semua bentuk JSON di Kontrak API (nama sama persis: `Me`, `GroupSummary`, `Member`, `Invite`, `InvitePreview`, `Wallet`, `Category`, `Tx`, `TxPage`, `CategoryTotal`, `Overview`, `Summary`).
+  - `shared/api/client.ts`: `class ApiError extends Error { status: number; code: string }` dan `api<T>(method: string, path: string, body?: unknown): Promise<T>` (prefix `/api`, `credentials: 'include'`, JSON). Status 401 memanggil callback `onUnauthorized` yang didaftarkan lewat `setUnauthorizedHandler(fn)`.
+  - `shared/lib/format.ts`: `formatRupiah(n: number): string` (output sama dengan Rust), `formatDate(iso: string): string` (`"24 Des 2026"`), `parseRupiahInput(s: string): number | null` (`"25.000"` → 25000).
+  - `shared/lib/period.ts`: `type Period = 'day'|'week'|'month'|'year'` dan `periodRange(p: Period, today: Date, startDay: number): { from: string; to: string }`, port dari Task 4 dengan kasus uji yang sama.
+  - `features/auth/store.ts` (pinia `useSessionStore`): state `me: Me | null`. Actions `load()`, `loginTelegram(payload)`, `loginMagic(token)`, `devLogin(id, name)`, `logout()`, `switchGroup(id)`. Getter `activeGroup`.
+  - `features/*/api.ts`: composable vue-query dengan key `[resource, gid, params]`: `useWallets(gid)`, `useCategories(gid)`, `useTransactions(gid, filter)` (infinite), `useOverview(gid, range)`, `useSummary(gid, range)`, `useGroups()`, `useMembers(gid)`, `useInvites(gid)`, plus mutation per resource. Setiap mutation meng-invalidate key resource-nya, dan mutation transaksi juga meng-invalidate `overview`, `summary`, dan `wallets`.
   - Router:
     - `/login`, `/auth/magic`, `/undangan/:token` (publik)
     - `/dashboard` (layout) dengan child `''` Overview, `transactions`, `wallets`, `categories`, `summary`, `groups`, `settings`
     - guard: rute di bawah `/dashboard` memanggil `session.load()`; kalau 401 → `/login?redirect=…`
   - `LoginPage`: muat `GET /api/config`, sisipkan script `https://telegram.org/js/telegram-widget.js?22` dengan `data-telegram-login={bot_username}`, `data-size="large"`, `data-onauth="onTelegramAuth(user)"` (fungsi global memanggil `loginTelegram`), dan teks "Atau ketik /dashboard di bot Telegram untuk link login". Kalau `dev_login` aktif, tampilkan form Telegram ID + nama.
   - `MagicPage`: baca `?token`, panggil `loginMagic`, lalu arahkan ke `/dashboard` (atau tampilkan pesan error dan link ke `/login`).
-  - `DashboardLayout`:
-    - sidebar berisi menu Overview, Transaksi, Kantong, Kategori, Summary, Grup, Pengaturan;
-    - `GroupSwitcher` di atas menu;
-    - tombol "Catat via Telegram" yang membuka `https://t.me/{bot_username}`;
-    - tombol Keluar;
-    - di layar < 768px, sidebar menjadi drawer.
+  - `DashboardLayout` = `AppBackground` + `SidebarRail` + `TopBar` + `BottomNav` sesuai bagian **Layout responsif** di Design System. Tombol "Catat via Telegram" membuka `https://t.me/{bot_username}`. FAB **+** di mobile membuka `TxFormModal` (dibuat di Task 18; sampai saat itu arahkan ke `/dashboard/transactions?new=1`).
+  - `LoginPage`: kartu kaca di tengah layar dengan logo, judul "Masuk ke CashTracker", dan `TelegramLoginButton`.
   - Vite dev proxy `/api` → `http://localhost:8080`.
 
 - [ ] **Step 1:** Scaffold `npm create vite@latest frontend -- --template vue-ts`, pasang dependensi (lihat Tech Stack), lalu set Tailwind v4 lewat `@tailwindcss/vite`. Tulis test:
   - `format.test.ts`: `formatRupiah(18000) === 'Rp18.000'`, `formatRupiah(0) === 'Rp0'`, `formatRupiah(-5000) === '-Rp5.000'`, `parseRupiahInput('25.000') === 25000`, `parseRupiahInput('abc') === null`.
   - `period.test.ts`: enam kasus `range` dari Task 4, dengan nilai yang sama.
+  - `Modal.test.ts`: Esc meng-emit `close`; fokus berpindah ke elemen pertama di dalam modal saat dibuka.
   - `client.test.ts`: mock `fetch` mengembalikan 401 → handler terpanggil dan `ApiError.status === 401`; 422 `{error:'validation', message:'X'}` → `ApiError.message === 'X'`.
-- [ ] **Step 2:** Jalankan `cd frontend && npx vitest run`. Expected: FAIL.
+- [ ] **Step 2:** Jalankan `cd frontend && npm run test`. Expected: FAIL.
 - [ ] **Step 3:** Implementasikan semua file di atas.
-- [ ] **Step 4:** Jalankan `npx vitest run && npx vue-tsc --noEmit`. Expected: PASS tanpa error tipe. Lalu verifikasi manual: jalankan backend (`DEV_LOGIN=true`) + `npm run dev`, dev-login → masuk `/dashboard` dengan layout tampil → ganti grup lewat switcher → reload tetap login.
+- [ ] **Step 4:** Jalankan `npm run lint && npm run typecheck && npm run test`. Expected: semua PASS. Lalu verifikasi manual: jalankan backend (`DEV_LOGIN=true`) + `npm run dev`, dev-login → masuk `/dashboard` → layout tampil benar di lebar 375, 768, dan 1280 px (rail vs bottom nav) → ganti grup lewat switcher → reload tetap login.
 - [ ] **Step 5:** Commit: `git add frontend && git commit -m "frontend scaffold, api client, auth, layout"`
 
 ---
@@ -874,7 +961,8 @@ Aturan:
 ### Task 17: Halaman Overview dan Summary
 
 **Files:**
-- Create: `src/pages/{OverviewPage.vue,SummaryPage.vue}`, `src/components/{StatCard.vue,PeriodPicker.vue,TxList.vue}`
+- Create: `src/features/reports/{api.ts,components/PeriodPicker.vue,components/TrendChart.vue,components/CategoryDonut.vue,pages/OverviewPage.vue,pages/SummaryPage.vue}`, `src/features/transactions/components/TxList.vue`
+- Test: `tests/features/transactions/TxList.test.ts`
 
 **Interfaces:**
 - Consumes: `useOverview`, `useSummary`, `periodRange`, `formatRupiah`.
@@ -882,17 +970,18 @@ Aturan:
   - `TxList.vue` props `{ items: Tx[]; compact?: boolean }`, emit `edit(tx)` dan `delete(tx)`. Item dikelompokkan per `occurred_on`, setiap baris menampilkan ikon kategori, catatan, kantong, nama pembuat (kalau grup bukan personal), dan nominal berwarna (income hijau `+`, expense merah `−`). Dipakai lagi di Task 18.
   - `PeriodPicker.vue` `v-model: { period: Period; anchor: string }` dengan tombol Hari/Minggu/Bulan/Tahun dan navigasi ‹ › untuk geser periode.
   - Overview:
-    - sapaan `"Halo, {display_name}"`;
-    - 3 `StatCard` (Pemasukan, Pengeluaran, Selisih) untuk bulan berjalan sesuai `period_start_day`;
+    - komposisi sesuai **Komposisi Overview** di Design System;
+    - `StatCard` Pemasukan, Pengeluaran, Selisih, Jumlah transaksi untuk bulan berjalan sesuai `period_start_day`;
+    - `TrendChart` pengeluaran harian 30 hari dihitung dari `GET …/transactions?kind=expense&from&to&limit=200` dan dijumlahkan per hari di client (tanpa endpoint baru);
     - "Transaksi Terbaru" (`TxList compact`, link "Lihat semua");
     - "Saldo per Kantong" + total;
     - kalau belum ada transaksi, tampilkan `EmptyState` "Belum ada transaksi. Coba ketik `kopi 18rb` di bot Telegram".
   - Summary: `PeriodPicker`, 3 `StatCard`, donut "Pengeluaran per Kategori" (vue-echarts, warna dari `category.color`), bar horizontal "Sumber Pemasukan", dan `EmptyState` "Belum ada data pengeluaran."
 
-- [ ] **Step 1:** Tulis `tests/TxList.test.ts`: render 3 transaksi di 2 tanggal → muncul 2 header tanggal, nominal income diawali `+`, expense diawali `−`.
-- [ ] **Step 2:** Jalankan `npx vitest run TxList`. Expected: FAIL.
+- [ ] **Step 1:** Tulis `tests/features/transactions/TxList.test.ts`: render 3 transaksi di 2 tanggal → muncul 2 header tanggal, nominal income diawali `+`, expense diawali `−`.
+- [ ] **Step 2:** Jalankan `npm run test -- TxList`. Expected: FAIL.
 - [ ] **Step 3:** Implementasikan komponen dan kedua halaman.
-- [ ] **Step 4:** Jalankan `npx vitest run && npx vue-tsc --noEmit`. Expected: PASS. Verifikasi manual: catat 3 transaksi lewat bot (mode polling) → angka Overview cocok dengan `/bulan` di bot, dan donut Summary menampilkan kategori yang benar.
+- [ ] **Step 4:** Jalankan `npm run lint && npm run typecheck && npm run test`. Expected: PASS. Verifikasi manual: catat 3 transaksi lewat bot (mode polling) → angka Overview cocok dengan `/bulan` di bot, dan donut Summary menampilkan kategori yang benar.
 - [ ] **Step 5:** Commit: `git commit -am "frontend: overview and summary pages"`
 
 ---
@@ -900,8 +989,9 @@ Aturan:
 ### Task 18: Halaman Transaksi
 
 **Files:**
-- Create: `src/pages/TransactionsPage.vue`, `src/components/TxFormModal.vue`
-- Test: `tests/TxFormModal.test.ts`
+- Create: `src/features/transactions/{pages/TransactionsPage.vue,components/TxFormModal.vue}`
+- Modify: `src/layouts/BottomNav.vue` (FAB membuka `TxFormModal`)
+- Test: `tests/features/transactions/TxFormModal.test.ts`
 
 **Interfaces:**
 - Consumes: `useTransactions` (infinite), mutation create/update/delete transaksi, `useCategories`, `useWallets`, `useMembers`, `TxList`, `ConfirmDialog`.
@@ -921,9 +1011,9 @@ Aturan:
   - `TxFormModal`: submit dengan jumlah kosong → pesan error tampil dan `submit` tidak di-emit.
   - Pindah ke Pemasukan → opsi kategori hanya yang income.
   - Input valid → `submit` di-emit dengan `amount: 25000`.
-- [ ] **Step 2:** Jalankan `npx vitest run TxFormModal`. Expected: FAIL.
+- [ ] **Step 2:** Jalankan `npm run test -- TxFormModal`. Expected: FAIL.
 - [ ] **Step 3:** Implementasikan.
-- [ ] **Step 4:** Jalankan `npx vitest run && npx vue-tsc --noEmit`. Expected: PASS. Verifikasi manual: tambah, edit, dan hapus transaksi; filter + cari bekerja; reload mempertahankan filter dari URL; saldo di Overview ikut berubah.
+- [ ] **Step 4:** Jalankan `npm run lint && npm run typecheck && npm run test`. Expected: PASS. Verifikasi manual: tambah, edit, dan hapus transaksi; filter + cari bekerja; reload mempertahankan filter dari URL; saldo di Overview ikut berubah.
 - [ ] **Step 5:** Commit: `git commit -am "frontend: transactions page"`
 
 ---
@@ -931,7 +1021,8 @@ Aturan:
 ### Task 19: Halaman Kantong dan Kategori
 
 **Files:**
-- Create: `src/pages/{WalletsPage.vue,CategoriesPage.vue}`
+- Create: `src/features/wallets/pages/WalletsPage.vue`, `src/features/categories/pages/CategoriesPage.vue`
+- Test: `tests/features/categories/CategoriesPage.test.ts`
 
 **Interfaces:**
 - Consumes: query/mutation wallets dan categories, `Modal`, `ConfirmDialog`, `ApiError`.
@@ -948,10 +1039,10 @@ Aturan:
     - error 422 dari server (mis. keyword duplikat) tampil di bawah field / sebagai toast;
     - hapus dengan konfirmasi "Kategori ini akan dihapus. Transaksinya menjadi Tanpa kategori. Lanjutkan?".
 
-- [ ] **Step 1:** Tulis `tests/CategoriesPage.test.ts`: mock mutation menolak dengan `ApiError(422,'validation','Keyword "kopi" sudah digunakan di kategori "Makanan & Minuman".')` → pesan itu tampil.
-- [ ] **Step 2:** Jalankan `npx vitest run CategoriesPage`. Expected: FAIL.
+- [ ] **Step 1:** Tulis `tests/features/categories/CategoriesPage.test.ts`: mock mutation menolak dengan `ApiError(422,'validation','Keyword "kopi" sudah digunakan di kategori "Makanan & Minuman".')` → pesan itu tampil.
+- [ ] **Step 2:** Jalankan `npm run test -- CategoriesPage`. Expected: FAIL.
 - [ ] **Step 3:** Implementasikan.
-- [ ] **Step 4:** Jalankan `npx vitest run && npx vue-tsc --noEmit`. Expected: PASS. Verifikasi manual: tambah alias `bca` ke kantong BCA, lalu ketik di bot `makan 30rb bca` → tercatat di BCA. Tambah keyword `arisan` lewat dashboard → bot langsung mengenalinya.
+- [ ] **Step 4:** Jalankan `npm run lint && npm run typecheck && npm run test`. Expected: PASS. Verifikasi manual: tambah alias `bca` ke kantong BCA, lalu ketik di bot `makan 30rb bca` → tercatat di BCA. Tambah keyword `arisan` lewat dashboard → bot langsung mengenalinya.
 - [ ] **Step 5:** Commit: `git commit -am "frontend: wallets and categories pages"`
 
 ---
@@ -959,7 +1050,8 @@ Aturan:
 ### Task 20: Halaman Grup, Undangan, Pengaturan
 
 **Files:**
-- Create: `src/pages/{GroupsPage.vue,InvitePage.vue,SettingsPage.vue}`
+- Create: `src/features/groups/pages/{GroupsPage.vue,InvitePage.vue}`, `src/features/settings/pages/SettingsPage.vue`
+- Test: `tests/features/groups/InvitePage.test.ts`
 
 **Interfaces:**
 - Consumes: `useGroups`, `useMembers`, `useInvites` + mutation, `session.switchGroup`, `PATCH /me`.
@@ -976,7 +1068,7 @@ Aturan:
         - catatan "Kirim link ini ke orang yang diundang, jangan dibuka sendiri: siapa pun yang memakainya lebih dulu menjadi anggota."
   - **InvitePage** (`/undangan/:token`, publik):
     - tampilkan `InvitePreview` ("{inviter} mengundangmu ke grup {group}");
-    - kalau belum login, tampilkan Telegram Login Widget (komponen login diekstrak dari LoginPage menjadi `TelegramLoginButton.vue`);
+    - kalau belum login, tampilkan `TelegramLoginButton` (dari Task 16);
     - kalau sudah login, tombol "Gabung" → accept → redirect ke `/dashboard`;
     - status selain `valid` → pesan "Link undangan sudah tidak berlaku." + link ke beranda.
   - **SettingsPage:**
@@ -986,25 +1078,25 @@ Aturan:
     - "Akun Terhubung" (Telegram @username, read-only);
     - tombol Keluar.
 
-- [ ] **Step 1:** Tulis `tests/InvitePage.test.ts`: preview `status: 'used'` → menampilkan "Link undangan sudah tidak berlaku." dan tidak ada tombol Gabung. Preview `valid` + sudah login → tombol "Gabung" ada.
-- [ ] **Step 2:** Jalankan `npx vitest run InvitePage`. Expected: FAIL.
+- [ ] **Step 1:** Tulis `tests/features/groups/InvitePage.test.ts`: preview `status: 'used'` → menampilkan "Link undangan sudah tidak berlaku." dan tidak ada tombol Gabung. Preview `valid` + sudah login → tombol "Gabung" ada.
+- [ ] **Step 2:** Jalankan `npm run test -- InvitePage`. Expected: FAIL.
 - [ ] **Step 3:** Implementasikan.
-- [ ] **Step 4:** Jalankan `npx vitest run && npx vue-tsc --noEmit`. Expected: PASS. Verifikasi manual dengan dua akun dev-login: A membuat grup "Keluarga" + link → B membuka link di jendela incognito, login, lalu Gabung → B melihat grup Keluarga sebagai grup aktif. B mencatat lewat dashboard → A melihat transaksi itu dengan "Oleh: B". Ubah `period_start_day` ke 25 → rentang Overview berubah.
+- [ ] **Step 4:** Jalankan `npm run lint && npm run typecheck && npm run test`. Expected: PASS. Verifikasi manual dengan dua akun dev-login: A membuat grup "Keluarga" + link → B membuka link di jendela incognito, login, lalu Gabung → B melihat grup Keluarga sebagai grup aktif. B mencatat lewat dashboard → A melihat transaksi itu dengan "Oleh: B". Ubah `period_start_day` ke 25 → rentang Overview berubah.
 - [ ] **Step 5:** Commit: `git commit -am "frontend: groups, invites, settings"`
 
 ---
 
-### Task 21: Deploy Docker Compose di VPS
+### Task 21: Deploy Podman di VPS
 
 **Files:**
-- Create: `backend/Dockerfile`, `frontend/Dockerfile`, `docker-compose.yml`, `Caddyfile`, `scripts/set-webhook.sh`, `README.md`
+- Create: `backend/Containerfile`, `frontend/Containerfile`, `compose.yaml`, `Caddyfile`, `scripts/set-webhook.sh`, `README.md`
 - Modify: `.env.example`
 
 **Interfaces:**
 - Produces:
-  - `backend/Dockerfile`: multi-stage. Builder `rust:1-bookworm` menjalankan `cargo build --release` dengan `SQLX_OFFLINE=true`, jadi `cargo sqlx prepare` harus dijalankan dan `.sqlx/` di-commit. Runtime `debian:bookworm-slim` + `ca-certificates`, user non-root, `EXPOSE 8080`.
-  - `frontend/Dockerfile`: builder `node:22` menjalankan `npm ci && npm run build`. Runtime `caddy:2` dengan `/srv` berisi `dist`.
-  - `docker-compose.yml`:
+  - `backend/Containerfile`: multi-stage. Builder `rust:1-bookworm` menjalankan `cargo build --release` dengan `SQLX_OFFLINE=true`, jadi `cargo sqlx prepare` harus dijalankan dan `.sqlx/` di-commit. Runtime `debian:bookworm-slim` + `ca-certificates`, user non-root, `EXPOSE 8080`.
+  - `frontend/Containerfile`: builder `node:22` menjalankan `npm ci && npm run build`. Runtime `caddy:2` dengan `/srv` berisi `dist`.
+  - `compose.yaml` (format Compose Spec, dijalankan dengan `podman compose`; image ditulis lengkap `docker.io/library/...` karena Podman tidak punya registry default):
     - `db` (postgres:16, volume, healthcheck `pg_isready`, tanpa port publik);
     - `backend` (env dari `.env`, `depends_on db healthy`, `TELEGRAM_MODE=webhook`);
     - `web` (image frontend/caddy, port 80/443, volume `caddy_data`).
@@ -1020,15 +1112,15 @@ Aturan:
     ```
   - `scripts/set-webhook.sh`: membaca `.env` lalu menjalankan `curl -s "https://api.telegram.org/bot$BOT_TOKEN/setWebhook" -d url="$PUBLIC_URL/telegram/webhook" -d secret_token="$WEBHOOK_SECRET" -d 'allowed_updates=["message","callback_query"]'`.
   - `README.md` berisi:
-    - Dev: `docker compose -f docker-compose.dev.yml up -d`, `cp .env.example .env`, `cd backend && cargo run`, `cd frontend && npm run dev`, membuat bot di @BotFather, dan `/setdomain` untuk Login Widget (hanya untuk domain produksi; di lokal pakai dev-login atau `/dashboard` di bot).
-    - Prod: isi `.env` (`DOMAIN`, `PUBLIC_URL=https://DOMAIN`, `COOKIE_SECURE=true`, `DEV_LOGIN=false`, `WEBHOOK_SECRET` acak), `docker compose up -d --build`, `./scripts/set-webhook.sh`.
-    - Backup: cron harian `docker compose exec -T db pg_dump -U cashtracker cashtracker | gzip > backups/$(date +%F).sql.gz`.
+    - Dev: `podman machine start` (macOS), `./scripts/dev-db.sh`, `cp .env.example .env`, `cd backend && cargo run`, `cd frontend && npm run dev`, membuat bot di @BotFather, dan `/setdomain` untuk Login Widget (hanya untuk domain produksi; di lokal pakai dev-login atau `/dashboard` di bot).
+    - Prod: isi `.env` (`DOMAIN`, `PUBLIC_URL=https://DOMAIN`, `COOKIE_SECURE=true`, `DEV_LOGIN=false`, `WEBHOOK_SECRET` acak), install `podman` + `podman-compose` di VPS, `podman compose up -d --build`, `./scripts/set-webhook.sh`, lalu buat unit systemd (`podman generate systemd` atau Quadlet) agar container hidup lagi setelah reboot.
+    - Backup: cron harian `podman compose exec -T db pg_dump -U cashtracker cashtracker | gzip > backups/$(date +%F).sql.gz`.
 
-- [ ] **Step 1:** Jalankan `cd backend && cargo sqlx prepare` untuk menghasilkan `.sqlx/`, lalu tulis kedua Dockerfile, compose, Caddyfile, skrip, dan README.
-- [ ] **Step 2:** Verifikasi lokal dengan `DOMAIN=localhost docker compose up -d --build`, lalu `curl -k https://localhost/healthz`. Expected: `ok`. `curl -k https://localhost/dashboard` mengembalikan HTML SPA. `curl -k https://localhost/api/me` mengembalikan 401 JSON.
+- [ ] **Step 1:** Jalankan `cd backend && cargo sqlx prepare` untuk menghasilkan `.sqlx/`, lalu tulis kedua Containerfile, `compose.yaml`, Caddyfile, skrip, dan README. Tambahkan juga `.github/workflows/ci.yml` (job backend: service postgres:16 + quality gate backend; job frontend: quality gate frontend).
+- [ ] **Step 2:** Verifikasi lokal dengan `DOMAIN=localhost podman compose up -d --build` (butuh `brew install podman-compose` atau `docker-compose` sebagai provider), lalu `curl -k https://localhost/healthz`. Expected: `ok`. `curl -k https://localhost/dashboard` mengembalikan HTML SPA. `curl -k https://localhost/api/me` mengembalikan 401 JSON.
 - [ ] **Step 3:** Verifikasi `curl -k -X POST https://localhost/telegram/webhook -H 'content-type: application/json' -d '{}'`. Expected: 401 (tanpa secret).
-- [ ] **Step 4:** Jalankan seluruh test sekali lagi: `cd backend && cargo test && cd ../frontend && npx vitest run && npx vue-tsc --noEmit`. Expected: semua PASS.
-- [ ] **Step 5:** Commit: `git add -A && git commit -m "docker compose deployment"`
+- [ ] **Step 4:** Jalankan seluruh quality gate sekali lagi (backend + frontend, lihat Global Constraints). Expected: semua PASS.
+- [ ] **Step 5:** Commit: `git add -A && git commit -m "podman deployment and CI"`
 
 ---
 
@@ -1051,4 +1143,4 @@ Aturan:
 | CT-1 s/d CT-3 | 5, 8, 19 |
 | SM-1, SM-2 | 4, 10, 17 |
 | ST-1, ST-2 | 6, 20 |
-| Deploy VPS Docker Compose | 21 |
+| Deploy VPS (Podman) | 21 |

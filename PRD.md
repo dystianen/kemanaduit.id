@@ -76,7 +76,7 @@ Dashboard cashtracker.id ada di balik login, jadi analisis ini diambil dari bund
 | 3 | AI | **Belum wajib.** Parser berbasis aturan (regex + keyword). Gemini (free tier) jadi lapisan **opsional** yang bisa dinyalakan lewat config |
 | 4 | Stack | Frontend **Vue 3**, backend **Rust** |
 | 5 | Struk | **1 struk = 1 transaksi** (total), item disimpan sebagai catatan |
-| 6 | Hosting | **VPS + Docker Compose** (app + postgres + caddy) |
+| 6 | Hosting | **VPS + Podman** (app + PostgreSQL 16 + caddy) |
 | 7 | Hak edit di grup | Semua anggota boleh edit/hapus semua transaksi grup (dicatat `updated_by` untuk jejak) |
 
 ### 1. Ringkasan
@@ -269,7 +269,7 @@ Setiap user punya **grup aktif**. Semua input dari Telegram dan tampilan dashboa
 | Realtime | **SSE** (axum `Sse`) untuk update dashboard saat transaksi masuk dari Telegram | Lebih sederhana dari WebSocket |
 | Ekspor | `csv`, `rust_xlsxwriter` | |
 | AI (opsional) | `reqwest` ke Gemini REST API, di balik trait `Parser` agar bisa diganti | |
-| Deploy | Docker Compose (app + postgres + caddy untuk HTTPS) di VPS kecil | Webhook Telegram butuh HTTPS |
+| Deploy | **Podman** (`podman compose`: app + PostgreSQL 16 + Caddy untuk HTTPS) di VPS kecil | Lebih ringan, tanpa daemon; webhook Telegram butuh HTTPS |
 
 **Struktur backend (usulan):**
 ```

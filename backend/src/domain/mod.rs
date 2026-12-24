@@ -6,6 +6,7 @@ pub mod goals;
 pub mod groups;
 pub mod identity_migration;
 pub mod imports;
+pub mod insights;
 pub mod invites;
 pub mod key_check;
 pub mod maintenance;

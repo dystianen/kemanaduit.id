@@ -45,6 +45,24 @@ pub async fn claim_weekly(pool: &PgPool, user_id: i64, today: NaiveDate) -> AppR
         == 1)
 }
 
+/// Marks the insights of the period starting `period_start` as sent; `false` if they were.
+pub async fn claim_insight(
+    pool: &PgPool,
+    user_id: i64,
+    period_start: NaiveDate,
+) -> AppResult<bool> {
+    Ok(sqlx::query(
+        "UPDATE users SET last_insight_on = $2 \
+         WHERE id = $1 AND last_insight_on IS DISTINCT FROM $2",
+    )
+    .bind(user_id)
+    .bind(period_start)
+    .execute(pool)
+    .await?
+    .rows_affected()
+        == 1)
+}
+
 /// Whether the user recorded anything dated `day`, in any group.
 pub async fn recorded_on(pool: &PgPool, user_id: i64, day: NaiveDate) -> AppResult<bool> {
     Ok(sqlx::query_scalar(

@@ -801,5 +801,23 @@
     "maybeDupe": "mungkin duplikat",
     "commit": "Impor {n} transaksi | Impor {n} transaksi",
     "done": "{n} transaksi diimpor | {n} transaksi diimpor"
+  },
+  "insights": {
+    "title": "Insight",
+    "vs": "Dibanding {from} – {to}",
+    "empty": "Belum cukup data untuk insight di periode ini.",
+    "loadFailed": "Insight gagal dimuat.",
+    "botTip": "Di Telegram: /insight. Insight periode lalu dikirim otomatis di awal periode baru.",
+    "total_change_up": "Pengeluaran naik {pct}% dari periode sebelumnya ({before} → {now}).",
+    "total_change_down": "Pengeluaran turun {pct}% dari periode sebelumnya ({before} → {now}).",
+    "savings": "Kamu menyisakan {pct}% dari pemasukan.",
+    "overspent": "Pengeluaran melebihi pemasukan sebesar {gap}.",
+    "category_up": "{name} naik {pct}% ({before} → {now}).",
+    "category_new": "{name}: {now} (sebelumnya tidak ada).",
+    "category_down": "{name} turun {pct}% ({before} → {now}).",
+    "top_category": "Pengeluaran terbesar: {name}, {total} ({share}% dari total).",
+    "habit": "\"{note}\" tercatat {count} kali, total {total}.",
+    "weekend": "Akhir pekan {ratio}× lebih boros: {we}/hari vs {wd}/hari biasa.",
+    "biggest": "Transaksi terbesar: {what} {amount} ({date})."
   }
 }

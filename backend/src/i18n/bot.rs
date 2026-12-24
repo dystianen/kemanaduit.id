@@ -273,6 +273,7 @@ Lainnya\n\
 /transfer 500rb dari bca ke gopay: pindah saldo antar kantong\n\
 /bolehbeli sepatu 800rb: cek aman nggak belinya\n\
 /rutin netflix 54rb tgl 15: tagihan & langganan rutin\n\
+/insight: insight pengeluaran periode ini (/insight lalu untuk periode lalu)\n\
 /pengingat: atur pengingat harian & ringkasan mingguan\n\
 /bahasa: ganti bahasa (Indonesia / English)\n\
 /dashboard: buka dashboard";
@@ -307,6 +308,7 @@ More\n\
 /transfer 500k from bca to gopay: move money between wallets\n\
 /canibuy shoes 800k: check if you can afford it\n\
 /recurring netflix 54k day 15: bills & subscriptions\n\
+/insight: spending insights for this period (/insight last for the previous one)\n\
 /reminder: daily reminder & weekly summary\n\
 /language: change language (English / Indonesia)\n\
 /dashboard: open the dashboard";

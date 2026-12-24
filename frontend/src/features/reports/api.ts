@@ -5,6 +5,7 @@ import type {
   Affordability,
   BudgetStatus,
   DailyTotal,
+  Insights,
   Overview,
   Summary,
   TxKind,
@@ -71,4 +72,20 @@ export function useBudgets(gid: Gid, range: MaybeRefOrGetter<DateRange>) {
 /** One-off check, not cached: the answer depends on what the user just typed. */
 export function checkAfford(gid: number, amount: number, item: string) {
   return api<Affordability>('GET', withQuery(`/groups/${gid}/afford`, { amount, item }))
+}
+
+/** Insights for a range vs the period before (under the `summary` key, so it refreshes with it). */
+export function useInsights(
+  gid: Gid,
+  range: MaybeRefOrGetter<DateRange>,
+  enabled: MaybeRefOrGetter<boolean> = true,
+) {
+  const id = computed(() => toValue(gid))
+  const r = computed(() => ({ ...toValue(range) }))
+  return useQuery({
+    queryKey: ['summary', id, 'insights', r],
+    placeholderData: keepPreviousData,
+    queryFn: () => api<Insights>('GET', withQuery(`/groups/${id.value}/reports/insights`, r.value)),
+    enabled: computed(() => id.value != null && toValue(enabled)),
+  })
 }

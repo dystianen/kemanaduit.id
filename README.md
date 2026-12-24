@@ -157,6 +157,10 @@ Di halaman **Transaksi** → **Impor mutasi**:
 - **PDF e-statement atau screenshot riwayat** dibaca Gemini (butuh `GEMINI_API_KEY`, memakai kuota scan harian).
 - Pratinjau: kategori ditebak dari kata kunci, baris dengan tanggal+jenis+nominal yang sama dengan transaksi yang sudah ada ditandai *mungkin duplikat* dan tidak dicentang. Semua baris divalidasi dulu; kalau ada yang salah tidak ada yang tersimpan.
 
+## Insight pengeluaran
+
+Kartu **Insight** di halaman Ringkasan (dan `/insight`, `/insight lalu` di bot) membandingkan periode yang dipilih dengan periode sebelumnya (periode berjalan dibanding hari yang sama periode lalu): perubahan total, persentase tabungan, kategori yang naik/turun, kategori terbesar, kebiasaan (catatan yang muncul ≥ 3 kali), akhir pekan vs hari biasa, dan transaksi terbesar. Kalau *ringkasan mingguan* aktif, insight periode lalu dikirim otomatis jam 08.00 di hari pertama periode baru.
+
 ## Tag grup di bot
 
 Tambahkan `#namagrup` di pesan untuk mencatat ke grup lain tanpa pindah grup aktif: `bakso 20rb #keluarga`, `/hari #keluarga`. `#pribadi` = grup Personal. Pesan berisi tag saja (`#keluarga`) memindah grup aktif.

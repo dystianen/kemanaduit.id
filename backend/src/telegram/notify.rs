@@ -9,7 +9,7 @@ use super::record::app_err;
 use crate::{
     domain::{
         budgets::{self, BudgetAlert},
-        categories, groups,
+        categories, groups, insights,
         period::{self, Period},
         reminders, reports,
         transactions::TxView,
@@ -18,6 +18,7 @@ use crate::{
     },
     error::AppError,
     i18n::{
+        self,
         bot::{self, Text},
         Lang,
     },
@@ -284,6 +285,7 @@ pub async fn reminder_command(
 pub struct TickStats {
     pub reminders: u32,
     pub weekly: u32,
+    pub insights: u32,
 }
 
 /// One scheduler pass at `now`: sends due daily reminders and weekly
@@ -304,6 +306,7 @@ pub async fn tick(state: &AppState, now: DateTime<Utc>) -> anyhow::Result<TickSt
             Ok(s) => {
                 stats.reminders += s.reminders;
                 stats.weekly += s.weekly;
+                stats.insights += s.insights;
             }
             Err(e) => tracing::warn!(user_id = id, error = %e, "scheduler: user failed"),
         }
@@ -331,6 +334,22 @@ async fn tick_user(state: &AppState, user: &User, now: DateTime<Utc>) -> anyhow:
         if let Some(text) = weekly_summary_text(state, user, today).await? {
             send_logged(state, chat_id, &text).await;
             stats.weekly += 1;
+        }
+    }
+
+    // First day of a new monthly period: insights of the one that just ended.
+    let start_day = u32::try_from(user.period_start_day).unwrap_or(1);
+    if user.weekly_summary
+        && hour == WEEKLY_HOUR
+        && period::range(Period::Month, today, start_day).0 == today
+        && reminders::claim_insight(&state.pool, user.id, today)
+            .await
+            .map_err(app_err)?
+    {
+        let (from, to) = period::range(Period::Month, today - Duration::days(1), start_day);
+        if let Some(text) = insight_text(state, user, from, to, true).await? {
+            send_logged(state, chat_id, &text).await;
+            stats.insights += 1;
         }
     }
 
@@ -423,6 +442,67 @@ pub async fn weekly_summary_text(
         text.push_str(&budgets);
     }
     Ok(Some(text))
+}
+
+/// Insights of the active group for `from..=to`; `None` when nothing was spent.
+pub async fn insight_text(
+    state: &AppState,
+    user: &User,
+    from: NaiveDate,
+    to: NaiveDate,
+    finished: bool,
+) -> anyhow::Result<Option<String>> {
+    let start_day = u32::try_from(user.period_start_day).unwrap_or(1);
+    let x = insights::compute(&state.pool, user.active_group_id, from, to, start_day)
+        .await
+        .map_err(app_err)?;
+    if x.expense == 0 && x.income == 0 {
+        return Ok(None);
+    }
+    let group = active_group_name(state, user).await?;
+    Ok(Some(i18n::insights::render(
+        user.language,
+        &group,
+        &x,
+        finished,
+    )))
+}
+
+/// `/insight` (this period so far) or `/insight lalu` (the last full period).
+pub async fn insight_command(
+    state: &AppState,
+    user: &User,
+    chat_id: i64,
+    arg: Option<&str>,
+    today: NaiveDate,
+) -> anyhow::Result<()> {
+    groups::require_member(&state.pool, user.active_group_id, user.id)
+        .await
+        .map_err(app_err)?;
+    let last = arg.is_some_and(|a| {
+        matches!(
+            a.trim().to_lowercase().as_str(),
+            "lalu" | "kemarin" | "last" | "previous" | "prev" | "bulan lalu" | "last month"
+        )
+    });
+    let start_day = u32::try_from(user.period_start_day).unwrap_or(1);
+    let (from, to, finished) = if last {
+        let (cur, _) = period::range(Period::Month, today, start_day);
+        let (f, t) = period::range(Period::Month, cur - Duration::days(1), start_day);
+        (f, t, true)
+    } else {
+        let (f, _) = period::range(Period::Month, today, start_day);
+        (f, today, false)
+    };
+    let text = match insight_text(state, user, from, to, finished).await? {
+        Some(t) => t,
+        None => match user.language {
+            Lang::Id => "Belum ada transaksi di periode itu, jadi belum ada insight.".to_string(),
+            Lang::En => "No transactions in that period yet, so no insights.".to_string(),
+        },
+    };
+    state.bot.send_message(chat_id, &text, None).await?;
+    Ok(())
 }
 
 /// Runs [`tick`] every minute, forever.

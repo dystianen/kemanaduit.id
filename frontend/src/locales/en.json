@@ -801,5 +801,23 @@
     "maybeDupe": "possible duplicate",
     "commit": "Import {n} transaction | Import {n} transactions",
     "done": "{n} transaction imported | {n} transactions imported"
+  },
+  "insights": {
+    "title": "Insights",
+    "vs": "Compared with {from} – {to}",
+    "empty": "Not enough data for insights in this period yet.",
+    "loadFailed": "Couldn't load insights.",
+    "botTip": "On Telegram: /insight. Last period's insights arrive at the start of each new period.",
+    "total_change_up": "Spending is up {pct}% on the previous period ({before} → {now}).",
+    "total_change_down": "Spending is down {pct}% on the previous period ({before} → {now}).",
+    "savings": "You kept {pct}% of your income.",
+    "overspent": "You spent {gap} more than you earned.",
+    "category_up": "{name} is up {pct}% ({before} → {now}).",
+    "category_new": "{name}: {now} (nothing the period before).",
+    "category_down": "{name} is down {pct}% ({before} → {now}).",
+    "top_category": "Biggest spend: {name}, {total} ({share}% of the total).",
+    "habit": "\"{note}\" came up {count} times, {total} in total.",
+    "weekend": "Weekends cost {ratio}× more: {we}/day vs {wd} on weekdays.",
+    "biggest": "Largest expense: {what} {amount} ({date})."
   }
 }

@@ -16,6 +16,7 @@ import { useDaily, useSummary } from '../api'
 import { distinctColors } from '@/shared/lib/color'
 import CategoryBreakdown from '../components/CategoryBreakdown.vue'
 import DailyBars, { type BarPoint } from '../components/DailyBars.vue'
+import InsightsCard from '../components/InsightsCard.vue'
 import PeriodPicker, { type PeriodValue } from '../components/PeriodPicker.vue'
 import { toMonthly } from '../lib/series'
 
@@ -31,6 +32,13 @@ const range = computed(() =>
 )
 
 const summary = useSummary(gid, range)
+/** Insights up to today (a period in progress is compared with the same days before). */
+const insightRange = computed(() => ({
+  from: range.value.from,
+  to:
+    range.value.to > today.value && range.value.from <= today.value ? today.value : range.value.to,
+}))
+const showInsights = computed(() => value.value.period !== 'day')
 const s = computed(() => summary.data.value)
 const loading = computed(() => summary.isPending.value)
 /** Single source for chart and legend colours (category colour, duplicates → palette tokens). */
@@ -108,6 +116,8 @@ const errorMessage = (e: unknown) =>
           />
         </div>
       </div>
+
+      <InsightsCard v-if="showInsights" class="col-span-full" :gid="gid" :range="insightRange" />
 
       <GlassCard v-if="showDaily" as="section" class="col-span-full" aria-labelledby="daily-title">
         <div class="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">

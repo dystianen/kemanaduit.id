@@ -37,6 +37,8 @@ pub enum Command {
     BolehBeli(Option<String>),
     /// `/rutin` (list), `/rutin <item> <amount> <schedule>`, `/rutin hapus <name>`.
     Rutin(Option<String>),
+    /// `/insight` (this period so far) or `/insight lalu` (last period).
+    Insight(Option<String>),
 }
 
 /// Parses `/cmd`, `/cmd@AnyBot`, with arguments for `/hapus` and `/edit`.
@@ -85,6 +87,7 @@ pub fn parse(text: &str) -> Option<Command> {
         "bayar" | "lunas" | "paid" => Some(Command::Bayar(opt(args))),
         "transfer" | "tf" | "pindah" => Some(Command::Transfer(opt(args))),
         "bolehbeli" | "cekbeli" | "canibuy" | "afford" => Some(Command::BolehBeli(opt(args))),
+        "insight" | "insights" | "analisis" => Some(Command::Insight(opt(args))),
         "rutin" | "langganan" | "tagihan" | "recurring" | "bills" => {
             Some(Command::Rutin(opt(args)))
         }

@@ -400,3 +400,32 @@ export interface ImportRow {
   /** Same date, kind and amount already recorded. */
   duplicate: boolean
 }
+
+export type Insight =
+  | { type: 'total_change'; before: number; now: number; pct: number }
+  | { type: 'savings'; income: number; expense: number; pct: number }
+  | { type: 'overspent'; income: number; expense: number; gap: number }
+  | {
+      type: 'category_up'
+      name: string
+      icon: string
+      before: number
+      now: number
+      /** null when the category had nothing before. */
+      pct: number | null
+    }
+  | { type: 'category_down'; name: string; icon: string; before: number; now: number; pct: number }
+  | { type: 'top_category'; name: string; icon: string; total: number; share: number }
+  | { type: 'habit'; note: string; count: number; total: number }
+  | { type: 'weekend'; weekend_avg: number; weekday_avg: number; ratio_x10: number }
+  | { type: 'biggest'; note: string; amount: number; date: string; category: string | null }
+
+export interface Insights {
+  from: string
+  to: string
+  prev_from: string
+  prev_to: string
+  income: number
+  expense: number
+  items: Insight[]
+}

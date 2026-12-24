@@ -85,6 +85,7 @@ pub fn router(dev_login: bool) -> Router<AppState> {
         .route("/groups/{gid}/reports/overview", get(reports::overview))
         .route("/groups/{gid}/reports/summary", get(reports::summary))
         .route("/groups/{gid}/reports/daily", get(reports::daily))
+        .route("/groups/{gid}/reports/insights", get(reports::insights))
         .route("/groups/{gid}/reports/budgets", get(reports::budgets))
         .route("/groups/{gid}/afford", get(afford::check))
         .route(

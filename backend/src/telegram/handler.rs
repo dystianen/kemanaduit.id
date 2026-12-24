@@ -245,6 +245,10 @@ async fn handle_message(
                 let today = today_in(&user.timezone, sent_at);
                 afford::command(state, &user, chat_id, arg.as_deref(), today).await?
             }
+            Some(Command::Insight(arg)) => {
+                let today = today_in(&user.timezone, sent_at);
+                notify::insight_command(state, &user, chat_id, arg.as_deref(), today).await?
+            }
             Some(Command::Rutin(arg)) => {
                 let today = today_in(&user.timezone, sent_at);
                 recurring::command(state, &user, chat_id, arg.as_deref(), today).await?

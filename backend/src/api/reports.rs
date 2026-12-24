@@ -125,6 +125,21 @@ pub async fn summary(
     }))
 }
 
+/// Insights for `from..=to` compared with the period before (max one year).
+pub async fn insights(
+    State(state): State<AppState>,
+    cu: CurrentUser,
+    Path(gid): Path<i64>,
+    ApiQuery(q): ApiQuery<RangeQuery>,
+) -> AppResult<Json<crate::domain::insights::Insights>> {
+    groups::require_member(&state.pool, gid, cu.user.id).await?;
+    reports::validate_range(q.from, q.to, Some(366))?;
+    let start = u32::try_from(cu.user.period_start_day).unwrap_or(1);
+    Ok(Json(
+        crate::domain::insights::compute(&state.pool, gid, q.from, q.to, start).await?,
+    ))
+}
+
 pub async fn daily(
     State(state): State<AppState>,
     cu: CurrentUser,

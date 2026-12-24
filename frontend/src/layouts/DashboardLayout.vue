@@ -3,6 +3,7 @@ import { CloudOff } from 'lucide-vue-next'
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useSessionStore } from '@/features/auth/store'
+import TxComposer from '@/features/transactions/components/TxComposer.vue'
 import AppButton from '@/shared/ui/AppButton.vue'
 import EmptyState from '@/shared/ui/EmptyState.vue'
 import { useToast } from '@/shared/ui/useToast'
@@ -72,5 +73,6 @@ async function logout() {
       </div>
     </div>
     <BottomNav @logout="logout" />
+    <TxComposer />
   </template>
 </template>

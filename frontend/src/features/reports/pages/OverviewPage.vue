@@ -15,6 +15,7 @@ import { RouterLink } from 'vue-router'
 import { useAppConfig } from '@/features/auth/api'
 import { useSessionStore } from '@/features/auth/store'
 import TxList from '@/features/transactions/components/TxList.vue'
+import { useTxComposer } from '@/features/transactions/composer'
 import { telegramUrl } from '@/layouts/nav'
 import { ApiError } from '@/shared/api/client'
 import type { WalletKind } from '@/shared/api/types'
@@ -30,6 +31,7 @@ import TrendChart, { type TrendSeries } from '../components/TrendChart.vue'
 
 const session = useSessionStore()
 const config = useAppConfig()
+const composer = useTxComposer()
 const gid = computed(() => session.activeGroup?.id)
 
 const today = computed(() => toIsoDate(todayInTimezone(session.me?.timezone ?? 'Asia/Jakarta')))
@@ -149,9 +151,10 @@ const walletKinds: Record<WalletKind, string> = {
             </AppButton>
             <AppButton
               v-else
-              :to="{ name: 'transactions', query: { new: '1' } }"
               variant="primary"
               size="lg"
+              aria-haspopup="dialog"
+              @click="composer.openNew()"
             >
               <Plus :size="20" :stroke-width="1.75" aria-hidden="true" />
               Catat transaksi

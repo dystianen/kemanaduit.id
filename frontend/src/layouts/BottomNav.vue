@@ -2,6 +2,7 @@
 import { ChevronRight, LogOut, Menu, Plus } from 'lucide-vue-next'
 import { ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { useTxComposer } from '@/features/transactions/composer'
 import Modal from '@/shared/ui/Modal.vue'
 import { mainNav, settingsNav, type NavItem } from './nav'
 
@@ -16,10 +17,7 @@ const right = [byName('summary')]
 const menuItems = [byName('wallets'), byName('categories'), byName('groups'), settingsNav]
 const inMenu = (name: unknown) => menuItems.some((i) => i.name === name)
 
-// TxFormModal arrives in Task 18; until then the FAB opens the transactions page with ?new=1.
-function openNewTx() {
-  void router.push({ name: 'transactions', query: { new: '1' } })
-}
+const composer = useTxComposer()
 
 async function go(name: string) {
   menuOpen.value = false
@@ -54,7 +52,8 @@ function logout() {
         type="button"
         class="grid size-14 -translate-y-4 place-items-center rounded-full bg-accent text-bg shadow-accent ring-4 ring-bg/80 transition-transform duration-150 ease-out active:scale-95"
         aria-label="Catat transaksi baru"
-        @click="openNewTx"
+        aria-haspopup="dialog"
+        @click="composer.openNew()"
       >
         <Plus :size="26" :stroke-width="2.25" />
       </button>

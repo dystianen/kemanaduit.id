@@ -1,15 +1,303 @@
 <script setup lang="ts">
-import { ArrowLeftRight } from 'lucide-vue-next'
+import { CloudOff, ListFilter, Plus, ReceiptText, Search, SearchX, X } from 'lucide-vue-next'
+import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { useSessionStore } from '@/features/auth/store'
+import { useCategories } from '@/features/categories/api'
+import { useMembers } from '@/features/groups/api'
+import { useWallets } from '@/features/wallets/api'
+import { ApiError } from '@/shared/api/client'
+import type { Tx } from '@/shared/api/types'
+import AppButton from '@/shared/ui/AppButton.vue'
+import AppInput from '@/shared/ui/AppInput.vue'
+import ConfirmDialog from '@/shared/ui/ConfirmDialog.vue'
 import EmptyState from '@/shared/ui/EmptyState.vue'
+import GlassCard from '@/shared/ui/GlassCard.vue'
+import Modal from '@/shared/ui/Modal.vue'
+import Skeleton from '@/shared/ui/Skeleton.vue'
+import { useToast } from '@/shared/ui/useToast'
+import { useDeleteTransaction, useTransactions } from '../api'
+import TxFilterFields from '../components/TxFilterFields.vue'
+import TxList from '../components/TxList.vue'
+import { useTxComposer } from '../composer'
+import {
+  activeFilterCount,
+  emptyFilters,
+  filtersFromQuery,
+  filtersToQuery,
+  toApiFilter,
+  type TxFilters,
+} from '../filters'
+
+const PAGE_SIZE = 50
+
+const session = useSessionStore()
+const route = useRoute()
+const router = useRouter()
+const toast = useToast()
+const composer = useTxComposer()
+
+const gid = computed(() => session.activeGroup?.id)
+const shared = computed(() => session.activeGroup != null && !session.activeGroup.is_personal)
+
+const categories = useCategories(gid)
+const wallets = useWallets(gid)
+const members = useMembers(() => (shared.value ? gid.value : null))
+
+// ---- Filters <-> URL -------------------------------------------------------------------------
+const filters = ref<TxFilters>(filtersFromQuery(route.query))
+const search = ref(filters.value.q)
+const sameQuery = (a: object, b: object) => JSON.stringify(a) === JSON.stringify(b)
+
+let searchTimer: ReturnType<typeof setTimeout> | undefined
+watch(search, (q) => {
+  clearTimeout(searchTimer)
+  searchTimer = setTimeout(() => (filters.value = { ...filters.value, q }), 300)
+})
+onBeforeUnmount(() => clearTimeout(searchTimer))
+
+watch(filters, (f) => {
+  const query = filtersToQuery(f)
+  if (!sameQuery(query, filtersToQuery(filtersFromQuery(route.query))))
+    void router.replace({ query })
+})
+// Back/forward or a nav link to the bare page: the URL wins.
+watch(
+  () => route.query,
+  (q) => {
+    if (route.name !== 'transactions') return
+    const fromUrl = filtersFromQuery(q)
+    if (sameQuery(filtersToQuery(fromUrl), filtersToQuery(filters.value))) return
+    filters.value = fromUrl
+    search.value = fromUrl.q
+  },
+)
+// Ids of another group's categories/wallets/members match nothing there.
+watch(gid, (now, before) => {
+  if (before == null || now === before) return
+  filters.value = { ...filters.value, category_id: null, wallet_id: null, created_by: null }
+})
+
+const filterCount = computed(() => activeFilterCount(filters.value))
+const hasFilters = computed(() => filterCount.value > 0 || filters.value.q.trim() !== '')
+function clearFilters() {
+  clearTimeout(searchTimer)
+  search.value = ''
+  filters.value = emptyFilters()
+}
+const sheetOpen = ref(false)
+
+// ---- List + infinite scroll ------------------------------------------------------------------
+const list = useTransactions(gid, () => ({ ...toApiFilter(filters.value), limit: PAGE_SIZE }))
+const items = computed(() => list.data.value?.pages.flatMap((p) => p.items) ?? [])
+const loadingFirst = computed(() => list.isPending.value)
+
+function loadMore() {
+  if (list.hasNextPage.value && !list.isFetchingNextPage.value) void list.fetchNextPage()
+}
+
+const sentinel = useTemplateRef<HTMLElement>('sentinel')
+let observer: IntersectionObserver | null = null
+watch(
+  sentinel,
+  (el) => {
+    observer?.disconnect()
+    observer = null
+    if (!el || typeof IntersectionObserver === 'undefined') return
+    observer = new IntersectionObserver(
+      (entries) => entries.some((e) => e.isIntersecting) && loadMore(),
+      {
+        rootMargin: '600px 0px',
+      },
+    )
+    observer.observe(el)
+  },
+  { flush: 'post' },
+)
+onBeforeUnmount(() => observer?.disconnect())
+
+// ---- Delete ----------------------------------------------------------------------------------
+const remove = useDeleteTransaction(gid)
+const pendingDelete = ref<Tx | null>(null)
+async function confirmDelete() {
+  const tx = pendingDelete.value
+  if (!tx) return
+  try {
+    await remove.mutateAsync(tx.id)
+    pendingDelete.value = null
+    toast.success('Transaksi dihapus.')
+  } catch (e) {
+    toast.error(e instanceof ApiError ? e.message : 'Gagal menghapus transaksi. Coba lagi.')
+  }
+}
+
+const errorMessage = (e: unknown) =>
+  e instanceof ApiError ? e.message : 'Periksa koneksi lalu coba lagi.'
 </script>
 
 <template>
-  <div class="dash-grid">
+  <div class="flex flex-col gap-5">
+    <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+      <p class="text-[15px] text-fg-muted">Riwayat semua pemasukan dan pengeluaran.</p>
+      <div class="hidden md:block">
+        <AppButton variant="accent" aria-haspopup="dialog" @click="composer.openNew()">
+          <Plus :size="20" :stroke-width="1.75" aria-hidden="true" />
+          Tambah Transaksi
+        </AppButton>
+      </div>
+    </div>
+
+    <GlassCard padding="sm" class="flex flex-col gap-4">
+      <div class="flex items-end gap-3">
+        <div class="min-w-0 flex-1">
+          <AppInput
+            v-model="search"
+            type="search"
+            placeholder="Cari catatan…"
+            aria-label="Cari transaksi"
+            enterkeyhint="search"
+            autocomplete="off"
+          >
+            <template #suffix>
+              <Search
+                class="shrink-0 text-fg-subtle"
+                :size="18"
+                :stroke-width="1.75"
+                aria-hidden="true"
+              />
+            </template>
+          </AppInput>
+        </div>
+        <div class="md:hidden">
+          <AppButton
+            variant="ghost"
+            aria-haspopup="dialog"
+            :aria-label="filterCount ? `Filter, ${filterCount} aktif` : 'Filter'"
+            @click="sheetOpen = true"
+          >
+            <ListFilter :size="18" :stroke-width="1.75" aria-hidden="true" />
+            Filter
+            <span
+              v-if="filterCount"
+              class="grid size-6 place-items-center rounded-full bg-accent text-xs font-bold text-bg tabular-nums"
+              aria-hidden="true"
+            >
+              {{ filterCount }}
+            </span>
+          </AppButton>
+        </div>
+      </div>
+
+      <div class="hidden md:block">
+        <div :class="['grid gap-3 md:grid-cols-3', shared ? 'xl:grid-cols-6' : 'lg:grid-cols-5']">
+          <TxFilterFields
+            v-model="filters"
+            :categories="categories.data.value ?? []"
+            :wallets="wallets.data.value ?? []"
+            :members="shared ? (members.data.value ?? []) : []"
+          />
+        </div>
+      </div>
+
+      <div v-if="hasFilters" class="-mt-1 flex flex-wrap items-center gap-2 text-sm text-fg-muted">
+        <span v-if="filterCount" class="hidden md:inline">{{ filterCount }} filter aktif</span>
+        <button
+          type="button"
+          class="-mx-2 inline-flex h-11 items-center gap-1.5 rounded-full px-3 font-semibold text-fg-muted transition-colors hover:bg-glass-strong hover:text-fg"
+          @click="clearFilters"
+        >
+          <X :size="16" :stroke-width="1.75" aria-hidden="true" />
+          Hapus semua filter
+        </button>
+      </div>
+    </GlassCard>
+
     <EmptyState
-      class="col-span-full"
-      title="Transaksi"
-      description="Daftar transaksi akan tampil di sini."
-      :icon="ArrowLeftRight"
+      v-if="list.isError.value && items.length === 0"
+      title="Gagal memuat transaksi"
+      :description="errorMessage(list.error.value)"
+      :icon="CloudOff"
+    >
+      <AppButton :loading="list.isFetching.value" @click="list.refetch()">Coba lagi</AppButton>
+    </EmptyState>
+
+    <div v-else-if="loadingFirst" class="flex flex-col gap-2" aria-busy="true">
+      <Skeleton class="mb-1 h-4 w-28" />
+      <Skeleton v-for="i in 6" :key="i" rounded="inner" class="h-[70px]" />
+    </div>
+
+    <EmptyState
+      v-else-if="items.length === 0 && hasFilters"
+      title="Tidak ada transaksi yang cocok."
+      description="Coba ubah kata kunci atau filter."
+      :icon="SearchX"
+    >
+      <AppButton variant="ghost" @click="clearFilters">Hapus semua filter</AppButton>
+    </EmptyState>
+
+    <EmptyState
+      v-else-if="items.length === 0"
+      title="Belum ada transaksi."
+      description="Catat pemasukan atau pengeluaran pertamamu."
+      :icon="ReceiptText"
+    >
+      <AppButton variant="accent" aria-haspopup="dialog" @click="composer.openNew()">
+        <Plus :size="20" :stroke-width="1.75" aria-hidden="true" />
+        Tambah Transaksi
+      </AppButton>
+    </EmptyState>
+
+    <template v-else>
+      <TxList
+        :items="items"
+        :class="list.isFetching.value && !list.isFetchingNextPage.value ? 'opacity-60' : ''"
+        @edit="composer.openEdit"
+        @delete="pendingDelete = $event"
+      />
+      <div ref="sentinel" class="flex justify-center">
+        <AppButton
+          v-if="list.hasNextPage.value"
+          variant="ghost"
+          :loading="list.isFetchingNextPage.value"
+          @click="loadMore"
+        >
+          Muat lebih banyak
+        </AppButton>
+        <p v-else-if="items.length > PAGE_SIZE" class="py-2 text-sm text-fg-subtle">
+          Semua transaksi sudah ditampilkan.
+        </p>
+      </div>
+    </template>
+
+    <Modal
+      :open="sheetOpen"
+      title="Filter"
+      description="Saring transaksi berdasarkan tipe, kategori, kantong, dan tanggal."
+      @close="sheetOpen = false"
+    >
+      <div class="flex flex-col gap-4">
+        <TxFilterFields
+          v-model="filters"
+          :categories="categories.data.value ?? []"
+          :wallets="wallets.data.value ?? []"
+          :members="shared ? (members.data.value ?? []) : []"
+        />
+      </div>
+      <template #footer>
+        <AppButton variant="ghost" :disabled="filterCount === 0" @click="clearFilters">
+          Hapus semua filter
+        </AppButton>
+        <AppButton variant="primary" @click="sheetOpen = false">Tampilkan hasil</AppButton>
+      </template>
+    </Modal>
+
+    <ConfirmDialog
+      :open="pendingDelete != null"
+      title="Hapus transaksi?"
+      message="Transaksi ini akan dihapus permanen. Lanjutkan?"
+      :loading="remove.isPending.value"
+      @confirm="confirmDelete"
+      @cancel="pendingDelete = null"
     />
   </div>
 </template>

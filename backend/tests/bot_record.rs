@@ -123,8 +123,6 @@ async fn help_and_dashboard_and_unknown_command(pool: PgPool) {
     let sent = app.bot.take();
     assert_eq!(sent[0].text, "Link login berlaku 10 menit.");
     assert!(sent[0].kb.is_some());
-    app.send_update(tg_text(5, TG, "/saldo")).await;
-    assert_eq!(app.bot.take()[0].text, "Perintah ini segera hadir.");
 }
 
 async fn record_one(app: &TestApp) -> i64 {

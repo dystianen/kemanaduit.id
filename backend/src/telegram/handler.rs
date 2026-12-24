@@ -1,13 +1,15 @@
 use super::{
     callbacks::Callback,
     commands::{self, Command},
-    format, keyboards, record,
+    format, keyboards, queries, record,
     record::app_err,
     types::{CallbackQuery, TgUser, Update},
 };
 use crate::{
     domain::{
-        categories, groups, sessions, transactions,
+        categories, groups,
+        period::Period,
+        sessions, transactions,
         users::{self, TelegramIdentity},
     },
     error::AppError,
@@ -16,7 +18,6 @@ use crate::{
 
 const NEED_START: &str = "Ketik /start dulu untuk membuat akun.";
 const TX_NOT_FOUND: &str = "Transaksi tidak ditemukan";
-const COMING_SOON: &str = "Perintah ini segera hadir.";
 
 fn identity(u: &TgUser) -> TelegramIdentity {
     TelegramIdentity {
@@ -102,9 +103,14 @@ async fn handle_message(
                     .send_message(chat_id, format::HELP_TEXT, None)
                     .await?;
             }
-            Some(_) => {
-                state.bot.send_message(chat_id, COMING_SOON, None).await?;
-            }
+            Some(Command::Saldo) => queries::saldo(state, &user, chat_id).await?,
+            Some(Command::Hari) => queries::summary(state, &user, chat_id, Period::Day).await?,
+            Some(Command::Minggu) => queries::summary(state, &user, chat_id, Period::Week).await?,
+            Some(Command::Bulan) => queries::summary(state, &user, chat_id, Period::Month).await?,
+            Some(Command::Undo) => queries::undo(state, &user, chat_id).await?,
+            Some(Command::Hapus(id)) => queries::hapus(state, &user, chat_id, &id).await?,
+            Some(Command::Edit(id, arg)) => queries::edit(state, &user, chat_id, &id, &arg).await?,
+            Some(Command::Grup) => queries::grup(state, &user, chat_id).await?,
         }
         return Ok(());
     }
@@ -173,11 +179,14 @@ async fn process_callback(state: &AppState, cb: &CallbackQuery) -> anyhow::Resul
             )
             .await;
         }
+        Callback::SetGroup(gid) => {
+            return queries::set_group(state, &user, (chat_id, message_id), gid).await;
+        }
         _ => {}
     }
     let tx_id = match callback {
         Callback::TxDelete(t) | Callback::TxPickCategory(t) | Callback::TxSetCategory(t, _) => t,
-        _ => return Ok(Some(COMING_SOON.into())),
+        _ => return Ok(None),
     };
 
     // The transaction must belong to a group the user is still a member of.

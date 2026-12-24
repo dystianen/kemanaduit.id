@@ -265,6 +265,7 @@ Ubah catatan\n\
 \n\
 Lainnya\n\
 /grup: pindah grup (pribadi atau keluarga)\n\
+#keluarga di akhir pesan: catat ke grup itu saja\n\
 /gajian 25: atur tanggal mulai periode bulanan\n\
 /budget: lihat atau atur budget per kategori\n\
 /target, /nabung: target tabungan\n\
@@ -297,6 +298,7 @@ Change entries\n\
 \n\
 More\n\
 /group: switch group (personal or family)\n\
+#family at the end of a message: record into that group only\n\
 /payday 25: set the day your monthly period starts\n\
 /budget: view or set category budgets\n\
 /goal, /save: savings goals\n\

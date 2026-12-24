@@ -3,6 +3,7 @@ pub mod callbacks;
 pub mod client;
 pub mod commands;
 pub mod format;
+pub mod group_tag;
 pub mod handler;
 pub mod keyboards;
 pub mod login;

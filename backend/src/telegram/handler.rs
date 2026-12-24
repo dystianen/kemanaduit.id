@@ -4,7 +4,7 @@ use super::{
     afford,
     callbacks::Callback,
     commands::{self, Command},
-    format, keyboards, notify, plans, queries, record,
+    format, group_tag, keyboards, notify, plans, queries, record,
     record::app_err,
     transfers,
     types::{CallbackQuery, Message, TgUser, Update},
@@ -109,6 +109,19 @@ async fn handle_photo(
         return Ok(());
     };
     let sent_on = today_in(&user.timezone, sent_at);
+    let mut img = img;
+    let caption;
+    let user = match img.caption {
+        Some(c) => match group_tag::apply(state, user, chat_id, c).await? {
+            Some((u, rest)) => {
+                caption = rest;
+                img.caption = (!caption.is_empty()).then_some(caption.as_str());
+                u
+            }
+            None => return Ok(()),
+        },
+        None => user,
+    };
     record::handle_receipt(state, &user, chat_id, img, now, sent_on).await
 }
 
@@ -151,6 +164,20 @@ async fn handle_message(
             .await?;
         return Ok(());
     };
+
+    // `#grup` tag: act in that group for this message only. `/hapus #KODE` and
+    // `/edit #KODE` use `#` for transaction codes, so they are left alone.
+    let (user, text, command) = match command {
+        Some(Command::Hapus(_) | Command::Edit(..)) => (user, text.to_string(), command),
+        _ => match group_tag::apply(state, user, chat_id, text).await? {
+            Some((user, text)) => {
+                let command = commands::parse(&text);
+                (user, text, command)
+            }
+            None => return Ok(()),
+        },
+    };
+    let text = text.as_str();
 
     if text.trim_start().starts_with('/') {
         match command {

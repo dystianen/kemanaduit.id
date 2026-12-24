@@ -2,6 +2,7 @@
 
 pub mod afford;
 pub mod amount;
+pub mod group_tag;
 pub mod matcher;
 pub mod transfer;
 

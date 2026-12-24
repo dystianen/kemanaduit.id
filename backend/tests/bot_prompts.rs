@@ -328,3 +328,182 @@ async fn callback_data_within_64_bytes(pool: PgPool) {
         assert!(d.len() <= 64, "{d}");
     }
 }
+
+#[sqlx::test(migrations = "./migrations")]
+async fn malformed_payload_answers_expired(pool: PgPool) {
+    let app = TestApp::new(pool.clone());
+    start(&app).await;
+    app.send_update(tg_text(2, TG, "bayar arisan 200rb")).await;
+    let pid = prompt_id(&pool, "category").await;
+    sqlx::query("UPDATE pending_prompts SET payload = '{\"bogus\":1}'::jsonb")
+        .execute(&pool)
+        .await
+        .unwrap();
+    app.bot.take();
+    let sosial = cat_id(&pool, "Sosial & Donasi").await;
+    let st = app
+        .send_update(tg_callback(
+            3,
+            TG,
+            &Callback::PromptCategory(pid, sosial).encode(),
+            77,
+        ))
+        .await;
+    assert_eq!(st, axum::http::StatusCode::OK);
+    assert_eq!(tx_count(&pool).await, 0);
+    assert!(app
+        .bot
+        .take()
+        .iter()
+        .any(|s| s.kind == SentKind::Answer && s.text.contains("kedaluwarsa")));
+
+    // Same for a keyword prompt.
+    let user_id: i64 = sqlx::query_scalar("SELECT id FROM users")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let gid: i64 = sqlx::query_scalar("SELECT active_group_id FROM users")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let kid: i64 = sqlx::query_scalar(
+        "INSERT INTO pending_prompts (user_id, group_id, kind, payload, expires_at) \
+         VALUES ($1, $2, 'keyword', '[]'::jsonb, now() + interval '1 hour') RETURNING id",
+    )
+    .bind(user_id)
+    .bind(gid)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    app.send_update(tg_callback(
+        4,
+        TG,
+        &Callback::LearnKeyword(kid, true).encode(),
+        77,
+    ))
+    .await;
+    assert!(app
+        .bot
+        .take()
+        .iter()
+        .any(|s| s.kind == SentKind::Answer && s.text.contains("kedaluwarsa")));
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn removed_member_gets_expired(pool: PgPool) {
+    let app = TestApp::new(pool.clone());
+    start(&app).await;
+    app.send_update(tg_text(2, TG, "bayar arisan 200rb")).await;
+    app.bot.take();
+    let pid = prompt_id(&pool, "category").await;
+    sqlx::query("DELETE FROM group_members")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let sosial = cat_id(&pool, "Sosial & Donasi").await;
+    app.send_update(tg_callback(
+        3,
+        TG,
+        &Callback::PromptCategory(pid, sosial).encode(),
+        77,
+    ))
+    .await;
+    assert_eq!(tx_count(&pool).await, 0);
+    assert!(app
+        .bot
+        .take()
+        .iter()
+        .any(|s| s.text.contains("kedaluwarsa")));
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn keyword_prompt_of_other_user_not_consumed(pool: PgPool) {
+    let app = TestApp::new(pool.clone());
+    start(&app).await;
+    app.send_update(tg_text(2, TG, "bayar arisan 200rb")).await;
+    let pid = prompt_id(&pool, "category").await;
+    let sosial = cat_id(&pool, "Sosial & Donasi").await;
+    app.send_update(tg_callback(
+        3,
+        TG,
+        &Callback::PromptCategory(pid, sosial).encode(),
+        77,
+    ))
+    .await;
+    let kid = prompt_id(&pool, "keyword").await;
+    app.send_update(tg_text(4, TG + 1, "/start")).await;
+    app.bot.take();
+    app.send_update(tg_callback(
+        5,
+        TG + 1,
+        &Callback::LearnKeyword(kid, true).encode(),
+        78,
+    ))
+    .await;
+    assert!(app
+        .bot
+        .take()
+        .iter()
+        .any(|s| s.text.contains("kedaluwarsa")));
+    assert_eq!(prompt_id(&pool, "keyword").await, kid);
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn kw_answer_keeps_tx_actions_and_missing_tx_clears_keyboard(pool: PgPool) {
+    let app = TestApp::new(pool.clone());
+    start(&app).await;
+    app.send_update(tg_text(2, TG, "bayar arisan 200rb")).await;
+    let pid = prompt_id(&pool, "category").await;
+    let sosial = cat_id(&pool, "Sosial & Donasi").await;
+    app.send_update(tg_callback(
+        3,
+        TG,
+        &Callback::PromptCategory(pid, sosial).encode(),
+        77,
+    ))
+    .await;
+    let kid = prompt_id(&pool, "keyword").await;
+    app.bot.take();
+    app.send_update(tg_callback(
+        4,
+        TG,
+        &Callback::LearnKeyword(kid, true).encode(),
+        77,
+    ))
+    .await;
+    let sent = app.bot.take();
+    let edit = sent.iter().find(|s| s.kind == SentKind::Edit).unwrap();
+    assert_eq!(edit.kb.as_ref().unwrap()[0].len(), 2);
+
+    // Missing tx: keyboard removed.
+    sqlx::query("UPDATE categories SET keywords = '{}' WHERE id = $1")
+        .bind(sosial)
+        .execute(&pool)
+        .await
+        .unwrap();
+    app.send_update(tg_text(5, TG, "bayar arisan 100rb")).await;
+    let pid = prompt_id(&pool, "category").await;
+    app.send_update(tg_callback(
+        6,
+        TG,
+        &Callback::PromptCategory(pid, sosial).encode(),
+        79,
+    ))
+    .await;
+    let kid = prompt_id(&pool, "keyword").await;
+    sqlx::query("DELETE FROM transactions")
+        .execute(&pool)
+        .await
+        .unwrap();
+    app.bot.take();
+    app.send_update(tg_callback(
+        7,
+        TG,
+        &Callback::LearnKeyword(kid, true).encode(),
+        79,
+    ))
+    .await;
+    let sent = app.bot.take();
+    let edit = sent.iter().find(|s| s.kind == SentKind::Edit).unwrap();
+    assert!(edit.kb.is_none());
+}

@@ -173,7 +173,13 @@ pub async fn handle_prompt_category(
         return Ok(Some(PROMPT_EXPIRED.into()));
     };
     let gid = prompt.group_id;
-    let p: ParsedTx = serde_json::from_value(prompt.payload)?;
+    let p: ParsedTx = match serde_json::from_value(prompt.payload) {
+        Ok(p) => p,
+        Err(e) => {
+            tracing::warn!(prompt_id, error = %e, "malformed category prompt payload");
+            return Ok(Some(PROMPT_EXPIRED.into()));
+        }
+    };
     let tx = match transactions::create(
         &state.pool,
         gid,
@@ -274,17 +280,30 @@ pub async fn handle_learn_keyword(
         return Ok(Some(PROMPT_EXPIRED.into()));
     };
     let gid = prompt.group_id;
-    let k: KeywordPayload = serde_json::from_value(prompt.payload)?;
+    let k: KeywordPayload = match serde_json::from_value(prompt.payload) {
+        Ok(k) => k,
+        Err(e) => {
+            tracing::warn!(prompt_id, error = %e, "malformed keyword prompt payload");
+            return Ok(Some(PROMPT_EXPIRED.into()));
+        }
+    };
+    let actions = || Some(keyboards::tx_actions(k.tx_id));
     let tx = match transactions::get(&state.pool, gid, k.tx_id).await {
         Ok(t) => t,
-        Err(AppError::NotFound) => return Ok(Some("Transaksi tidak ditemukan".into())),
+        Err(AppError::NotFound) => {
+            state
+                .bot
+                .edit_message(chat_id, message_id, "Transaksi tidak ditemukan", None)
+                .await?;
+            return Ok(Some("Transaksi tidak ditemukan".into()));
+        }
         Err(e) => return Err(app_err(e)),
     };
     let line = format!("✅ {}", format::tx_line(&tx));
     if !yes {
         state
             .bot
-            .edit_message(chat_id, message_id, &line, None)
+            .edit_message(chat_id, message_id, &line, actions())
             .await?;
         return Ok(None);
     }
@@ -297,21 +316,21 @@ pub async fn handle_learn_keyword(
             let text = format!("{line}\n🧠 Oke, \"{}\" sekarang masuk {name}.", k.keyword);
             state
                 .bot
-                .edit_message(chat_id, message_id, &text, None)
+                .edit_message(chat_id, message_id, &text, actions())
                 .await?;
             Ok(None)
         }
         Err(AppError::Validation(msg)) => {
             state
                 .bot
-                .edit_message(chat_id, message_id, &line, None)
+                .edit_message(chat_id, message_id, &line, actions())
                 .await?;
             Ok(Some(msg))
         }
         Err(AppError::NotFound) => {
             state
                 .bot
-                .edit_message(chat_id, message_id, &line, None)
+                .edit_message(chat_id, message_id, &line, actions())
                 .await?;
             Ok(Some("Kategori tidak ditemukan".into()))
         }

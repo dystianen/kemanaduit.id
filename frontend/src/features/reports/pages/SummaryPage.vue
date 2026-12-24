@@ -1,20 +1,21 @@
 <script setup lang="ts">
-import { ChartPie, CloudOff } from 'lucide-vue-next'
+import { ChartColumn, ChartPie, CloudOff } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 import { useSessionStore } from '@/features/auth/store'
 import { ApiError } from '@/shared/api/client'
-import { formatRupiah } from '@/shared/lib/format'
+import { formatDate, formatRupiah } from '@/shared/lib/format'
 import { fromIsoDate, periodRange, todayInTimezone, toIsoDate } from '@/shared/lib/period'
 import AppButton from '@/shared/ui/AppButton.vue'
 import EmptyState from '@/shared/ui/EmptyState.vue'
 import GlassCard from '@/shared/ui/GlassCard.vue'
 import Skeleton from '@/shared/ui/Skeleton.vue'
 import StatCard from '@/shared/ui/StatCard.vue'
-import { useSummary } from '../api'
+import { useDaily, useSummary } from '../api'
 import { distinctColors } from '@/shared/lib/color'
-import CategoryBar from '../components/CategoryBar.vue'
-import CategoryDonut from '../components/CategoryDonut.vue'
+import CategoryBreakdown from '../components/CategoryBreakdown.vue'
+import DailyBars, { type BarPoint } from '../components/DailyBars.vue'
 import PeriodPicker, { type PeriodValue } from '../components/PeriodPicker.vue'
+import { toMonthly } from '../lib/series'
 
 const session = useSessionStore()
 const gid = computed(() => session.activeGroup?.id)
@@ -36,6 +37,27 @@ const expenseColors = computed(() =>
 const incomeColors = computed(() =>
   distinctColors((s.value?.income_by_category ?? []).map((c) => c.color)),
 )
+
+/** Daily spending bars: one per day (per month for "Tahun"); hidden for "Hari". */
+const showDaily = computed(() => value.value.period !== 'day')
+const daily = useDaily(gid, () => ({ kind: 'expense' as const, ...range.value }), showDaily)
+const isYear = computed(() => value.value.period === 'year')
+const barPoints = computed<BarPoint[]>(() => {
+  const points = daily.data.value ?? []
+  if (isYear.value)
+    return toMonthly(points).map((m) => ({
+      tick: m.label,
+      title: `${m.label} ${m.month.slice(0, 4)}`,
+      total: m.total,
+    }))
+  return points.map((p) => ({
+    tick: formatDate(p.date).replace(/ \d{4}$/, ''),
+    title: formatDate(p.date),
+    total: p.total,
+  }))
+})
+const dailyTotal = computed(() => barPoints.value.reduce((sum, p) => sum + p.total, 0))
+
 const money = (n: number | undefined) => formatRupiah(n ?? 0)
 const errorMessage = (e: unknown) =>
   e instanceof ApiError ? e.message : 'Periksa koneksi lalu coba lagi.'
@@ -73,17 +95,59 @@ const errorMessage = (e: unknown) =>
         </div>
       </div>
 
+      <GlassCard v-if="showDaily" as="section" class="col-span-full" aria-labelledby="daily-title">
+        <div class="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h2 id="daily-title" class="text-lg text-fg">
+            Pengeluaran {{ isYear ? 'bulanan' : 'harian' }}
+          </h2>
+          <p v-if="!daily.isPending.value" class="text-sm text-fg-muted">
+            Total
+            <span class="font-display font-semibold text-fg tabular-nums">{{
+              money(dailyTotal)
+            }}</span>
+          </p>
+        </div>
+        <div class="h-[140px]">
+          <Skeleton v-if="daily.isPending.value" rounded="inner" class="h-full" />
+          <div
+            v-else-if="daily.isError.value"
+            class="grid h-full place-items-center content-center gap-3 text-center text-sm text-fg-muted"
+          >
+            <p>Grafik gagal dimuat.</p>
+            <AppButton variant="ghost" size="sm" @click="daily.refetch()">Coba lagi</AppButton>
+          </div>
+          <div
+            v-else-if="dailyTotal === 0"
+            class="flex h-full flex-col items-center justify-center gap-2 text-center text-sm text-fg-muted"
+          >
+            <ChartColumn :size="20" :stroke-width="1.75" aria-hidden="true" />
+            <p>Belum ada pengeluaran di periode ini.</p>
+          </div>
+          <DailyBars
+            v-else
+            :points="barPoints"
+            :label="`Grafik pengeluaran ${isYear ? 'bulanan' : 'harian'}, total ${money(dailyTotal)}`"
+          />
+        </div>
+      </GlassCard>
+
       <GlassCard
         as="section"
         class="col-span-full lg:col-span-7"
         aria-labelledby="expense-cat-title"
       >
-        <h2 id="expense-cat-title" class="mb-5 text-lg text-fg">Pengeluaran per Kategori</h2>
-        <div v-if="loading" class="flex flex-col items-center gap-6 sm:flex-row">
-          <Skeleton rounded="full" class="size-[220px] max-w-full shrink-0" />
-          <div class="flex w-full flex-1 flex-col gap-3">
-            <Skeleton v-for="i in 4" :key="i" class="h-6" />
-          </div>
+        <div class="mb-5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h2 id="expense-cat-title" class="text-lg text-fg">Pengeluaran per Kategori</h2>
+          <p v-if="!loading" class="text-sm text-fg-muted">
+            Total
+            <span class="font-display font-semibold text-fg tabular-nums">{{
+              money(s?.expense)
+            }}</span>
+          </p>
+        </div>
+        <div v-if="loading" class="flex flex-col gap-4">
+          <Skeleton class="h-3" />
+          <Skeleton v-for="i in 4" :key="i" rounded="inner" class="h-12" />
         </div>
         <EmptyState
           v-else-if="!s?.expense_by_category.length"
@@ -92,11 +156,12 @@ const errorMessage = (e: unknown) =>
           description="Pengeluaran di periode ini akan muncul di sini."
           :icon="ChartPie"
         />
-        <CategoryDonut
+        <CategoryBreakdown
           v-else
           :items="s.expense_by_category"
           :colors="expenseColors"
-          center-label="Pengeluaran"
+          show-allocation
+          tone="expense"
         />
       </GlassCard>
 
@@ -105,9 +170,17 @@ const errorMessage = (e: unknown) =>
         class="col-span-full lg:col-span-5"
         aria-labelledby="income-src-title"
       >
-        <h2 id="income-src-title" class="mb-5 text-lg text-fg">Sumber Pemasukan</h2>
+        <div class="mb-5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h2 id="income-src-title" class="text-lg text-fg">Sumber Pemasukan</h2>
+          <p v-if="!loading" class="text-sm text-fg-muted">
+            Total
+            <span class="font-display font-semibold text-fg tabular-nums">{{
+              money(s?.income)
+            }}</span>
+          </p>
+        </div>
         <div v-if="loading" class="flex flex-col gap-3">
-          <Skeleton v-for="i in 3" :key="i" class="h-8" />
+          <Skeleton v-for="i in 3" :key="i" rounded="inner" class="h-12" />
         </div>
         <p
           v-else-if="!s?.income_by_category.length"
@@ -115,31 +188,13 @@ const errorMessage = (e: unknown) =>
         >
           Belum ada pemasukan di periode ini.
         </p>
-        <template v-else>
-          <CategoryBar
-            :items="s.income_by_category"
-            :colors="incomeColors"
-            :label="`Sumber pemasukan, total ${money(s.income)}`"
-          />
-          <ul class="mt-4 flex flex-col gap-1 border-t border-glass-border pt-4">
-            <li
-              v-for="(c, i) in s.income_by_category"
-              :key="c.category_id ?? 'none'"
-              class="flex min-w-0 items-center gap-3 px-2 py-1.5 text-sm"
-            >
-              <span
-                class="size-2.5 shrink-0 rounded-full"
-                :style="{ backgroundColor: incomeColors[i] }"
-                aria-hidden="true"
-              />
-              <span class="shrink-0" aria-hidden="true">{{ c.icon }}</span>
-              <span class="min-w-0 flex-1 truncate text-fg">{{ c.name }}</span>
-              <span class="shrink-0 font-semibold text-fg tabular-nums">
-                {{ money(c.total) }}
-              </span>
-            </li>
-          </ul>
-        </template>
+        <CategoryBreakdown
+          v-else
+          :items="s.income_by_category"
+          :colors="incomeColors"
+          :show-allocation="false"
+          tone="income"
+        />
       </GlassCard>
     </template>
   </div>

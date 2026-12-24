@@ -1,43 +1,122 @@
-/** Reads a Design System token (`--{name}`) at runtime, so components never hard-code colours. */
-export function token(name: string): string {
-  return getComputedStyle(document.documentElement).getPropertyValue(`--${name}`).trim()
+/**
+ * Last-resort values for the Design System tokens read by charts. `token()` uses them when the
+ * computed style is empty (e.g. stale CSS during HMR, or a test DOM without the stylesheet), so a
+ * chart never paints with an empty colour (which canvas renders as black). Keep in sync with
+ * `src/styles/main.css`.
+ */
+const FALLBACK: Record<string, string> = {
+  'color-bg': '#0a0d1c',
+  'color-fg': '#eef2ff',
+  'color-fg-muted': 'rgb(238 242 255 / 0.68)',
+  'color-fg-subtle': 'rgb(238 242 255 / 0.58)',
+  'color-glass-border': 'rgb(200 215 255 / 0.12)',
+  'color-tooltip': 'rgb(14 18 38 / 0.92)',
+  'color-accent': '#c9d8ff',
+  'color-income': '#7eebc0',
+  'color-expense': '#ff8fa3',
+  'color-chart-1': '#8fd3ff',
+  'color-chart-2': '#b9aeff',
+  'color-category-default': '#9aa6c8',
+  'color-category-seed': '#94a3b8',
+  'color-cat-1': '#8fd3ff',
+  'color-cat-2': '#7eebc0',
+  'color-cat-3': '#b9aeff',
+  'color-cat-4': '#ff8fa3',
+  'color-cat-5': '#f3d58a',
+  'color-cat-6': '#3ddbb3',
+  'color-cat-7': '#9db4ff',
+  'color-cat-8': '#e3a8ff',
+  'font-sans': "'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif",
+  'font-display': "'Sora', ui-sans-serif, system-ui, sans-serif",
 }
-
-/** `#rrggbb` + alpha → `rgb(r g b / a)` (other formats are returned unchanged). */
-export function withAlpha(color: string, alpha: number): string {
-  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(color.trim())
-  if (!m) return color
-  const [r, g, b] = m.slice(1).map((h) => parseInt(h, 16))
-  return `rgb(${r} ${g} ${b} / ${alpha})`
-}
-
-/** Cool, harmonious fallbacks: sky, aurora, lavender, mint, rose, ice, violet, slate. */
-const PALETTE = [
-  'color-chart-1',
-  'color-aurora-1',
-  'color-chart-2',
-  'color-income',
-  'color-expense',
-  'color-accent',
-  'color-aurora-3',
-  'color-category-default',
-]
 
 /**
- * One colour per item: the category's own `color`, unless it is the backend's seed colour or an
- * earlier item already uses it — then the next unused palette token.
+ * Reads a Design System token (`--{name}`) at runtime, so components never hard-code colours.
+ * Falls back to the built-in constant when the stylesheet value is missing.
+ */
+export function token(name: string): string {
+  const value =
+    typeof document === 'undefined'
+      ? ''
+      : getComputedStyle(document.documentElement).getPropertyValue(`--${name}`).trim()
+  return value || FALLBACK[name] || ''
+}
+
+/** Parses `#rgb`, `#rrggbb`, `rgb(r g b / a)` and `rgb[a](r, g, b[, a])` into channels. */
+function parse(color: string): [number, number, number, number] | null {
+  const c = color.trim()
+  const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(c)
+  if (hex) {
+    const h = hex[1].length === 3 ? [...hex[1]].map((x) => x + x).join('') : hex[1]
+    return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)).concat(1) as [
+      number,
+      number,
+      number,
+      number,
+    ]
+  }
+  const fn = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)\s*(?:[,/]\s*([\d.]+%?))?\s*\)$/i.exec(
+    c,
+  )
+  if (!fn) return null
+  const a = fn[4] == null ? 1 : fn[4].endsWith('%') ? parseFloat(fn[4]) / 100 : Number(fn[4])
+  return [Number(fn[1]), Number(fn[2]), Number(fn[3]), a]
+}
+
+/**
+ * Any hex / `rgb()` colour with the given alpha → `rgba(r, g, b, a)`, the most widely accepted
+ * canvas syntax. Unparseable input is returned unchanged; an empty one becomes transparent.
+ */
+export function withAlpha(color: string, alpha: number): string {
+  const p = parse(color)
+  if (!p) return color.trim() || 'rgba(0, 0, 0, 0)'
+  return `rgba(${p[0]}, ${p[1]}, ${p[2]}, ${alpha})`
+}
+
+/** A token colour normalised to `rgba(r, g, b, a)` for canvas (keeps its own alpha). */
+export function canvasColor(color: string): string {
+  const p = parse(color)
+  return p ? withAlpha(color, p[3]) : color.trim() || 'rgba(0, 0, 0, 0)'
+}
+
+/** Category palette tokens, in assignment order (neighbours contrast). */
+const PALETTE = [
+  'color-cat-1',
+  'color-cat-2',
+  'color-cat-3',
+  'color-cat-4',
+  'color-cat-5',
+  'color-cat-6',
+  'color-cat-7',
+  'color-cat-8',
+]
+
+const norm = (c: string) => c.trim().toLowerCase()
+
+/**
+ * One colour per item. A category keeps its own `color` when the user set one (the backend's
+ * seed colour counts as unset) and no earlier item already uses it. Every other item gets the
+ * next palette colour in order, skipping colours any user-set category uses. With 8 or fewer
+ * items no two items share a colour.
  */
 export function distinctColors(colors: string[]): string[] {
-  const palette = PALETTE.map(token)
-  const seed = token('color-category-seed').toLowerCase()
-  const used = new Set<string>(seed ? [seed] : [])
-  return colors.map((c, i) => {
-    const own = c.trim().toLowerCase()
-    const color =
-      own && !used.has(own)
-        ? own
-        : (palette.find((p) => !used.has(p.toLowerCase())) ?? palette[i % palette.length])
-    used.add(color.toLowerCase())
+  const palette = PALETTE.map((t) => norm(token(t)))
+  const seed = norm(token('color-category-seed'))
+  const own = colors.map((c) => {
+    const n = norm(c)
+    return n && n !== seed ? n : null
+  })
+  const reserved = new Set(own.filter((c): c is string => c != null))
+  const used = new Set<string>()
+  return own.map((c, i) => {
+    let color: string
+    if (c && !used.has(c)) color = c
+    else
+      color =
+        palette.find((p) => !used.has(p) && !reserved.has(p)) ??
+        palette.find((p) => !used.has(p)) ??
+        palette[i % palette.length]
+    used.add(color)
     return color
   })
 }
@@ -49,9 +128,9 @@ const HEX = /^#[0-9a-f]{6}$/i
  * else the backend's default category colour. `null` when no token is readable.
  */
 export function unusedPaletteColor(used: string[]): string | null {
-  const taken = new Set(used.map((c) => c.trim().toLowerCase()))
+  const taken = new Set(used.map(norm))
   const hex = (t: string) => {
-    const c = token(t).toLowerCase()
+    const c = norm(token(t))
     return HEX.test(c) ? c : null
   }
   return PALETTE.map(hex).find((c) => c != null && !taken.has(c)) ?? hex('color-category-default')

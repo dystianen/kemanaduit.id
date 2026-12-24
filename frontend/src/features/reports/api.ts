@@ -31,13 +31,19 @@ export function useSummary(gid: Gid, range: MaybeRefOrGetter<DateRange>) {
 }
 
 /** One total per day in the range (zero days included). */
-export function useDaily(gid: Gid, params: MaybeRefOrGetter<DateRange & { kind: TxKind }>) {
+export function useDaily(
+  gid: Gid,
+  params: MaybeRefOrGetter<DateRange & { kind: TxKind }>,
+  enabled: MaybeRefOrGetter<boolean> = true,
+) {
   const id = computed(() => toValue(gid))
   const p = computed(() => ({ ...toValue(params) }))
   return useQuery({
     queryKey: ['daily', id, p],
     queryFn: () =>
       api<DailyTotal[]>('GET', withQuery(`/groups/${id.value}/reports/daily`, p.value)),
-    enabled: computed(() => id.value != null),
+    // Keep the previous bars while the next period loads, so they tween instead of flashing.
+    placeholderData: keepPreviousData,
+    enabled: computed(() => id.value != null && toValue(enabled)),
   })
 }

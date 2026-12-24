@@ -18,7 +18,7 @@ import GlassCard from '@/shared/ui/GlassCard.vue'
 import Skeleton from '@/shared/ui/Skeleton.vue'
 import StatCard from '@/shared/ui/StatCard.vue'
 import { useDaily, useOverview } from '../api'
-import TrendChart, { type TrendSeries } from '../components/TrendChart.vue'
+import TrendChart from '../components/TrendChart.vue'
 
 const session = useSessionStore()
 const config = useAppConfig()
@@ -59,18 +59,10 @@ const money = (n: number | undefined) => formatRupiah(n ?? 0)
 const errorMessage = (e: unknown) =>
   e instanceof ApiError ? e.message : 'Periksa koneksi lalu coba lagi.'
 
-const series = computed<TrendSeries[]>(() =>
-  last30.data.value
-    ? [
-        { label: '30 hari terakhir', points: last30.data.value, tone: 'chart-1' },
-        ...(prev30.data.value
-          ? [{ label: '30 hari sebelumnya', points: prev30.data.value, tone: 'chart-2' as const }]
-          : []),
-      ]
-    : [],
-)
 const total30 = computed(() => (last30.data.value ?? []).reduce((s, d) => s + d.total, 0))
 const totalPrev30 = computed(() => (prev30.data.value ?? []).reduce((s, d) => s + d.total, 0))
+/** Nothing spent in either window: show a quiet message instead of a flat chart. */
+const trendEmpty = computed(() => total30.value === 0 && totalPrev30.value === 0)
 const trendDelta = computed(() => {
   if (!prev30.data.value || totalPrev30.value === 0) return null
   const pct = Math.round(((total30.value - totalPrev30.value) / totalPrev30.value) * 100)
@@ -227,7 +219,7 @@ const trendDelta = computed(() => {
             {{ trendDelta.up ? '+' : '' }}{{ trendDelta.pct }}%
           </span>
         </div>
-        <div class="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-fg-muted">
+        <div v-if="!trendEmpty" class="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-fg-muted">
           <span class="inline-flex items-center gap-1.5">
             <span class="h-0.5 w-4 rounded-full bg-chart-1" aria-hidden="true" />30 hari terakhir
           </span>
@@ -245,10 +237,17 @@ const trendDelta = computed(() => {
             <p>Grafik gagal dimuat.</p>
             <AppButton variant="ghost" size="sm" @click="last30.refetch()">Coba lagi</AppButton>
           </div>
+          <p
+            v-else-if="trendEmpty"
+            class="grid h-full place-items-center px-4 text-center text-sm text-fg-muted"
+          >
+            Belum ada pengeluaran dalam 30 hari terakhir.
+          </p>
           <TrendChart
             v-else
-            :series="series"
-            :label="`Grafik pengeluaran harian 30 hari terakhir, total ${money(total30)}`"
+            :current="last30.data.value ?? []"
+            :previous="prev30.data.value"
+            :label="`Grafik pengeluaran kumulatif 30 hari terakhir, total ${money(total30)}${prev30.data.value ? `, periode lalu ${money(totalPrev30)}` : ''}`"
           />
         </div>
       </GlassCard>

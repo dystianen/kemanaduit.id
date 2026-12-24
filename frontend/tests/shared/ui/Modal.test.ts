@@ -1,6 +1,6 @@
 /* eslint-disable vue/one-component-per-file -- test hosts are tiny inline components */
 import { mount } from '@vue/test-utils'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick, ref } from 'vue'
 import ConfirmDialog from '@/shared/ui/ConfirmDialog.vue'
 import Modal from '@/shared/ui/Modal.vue'
@@ -45,6 +45,18 @@ describe('Modal', () => {
 
     expect(document.activeElement?.id).toBe('first')
     w.unmount()
+  })
+
+  it('on touch devices focuses the dialog itself, so no keyboard pops up mid-slide', async () => {
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === '(pointer: coarse)' }))
+    const w = mount(Host, { attachTo: document.body })
+    await w.find('#opener').trigger('click')
+    await nextTick()
+    await nextTick()
+
+    expect(document.activeElement?.getAttribute('role')).toBe('dialog')
+    w.unmount()
+    vi.unstubAllGlobals()
   })
 
   it('emits close on Escape', async () => {

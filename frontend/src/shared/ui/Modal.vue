@@ -31,13 +31,22 @@ function focusables(): HTMLElement[] {
   return panel.value ? Array.from(panel.value.querySelectorAll<HTMLElement>(FOCUSABLE)) : []
 }
 
+/** Touch devices: focusing a field opens the keyboard mid-slide, which shoves the sheet up. */
+const touchDevice = () =>
+  typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches
+
 function focusInitial() {
-  const preferred =
-    body.value?.querySelector<HTMLElement>('[data-autofocus]') ??
-    body.value?.querySelector<HTMLElement>(FOCUSABLE) ??
-    focusables()[0] ??
-    panel.value
-  preferred?.focus()
+  // On touch, focus the dialog itself: screen readers still land in it, but no keyboard
+  // pops up until the user taps a field.
+  const preferred = touchDevice()
+    ? panel.value
+    : (body.value?.querySelector<HTMLElement>('[data-autofocus]') ??
+      body.value?.querySelector<HTMLElement>(FOCUSABLE) ??
+      focusables()[0] ??
+      panel.value)
+  // preventScroll: the panel is still off-screen (translateY 100%) when this runs; letting the
+  // browser scroll it into view makes the sheet jump past its resting place.
+  preferred?.focus({ preventScroll: true })
 }
 
 function onKeydown(e: KeyboardEvent) {

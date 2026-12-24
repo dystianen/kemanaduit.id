@@ -4,6 +4,7 @@ use anyhow::Context;
 use cash_tracker::{
     build_app,
     config::{Config, TelegramMode},
+    domain::maintenance,
     state::AppState,
     telegram::{
         client::{BotApi, HttpBotApi, NoopBotApi},
@@ -32,6 +33,8 @@ async fn main() -> anyhow::Result<()> {
         .await
         .context("run migrations")?;
 
+    tokio::spawn(housekeeping(pool.clone()));
+
     let bind_addr = config.bind_addr.clone();
     let mode = config.telegram_mode;
     let bot: Arc<dyn BotApi> = if mode == TelegramMode::Off {
@@ -57,4 +60,16 @@ async fn main() -> anyhow::Result<()> {
     tracing::info!("listening on {bind_addr}");
     axum::serve(listener, app).await?;
     Ok(())
+}
+
+/// Prunes stale rows on startup and then once a day.
+async fn housekeeping(pool: sqlx::PgPool) {
+    let mut every_day = tokio::time::interval(std::time::Duration::from_secs(24 * 60 * 60));
+    loop {
+        every_day.tick().await;
+        match maintenance::prune(&pool).await {
+            Ok(stats) => tracing::info!(?stats, "housekeeping done"),
+            Err(e) => tracing::warn!("housekeeping failed: {e:?}"),
+        }
+    }
 }

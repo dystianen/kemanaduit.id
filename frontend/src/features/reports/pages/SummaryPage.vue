@@ -29,6 +29,10 @@ const range = computed(() =>
 const summary = useSummary(gid, range)
 const s = computed(() => summary.data.value)
 const loading = computed(() => summary.isPending.value)
+/** Single source for chart and legend colours (category colour, duplicates → palette tokens). */
+const expenseColors = computed(() =>
+  distinctColors((s.value?.expense_by_category ?? []).map((c) => c.color)),
+)
 const incomeColors = computed(() =>
   distinctColors((s.value?.income_by_category ?? []).map((c) => c.color)),
 )
@@ -93,7 +97,12 @@ const errorMessage = (e: unknown) =>
           description="Pengeluaran di periode ini akan muncul di sini."
           :icon="ChartPie"
         />
-        <CategoryDonut v-else :items="s.expense_by_category" center-label="Pengeluaran" />
+        <CategoryDonut
+          v-else
+          :items="s.expense_by_category"
+          :colors="expenseColors"
+          center-label="Pengeluaran"
+        />
       </GlassCard>
 
       <GlassCard
@@ -114,6 +123,7 @@ const errorMessage = (e: unknown) =>
         <template v-else>
           <CategoryBar
             :items="s.income_by_category"
+            :colors="incomeColors"
             :label="`Sumber pemasukan, total ${money(s.income)}`"
           />
           <ul class="mt-4 flex flex-col gap-1 border-t border-glass-border pt-4">

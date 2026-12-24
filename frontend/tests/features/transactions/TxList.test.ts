@@ -69,8 +69,10 @@ describe('TxList', () => {
   it('emits edit/delete from row actions, hidden when compact', async () => {
     useSessionStore().me = me(true)
     const w = mount(TxList, { props: { items } })
-    await w.find('button[aria-label="Ubah transaksi kopi"]').trigger('click')
-    await w.find('button[aria-label="Hapus transaksi parkir"]').trigger('click')
+    await w.find('button[aria-label="Ubah transaksi kopi Rp18.000, 24 Des 2026"]').trigger('click')
+    await w
+      .find('button[aria-label="Hapus transaksi parkir Rp5.000, 23 Des 2026"]')
+      .trigger('click')
     expect(w.emitted('edit')?.[0]).toEqual([items[0]])
     expect(w.emitted('delete')?.[0]).toEqual([items[2]])
 

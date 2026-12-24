@@ -4,26 +4,28 @@ import { computed } from 'vue'
 import { Doughnut } from 'vue-chartjs'
 import type { CategoryTotal } from '@/shared/api/types'
 import { formatRupiah } from '@/shared/lib/format'
-import { distinctColors, token, tooltipTheme } from './chartTheme'
+import { token, tooltipTheme } from './chartTheme'
 
 ChartJS.register(ArcElement, Tooltip)
 
-const props = defineProps<{ items: CategoryTotal[]; centerLabel: string }>()
+const props = defineProps<{
+  items: CategoryTotal[]
+  /** One colour per item (same order), computed by the page so legends match. */
+  colors: string[]
+  centerLabel: string
+}>()
 
 const total = computed(() => props.items.reduce((s, c) => s + c.total, 0))
 const pct = (n: number) =>
   total.value
     ? `${((n / total.value) * 100).toLocaleString('id-ID', { maximumFractionDigits: 1 })}%`
     : '0%'
-/** Category colours are user data; duplicates fall back to palette tokens. */
-const colors = computed(() => distinctColors(props.items.map((c) => c.color)))
-
 const data = computed<ChartData<'doughnut'>>(() => ({
   labels: props.items.map((c) => c.name),
   datasets: [
     {
       data: props.items.map((c) => c.total),
-      backgroundColor: colors.value,
+      backgroundColor: props.colors,
       borderColor: token('color-bg'),
       borderWidth: 3,
       borderRadius: 8,

@@ -299,9 +299,9 @@ const walletKinds: Record<WalletKind, string> = {
             <ArrowRight :size="18" :stroke-width="1.75" />
           </RouterLink>
         </div>
-        <ul v-if="loading" class="mt-4 flex flex-col gap-2">
+        <div v-if="loading" class="mt-4 flex flex-col gap-2">
           <Skeleton v-for="i in 3" :key="i" rounded="inner" class="h-14" />
-        </ul>
+        </div>
         <ul v-else class="mt-4 flex flex-col gap-2">
           <li
             v-for="w in o?.wallets ?? []"

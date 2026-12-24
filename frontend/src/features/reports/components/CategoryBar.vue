@@ -12,19 +12,24 @@ import { computed } from 'vue'
 import { Bar } from 'vue-chartjs'
 import type { CategoryTotal } from '@/shared/api/types'
 import { formatRupiah } from '@/shared/lib/format'
-import { distinctColors, token, tooltipTheme } from './chartTheme'
+import { token, tooltipTheme } from './chartTheme'
 
 ChartJS.register(BarElement, LinearScale, CategoryScale, Tooltip)
 
 /** Horizontal bars, one per category (e.g. income sources). */
-const props = defineProps<{ items: CategoryTotal[]; label: string }>()
+const props = defineProps<{
+  items: CategoryTotal[]
+  /** One colour per item (same order), computed by the page so legends match. */
+  colors: string[]
+  label: string
+}>()
 
 const data = computed<ChartData<'bar'>>(() => ({
   labels: props.items.map((c) => c.name),
   datasets: [
     {
       data: props.items.map((c) => c.total),
-      backgroundColor: distinctColors(props.items.map((c) => c.color)),
+      backgroundColor: props.colors,
       borderRadius: 999,
       borderSkipped: false,
       barThickness: 14,

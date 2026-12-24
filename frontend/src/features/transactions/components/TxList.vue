@@ -23,6 +23,9 @@ const groups = computed(() => {
 })
 
 const label = (tx: Tx) => tx.note || tx.category?.name || 'Transaksi'
+/** Accessible name for row actions: note, amount and date identify the row. */
+const actionLabel = (verb: string, tx: Tx) =>
+  `${verb} transaksi ${label(tx)} ${formatRupiah(tx.amount)}, ${formatDate(tx.occurred_on)}`
 const amount = (tx: Tx) => `${tx.kind === 'income' ? '+' : '−'}${formatRupiah(tx.amount)}`
 /** Category colour tints the icon tile; it is user data, not a design token. */
 const tint = (tx: Tx) =>
@@ -80,7 +83,7 @@ const tint = (tx: Tx) =>
               <button
                 type="button"
                 class="grid size-11 place-items-center rounded-full text-fg-muted transition-colors hover:bg-glass-strong hover:text-fg"
-                :aria-label="`Ubah transaksi ${label(tx)}`"
+                :aria-label="actionLabel('Ubah', tx)"
                 @click="emit('edit', tx)"
               >
                 <Pencil :size="18" :stroke-width="1.75" />
@@ -88,7 +91,7 @@ const tint = (tx: Tx) =>
               <button
                 type="button"
                 class="grid size-11 place-items-center rounded-full text-fg-muted transition-colors hover:bg-glass-strong hover:text-expense"
-                :aria-label="`Hapus transaksi ${label(tx)}`"
+                :aria-label="actionLabel('Hapus', tx)"
                 @click="emit('delete', tx)"
               >
                 <Trash2 :size="18" :stroke-width="1.75" />

@@ -53,8 +53,7 @@ function shift(dir: -1 | 1) {
         v-for="o in options"
         :key="o.value"
         type="button"
-        role="radio"
-        :aria-checked="model.period === o.value"
+        :aria-pressed="model.period === o.value"
         :class="[
           'h-11 flex-1 rounded-full px-4 text-sm font-semibold transition-colors sm:flex-none',
           model.period === o.value ? 'bg-fg text-bg' : 'text-fg-muted hover:text-fg',

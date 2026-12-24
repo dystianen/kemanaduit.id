@@ -370,6 +370,13 @@ Aturan:
 | **Fase 3** | Integrasi Gemini (AI-1/2/5: fallback parsing + scan struk), hutang-piutang, impor CSV, soft delete/undo, streak, koreksi saldo |
 | **Backlog** | WhatsApp, voice note, Q&A AI, login Google, GR-9 |
 
+> **Catatan Fase 2 — dikeluarkan dari MVP (descoped):** item berikut tercantum di tabel kebutuhan tapi tidak dikerjakan di MVP dan dipindah ke Fase 2:
+> - SM-1: periode **custom** (MVP hanya hari, minggu, bulan, tahun + awal bulan yang bisa diatur).
+> - CHAT-8: tombol **💼 Kantong** di balasan bot (MVP: ✏️ Kategori dan 🗑 Hapus).
+> - OV-1: pilihan periode di Overview (MVP: selalu bulan berjalan sesuai awal bulan user).
+> - GR-2 / WL-1: ikon dan warna untuk grup dan kantong.
+> - §9 Rate limit login & webhook. Kebutuhan CSRF di §9 sudah terpenuhi lewat cookie `SameSite=Strict` + API mutasi yang hanya menerima JSON (lihat §11).
+
 ### 11. Keputusan Tambahan
 - Kategori **per grup** (Opsi A). Grup baru otomatis diisi kategori default + keyword.
 - Bot Telegram memakai klien Bot API tipis buatan sendiri (reqwest + serde), bukan teloxide, agar logika bot bisa dites tanpa jaringan. Mode `polling` untuk development, `webhook` untuk produksi.

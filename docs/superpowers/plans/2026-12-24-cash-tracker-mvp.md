@@ -138,7 +138,7 @@ Arah visual mengikuti referensi: kartu kaca buram di atas latar gelap dengan cah
 | `--color-bg` | `#0E0D10` |
 | `--color-glass` / `--color-glass-strong` | `rgb(255 255 255 / 0.06)` / `rgb(255 255 255 / 0.10)` |
 | `--color-glass-border` | `rgb(255 255 255 / 0.10)` |
-| `--color-fg` / `--color-fg-muted` / `--color-fg-subtle` | `#F5F4F2` / `rgb(245 244 242 / 0.66)` / `rgb(245 244 242 / 0.45)` |
+| `--color-fg` / `--color-fg-muted` / `--color-fg-subtle` | `#F5F4F2` / `rgb(245 244 242 / 0.66)` / `rgb(245 244 242 / 0.58)` |
 | `--color-accent` (aksen utama, nav aktif, focus ring) | `#FF7A1A` |
 | `--color-income` | `#C6F08A` |
 | `--color-expense` | `#FF8A7A` |
@@ -222,6 +222,7 @@ Semua path diawali `/api`. Kolom `*_on` = `YYYY-MM-DD`, timestamp = RFC3339.
 | `GET/POST /groups/:gid/wallets`, `PATCH/DELETE …/:id` | `{name, kind, initial_balance, aliases, is_default}` | `Wallet` / `Wallet[]` |
 | `GET/POST /groups/:gid/categories`, `PATCH/DELETE …/:id` | `{name, kind, icon, color, keywords}` | `Category` / `Category[]` |
 | `GET /groups/:gid/transactions` | `?kind&category_id&wallet_id&created_by&from&to&q&cursor&limit` | `{items: Tx[], next_cursor: string\|null}` |
+| `GET /groups/:gid/transactions/:id` | – | `Tx` |
 | `POST /groups/:gid/transactions` | `{kind, amount, category_id?, wallet_id?, note, occurred_on?}` | `Tx` |
 | `PATCH /groups/:gid/transactions/:id` | field opsional yang sama | `Tx` |
 | `DELETE /groups/:gid/transactions/:id` | – | 204 |

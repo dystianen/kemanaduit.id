@@ -6,6 +6,7 @@ pub mod auth;
 pub mod categories;
 pub mod extract;
 pub mod me;
+pub mod reports;
 pub mod transactions;
 pub mod wallets;
 
@@ -44,7 +45,10 @@ pub fn router(dev_login: bool) -> Router<AppState> {
             get(transactions::get)
                 .patch(transactions::update)
                 .delete(transactions::delete),
-        );
+        )
+        .route("/groups/{gid}/reports/overview", get(reports::overview))
+        .route("/groups/{gid}/reports/summary", get(reports::summary))
+        .route("/groups/{gid}/reports/daily", get(reports::daily));
     let router = if dev_login {
         router.route("/auth/dev-login", post(auth::dev_login))
     } else {

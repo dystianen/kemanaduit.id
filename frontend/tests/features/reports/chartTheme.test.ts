@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { distinctColors, withAlpha } from '@/features/reports/components/chartTheme'
+import {
+  distinctColors,
+  unusedPaletteColor,
+  withAlpha,
+} from '@/features/reports/components/chartTheme'
 
 const root = document.documentElement.style
 
@@ -22,5 +26,14 @@ describe('chartTheme', () => {
   it('withAlpha converts hex tokens and leaves other colours alone', () => {
     expect(withAlpha('#e8f25c', 0.5)).toBe('rgb(232 242 92 / 0.5)')
     expect(withAlpha('rgb(1 2 3)', 0.5)).toBe('rgb(1 2 3)')
+  })
+
+  it('unusedPaletteColor picks the first free hex palette token, else the category default', () => {
+    root.setProperty('--color-chart-1', '#e8f25c')
+    root.setProperty('--color-accent', '#ff7a1a')
+    root.setProperty('--color-fg-muted', 'rgb(245 244 242 / 0.66)')
+    root.setProperty('--color-category-default', '#94a3b8')
+    expect(unusedPaletteColor(['#94a3b8', '#E8F25C'])).toBe('#ff7a1a')
+    expect(unusedPaletteColor(['#e8f25c', '#ff7a1a', '#94a3b8'])).toBe('#94a3b8')
   })
 })

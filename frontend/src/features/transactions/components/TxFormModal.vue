@@ -1,13 +1,14 @@
 <script setup lang="ts">
-import { CircleAlert } from 'lucide-vue-next'
-import { computed, nextTick, ref, useId, watch } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 import { useSessionStore } from '@/features/auth/store'
 import type { Category, Tx, TxKind, Wallet } from '@/shared/api/types'
-import { formatRupiah, parseRupiahInput } from '@/shared/lib/format'
 import { todayInTimezone, toIsoDate } from '@/shared/lib/period'
+import { useRupiahInput } from '@/shared/lib/useRupiahInput'
 import AppButton from '@/shared/ui/AppButton.vue'
 import AppInput from '@/shared/ui/AppInput.vue'
 import AppSelect from '@/shared/ui/AppSelect.vue'
+import FormAlert from '@/shared/ui/FormAlert.vue'
+import KindToggle from '@/shared/ui/KindToggle.vue'
 import Modal from '@/shared/ui/Modal.vue'
 import type { TxFormPayload } from '../patch'
 
@@ -32,25 +33,23 @@ const session = useSessionStore()
 const formId = useId()
 
 const kind = ref<TxKind>('expense')
-const amountText = ref('')
 const categoryId = ref<number | null>(null)
 const walletId = ref<number | null>(null)
 const date = ref('')
 const note = ref('')
 const amountError = ref<string | null>(null)
+const amount = useRupiahInput({ onChange: () => (amountError.value = null) })
 const dateError = ref<string | null>(null)
 const walletError = ref<string | null>(null)
 
 const today = () => toIsoDate(todayInTimezone(session.me?.timezone ?? 'Asia/Jakarta'))
 const defaultWallet = () =>
   (props.wallets.find((w) => w.is_default) ?? props.wallets[0])?.id ?? null
-/** `"25000"` → `"25.000"` (thousand separators, no "Rp"). */
-const groupDigits = (digits: string) => (digits ? formatRupiah(Number(digits)).slice(2) : '')
 
 function reset() {
   const tx = props.initial
   kind.value = tx?.kind ?? 'expense'
-  amountText.value = tx ? groupDigits(String(tx.amount)) : ''
+  amount.setValue(tx ? tx.amount : null)
   categoryId.value = tx?.category?.id ?? null
   walletId.value = tx?.wallet.id ?? defaultWallet()
   date.value = tx?.occurred_on ?? today()
@@ -92,42 +91,12 @@ function setKind(k: TxKind) {
   categoryId.value = null
 }
 
-/** Keeps only digits (max 15, still a safe integer) and re-inserts the separators. */
-const amountModel = computed({
-  get: () => amountText.value,
-  set: (v: string | number | null) => {
-    const digits = String(v ?? '')
-      .replace(/\D/g, '')
-      .replace(/^0+(?=\d)/, '')
-      .slice(0, 15)
-    amountText.value = groupDigits(digits)
-    amountError.value = null
-  },
-})
-
-/** After re-formatting, keep the caret behind the same number of digits. */
-function onAmountInput(e: Event) {
-  const el = e.target as HTMLInputElement
-  const digitsBefore = el.value
-    .slice(0, el.selectionStart ?? el.value.length)
-    .replace(/\D/g, '').length
-  void nextTick(() => {
-    if (el.value !== amountText.value) el.value = amountText.value
-    if (document.activeElement !== el) return
-    let pos = 0
-    for (let seen = 0; pos < el.value.length && seen < digitsBefore; pos++) {
-      if (/\d/.test(el.value[pos])) seen++
-    }
-    el.setSelectionRange(pos, pos)
-  })
-}
-
 function onSubmit() {
-  const amount = parseRupiahInput(amountText.value) ?? 0
+  const value = amount.value() ?? 0
   amountError.value =
-    amount <= 0
+    value <= 0
       ? 'Jumlah harus lebih dari 0.'
-      : amount > MAX_AMOUNT
+      : value > MAX_AMOUNT
         ? 'Jumlah maksimal Rp1.000.000.000.000.'
         : null
   dateError.value = /^\d{4}-\d{2}-\d{2}$/.test(date.value) ? null : 'Tanggal wajib diisi.'
@@ -135,18 +104,13 @@ function onSubmit() {
   if (amountError.value || dateError.value || walletId.value == null) return
   emit('submit', {
     kind: kind.value,
-    amount,
+    amount: value,
     category_id: categoryId.value,
     wallet_id: walletId.value,
     note: note.value.trim(),
     occurred_on: date.value,
   })
 }
-
-const kinds: { value: TxKind; label: string }[] = [
-  { value: 'expense', label: 'Pengeluaran' },
-  { value: 'income', label: 'Pemasukan' },
-]
 </script>
 
 <template>
@@ -162,29 +126,10 @@ const kinds: { value: TxKind; label: string }[] = [
       novalidate
       @submit.prevent="onSubmit"
     >
-      <div class="glass flex rounded-full p-1" role="group" aria-label="Jenis transaksi">
-        <button
-          v-for="k in kinds"
-          :key="k.value"
-          type="button"
-          :data-test="`kind-${k.value}`"
-          :aria-pressed="kind === k.value"
-          :class="[
-            'h-11 flex-1 rounded-full px-4 text-sm font-semibold transition-colors',
-            kind === k.value
-              ? k.value === 'income'
-                ? 'bg-income text-bg'
-                : 'bg-expense text-bg'
-              : 'text-fg-muted hover:text-fg',
-          ]"
-          @click="setKind(k.value)"
-        >
-          {{ k.label }}
-        </button>
-      </div>
+      <KindToggle :model-value="kind" label="Jenis transaksi" @update:model-value="setKind" />
 
       <AppInput
-        v-model="amountModel"
+        v-model="amount.model.value"
         label="Jumlah"
         prefix="Rp"
         data-test="tx-amount"
@@ -194,7 +139,7 @@ const kinds: { value: TxKind; label: string }[] = [
         data-autofocus
         class="font-display text-lg font-semibold tabular-nums"
         :error="amountError"
-        @input="onAmountInput"
+        @input="amount.onInput"
       />
 
       <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -232,14 +177,7 @@ const kinds: { value: TxKind; label: string }[] = [
         autocomplete="off"
       />
 
-      <p
-        v-if="error"
-        role="alert"
-        class="flex items-start gap-2 rounded-control border border-expense/40 bg-expense/10 px-4 py-3 text-sm text-expense"
-      >
-        <CircleAlert class="mt-0.5 shrink-0" :size="18" :stroke-width="1.75" aria-hidden="true" />
-        <span>{{ error }}</span>
-      </p>
+      <FormAlert v-if="error" :message="error" />
     </form>
 
     <template #footer>

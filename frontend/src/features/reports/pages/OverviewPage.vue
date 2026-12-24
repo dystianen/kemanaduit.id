@@ -1,24 +1,14 @@
 <script setup lang="ts">
-import {
-  ArrowRight,
-  Banknote,
-  CircleDashed,
-  CloudOff,
-  Landmark,
-  MessageSquarePlus,
-  Plus,
-  Send,
-  Smartphone,
-} from 'lucide-vue-next'
+import { ArrowRight, CloudOff, MessageSquarePlus, Plus, Send } from 'lucide-vue-next'
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useAppConfig } from '@/features/auth/api'
 import { useSessionStore } from '@/features/auth/store'
 import TxList from '@/features/transactions/components/TxList.vue'
 import { useTxComposer } from '@/features/transactions/composer'
+import { walletIcons, walletKinds } from '@/features/wallets/kinds'
 import { telegramUrl } from '@/layouts/nav'
 import { ApiError } from '@/shared/api/client'
-import type { WalletKind } from '@/shared/api/types'
 import { formatRupiah } from '@/shared/lib/format'
 import { addDays, periodLabel, periodRange, todayInTimezone, toIsoDate } from '@/shared/lib/period'
 import AppButton from '@/shared/ui/AppButton.vue'
@@ -85,19 +75,6 @@ const trendDelta = computed(() => {
   const pct = Math.round(((total30.value - totalPrev30.value) / totalPrev30.value) * 100)
   return { pct, up: pct > 0 }
 })
-
-const walletIcons: Record<WalletKind, typeof Banknote> = {
-  cash: Banknote,
-  bank: Landmark,
-  ewallet: Smartphone,
-  other: CircleDashed,
-}
-const walletKinds: Record<WalletKind, string> = {
-  cash: 'Tunai',
-  bank: 'Bank',
-  ewallet: 'E-wallet',
-  other: 'Lainnya',
-}
 </script>
 
 <template>

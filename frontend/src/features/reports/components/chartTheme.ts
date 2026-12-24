@@ -56,3 +56,18 @@ export function distinctColors(colors: string[]): string[] {
     return color
   })
 }
+
+const HEX = /^#[0-9a-f]{6}$/i
+
+/**
+ * Colour for a new category: the first palette token no existing category uses,
+ * else the backend's default category colour. `null` when no token is readable.
+ */
+export function unusedPaletteColor(used: string[]): string | null {
+  const taken = new Set(used.map((c) => c.trim().toLowerCase()))
+  const hex = (t: string) => {
+    const c = token(t).toLowerCase()
+    return HEX.test(c) ? c : null
+  }
+  return PALETTE.map(hex).find((c) => c != null && !taken.has(c)) ?? hex('color-category-default')
+}

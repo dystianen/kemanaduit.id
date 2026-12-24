@@ -261,7 +261,7 @@ Setiap user punya **grup aktif**. Semua input dari Telegram dan tampilan dashboa
 
 | Layer | Pilihan | Alasan |
 |---|---|---|
-| Frontend | **Vue 3 + Vite + TypeScript**, Vue Router, Pinia, **TanStack Query (vue-query)**, Tailwind CSS, **ECharts** (vue-echarts) atau Chart.js, `vite-plugin-pwa` | Ringan, cepat, PWA mudah |
+| Frontend | **Vue 3 + Vite + TypeScript**, Vue Router, Pinia, **TanStack Query (vue-query)**, Tailwind CSS, **Chart.js** (tree-shaken), `vite-plugin-pwa` | Ringan, cepat, PWA mudah |
 | Backend | **Rust + axum + tokio** | Satu binary kecil, RAM rendah, murah di VPS |
 | DB | **PostgreSQL + sqlx** (query diverifikasi saat compile, migration bawaan) | Agregasi laporan efisien |
 | Bot | Klien Bot API tipis (`reqwest` + `serde`), webhook di produksi / polling di dev | Logika bot bisa dites tanpa jaringan |

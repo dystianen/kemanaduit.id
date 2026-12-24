@@ -13,7 +13,7 @@
 
 **Tech Stack:**
 - Backend: Rust (edition 2021), axum 0.8, tokio, sqlx 0.8 (postgres, macros, migrate, chrono), PostgreSQL 16, reqwest (rustls), serde, chrono + chrono-tz, hmac + sha2, async-trait, tower-http, axum-extra (cookie), tracing.
-- Frontend: Vue 3 + Vite + TypeScript (strict), vue-router, pinia, @tanstack/vue-query, Tailwind CSS v4, echarts + vue-echarts, vitest + @vue/test-utils.
+- Frontend: Vue 3 + Vite + TypeScript (strict), vue-router, pinia, @tanstack/vue-query, Tailwind CSS v4, Chart.js 4 + vue-chartjs (tree-shaken: hanya komponen yang dipakai yang di-register), lucide-vue-next, vitest + @vue/test-utils.
 
 **Spec:** `PRD.md` (Bagian B, v1.1). Scope = baris **MVP (Fase 1)** di §10.
 
@@ -46,6 +46,7 @@
   - data server hanya lewat vue-query di `features/*/api.ts`;
   - state global hanya sesi (pinia).
 - **Desain:** semua UI memakai primitive di `shared/ui` dan token di bagian **Design System**. Tidak boleh ada hex warna mentah di komponen fitur.
+- **Ringan:** semua halaman di-lazy-load lewat `() => import()` di router; chart hanya dimuat di halaman yang memakainya; font self-host woff2 (Sora 600, Plus Jakarta Sans 400/500/600, subset latin). Budget: entry chunk JS ≤ 120 KB gzip (dicek dari output `npm run build`).
 - **Responsif:** layout dicek di lebar 360, 768, 1024, dan 1440 px. Tidak boleh ada scroll horizontal. Target sentuh minimal 44 px.
 
 ## Review Focus
@@ -976,7 +977,7 @@ Aturan:
     - "Transaksi Terbaru" (`TxList compact`, link "Lihat semua");
     - "Saldo per Kantong" + total;
     - kalau belum ada transaksi, tampilkan `EmptyState` "Belum ada transaksi. Coba ketik `kopi 18rb` di bot Telegram".
-  - Summary: `PeriodPicker`, 3 `StatCard`, donut "Pengeluaran per Kategori" (vue-echarts, warna dari `category.color`), bar horizontal "Sumber Pemasukan", dan `EmptyState` "Belum ada data pengeluaran."
+  - Summary: `PeriodPicker`, 3 `StatCard`, donut "Pengeluaran per Kategori" (`CategoryDonut`, Chart.js doughnut, warna dari `category.color`), bar horizontal "Sumber Pemasukan", dan `EmptyState` "Belum ada data pengeluaran."
 
 - [ ] **Step 1:** Tulis `tests/features/transactions/TxList.test.ts`: render 3 transaksi di 2 tanggal → muncul 2 header tanggal, nominal income diawali `+`, expense diawali `−`.
 - [ ] **Step 2:** Jalankan `npm run test -- TxList`. Expected: FAIL.

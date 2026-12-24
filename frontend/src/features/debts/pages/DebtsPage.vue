@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CloudOff, HandCoins, Pencil, Plus, Trash2 } from 'lucide-vue-next'
+import { CloudOff, HandCoins, Pencil, Plus, Split, Trash2 } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSessionStore } from '@/features/auth/store'
@@ -14,9 +14,14 @@ import EmptyState from '@/shared/ui/EmptyState.vue'
 import GlassCard from '@/shared/ui/GlassCard.vue'
 import Skeleton from '@/shared/ui/Skeleton.vue'
 import { useToast } from '@/shared/ui/useToast'
-import { useDebts, useDeleteDebt, useSaveDebt } from '../api'
+import { useCategories } from '@/features/categories/api'
+import { useMembers } from '@/features/groups/api'
+import { useWallets } from '@/features/wallets/api'
+import type { SplitInput } from '@/shared/api/types'
+import { useDebts, useDeleteDebt, useSaveDebt, useSplitBill } from '../api'
 import DebtFormModal from '../components/DebtFormModal.vue'
 import DebtPayModal from '../components/DebtPayModal.vue'
+import SplitBillModal from '../components/SplitBillModal.vue'
 
 const session = useSessionStore()
 const toast = useToast()
@@ -62,6 +67,32 @@ async function onSubmit(input: DebtInput) {
   }
 }
 
+// ---- Split bill ------------------------------------------------------------------------------
+const categories = useCategories(gid)
+const wallets = useWallets(gid)
+const shared = computed(() => session.activeGroup != null && !session.activeGroup.is_personal)
+const members = useMembers(() => (shared.value ? gid.value : null))
+const memberNames = computed(() =>
+  (members.data.value ?? []).filter((m) => m.user_id !== session.me?.id).map((m) => m.display_name),
+)
+const split = useSplitBill(gid)
+const splitOpen = ref(false)
+const splitError = ref<string | null>(null)
+function openSplit() {
+  splitError.value = null
+  splitOpen.value = true
+}
+async function onSplit(input: SplitInput) {
+  splitError.value = null
+  try {
+    const r = await split.mutateAsync(input)
+    splitOpen.value = false
+    toast.success(t('split.saved', { n: r.debts.length }, r.debts.length))
+  } catch (e) {
+    splitError.value = e instanceof ApiError ? e.message : t('common.saveFailed')
+  }
+}
+
 // ---- Pay -------------------------------------------------------------------------------------
 const paying = ref<Debt | null>(null)
 watch(items, (all) => {
@@ -98,10 +129,16 @@ const errorMessage = (e: unknown) =>
   <div class="stagger flex flex-col gap-5">
     <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
       <p class="max-w-xl text-[15px] text-fg-muted">{{ t('debts.intro') }}</p>
-      <AppButton variant="accent" aria-haspopup="dialog" @click="openForm(null)">
-        <Plus :size="20" :stroke-width="1.75" aria-hidden="true" />
-        {{ t('debts.add') }}
-      </AppButton>
+      <div class="flex flex-wrap items-center gap-3">
+        <AppButton variant="ghost" aria-haspopup="dialog" data-test="split-open" @click="openSplit">
+          <Split :size="20" :stroke-width="1.75" aria-hidden="true" />
+          {{ t('split.open') }}
+        </AppButton>
+        <AppButton variant="accent" aria-haspopup="dialog" @click="openForm(null)">
+          <Plus :size="20" :stroke-width="1.75" aria-hidden="true" />
+          {{ t('debts.add') }}
+        </AppButton>
+      </div>
     </div>
 
     <EmptyState
@@ -328,6 +365,17 @@ const errorMessage = (e: unknown) =>
       @close="formOpen = false"
     />
     <DebtPayModal :debt="paying" :gid="gid" @close="paying = null" />
+    <SplitBillModal
+      :open="splitOpen"
+      :categories="categories.data.value ?? []"
+      :wallets="wallets.data.value ?? []"
+      :members="memberNames"
+      :today="today"
+      :error="splitError"
+      :submitting="split.isPending.value"
+      @submit="onSplit"
+      @close="splitOpen = false"
+    />
     <ConfirmDialog
       :open="pendingDelete != null"
       :title="t('debts.deleteTitle')"

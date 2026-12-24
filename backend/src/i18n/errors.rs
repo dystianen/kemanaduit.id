@@ -54,6 +54,8 @@ pub enum Msg {
     WalletUsedBySavings,
     RecurringNote,
     ImportTooMany,
+    SplitPeople,
+    SplitAmounts,
     ImportFile,
     ImportFailed,
     RecurringRemind,
@@ -238,6 +240,14 @@ impl Msg {
             Msg::GoalSameWallet => (
                 "Pilih kantong lain sebagai asal/tujuan, bukan kantong tabungannya sendiri.",
                 "Pick another wallet to move money from or to, not the savings wallet itself.",
+            ),
+            Msg::SplitPeople => (
+                "Tambahkan 1 sampai 20 orang untuk patungan.",
+                "Add 1 to 20 people to split with.",
+            ),
+            Msg::SplitAmounts => (
+                "Bagian per orang tidak cocok dengan totalnya. Cek lagi nominalnya.",
+                "The shares don't add up to the total. Check the amounts.",
             ),
             Msg::ImportTooMany => (
                 "Maksimal 1.000 baris sekali impor. Pecah filenya per bulan.",

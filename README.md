@@ -161,6 +161,13 @@ Di halaman **Transaksi** → **Impor mutasi**:
 
 Kartu **Insight** di halaman Ringkasan (dan `/insight`, `/insight lalu` di bot) membandingkan periode yang dipilih dengan periode sebelumnya (periode berjalan dibanding hari yang sama periode lalu): perubahan total, persentase tabungan, kategori yang naik/turun, kategori terbesar, kebiasaan (catatan yang muncul ≥ 3 kali), akhir pekan vs hari biasa, dan transaksi terbesar. Kalau *ringkasan mingguan* aktif, insight periode lalu dikirim otomatis jam 08.00 di hari pertama periode baru.
 
+## Patungan (split bill)
+
+Kamu bayar dulu, lalu dibagi: tombol **Patungan** di halaman Hutang-Piutang, atau bot `/patungan makan 300rb andi budi` / teks `makan 300rb dibagi 3`.
+- Bagianmu dicatat sebagai **pengeluaran** biasa; bagian orang lain jadi **piutang** ("Patungan: makan malam").
+- Dibagi rata, atau atur nominal per orang. Sisa pembulatan ikut bagianmu. Pilih "Cuma talangin" kalau kamu tidak ikut menanggung.
+- Di bot, `dibagi N` tanpa nama membuat satu piutang gabungan ("2 teman").
+
 ## Tag grup di bot
 
 Tambahkan `#namagrup` di pesan untuk mencatat ke grup lain tanpa pindah grup aktif: `bakso 20rb #keluarga`, `/hari #keluarga`. `#pribadi` = grup Personal. Pesan berisi tag saja (`#keluarga`) memindah grup aktif.

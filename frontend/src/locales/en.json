@@ -819,5 +819,30 @@
     "habit": "\"{note}\" came up {count} times, {total} in total.",
     "weekend": "Weekends cost {ratio}× more: {we}/day vs {wd} on weekdays.",
     "biggest": "Largest expense: {what} {amount} ({date})."
+  },
+  "split": {
+    "open": "Split bill",
+    "title": "Split a bill",
+    "desc": "Your share is recorded as an expense; the others' shares become money owed to you.",
+    "note": "What for",
+    "notePh": "e.g. Dinner",
+    "total": "Total you paid",
+    "me": "Do you pay a share?",
+    "meIn": "I'm in",
+    "meOut": "Just fronting it",
+    "people": "Split with",
+    "personPh": "Name",
+    "personAria": "Person {n}",
+    "removeAria": "Remove {name}",
+    "customShare": "Set their amount",
+    "shareAria": "{name}'s share",
+    "addPerson": "Add person",
+    "preview": "Your share {mine} · owed to you {owed}",
+    "paidFrom": "Paid from",
+    "save": "Save split",
+    "amountInvalid": "Enter a total above 0.",
+    "peopleRequired": "Fill in everyone's name.",
+    "sharesInvalid": "The shares don't add up to the total.",
+    "saved": "Split saved: {n} receivable created | Split saved: {n} receivables created"
   }
 }

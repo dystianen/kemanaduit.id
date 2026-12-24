@@ -183,7 +183,7 @@ const errorMessage = (e: unknown) =>
             <p
               v-else
               data-test="recurring-out"
-              class="mt-1 font-display text-[clamp(1.5rem,1.1rem+2vw,2.5rem)] leading-none font-semibold text-expense tabular-nums [overflow-wrap:anywhere]"
+              class="mt-1 font-display text-[clamp(1.25rem,0.9rem+2vw,2.5rem)] leading-none font-semibold text-expense tabular-nums [overflow-wrap:anywhere]"
             >
               <AnimatedAmount :value="monthlyOut" />
             </p>
@@ -194,7 +194,7 @@ const errorMessage = (e: unknown) =>
             <p
               v-else
               data-test="recurring-in"
-              class="mt-1 font-display text-[clamp(1.5rem,1.1rem+2vw,2.5rem)] leading-none font-semibold text-income tabular-nums [overflow-wrap:anywhere]"
+              class="mt-1 font-display text-[clamp(1.25rem,0.9rem+2vw,2.5rem)] leading-none font-semibold text-income tabular-nums [overflow-wrap:anywhere]"
             >
               <AnimatedAmount :value="monthlyIn" />
             </p>
@@ -231,6 +231,22 @@ const errorMessage = (e: unknown) =>
                     <template v-if="r.wallet"> · {{ r.wallet.name }}</template>
                     · {{ r.auto_record ? t('recurring.autoShort') : t('recurring.remindShort') }}
                   </p>
+                  <span
+                    v-if="r.active"
+                    :class="[
+                      'mt-2 inline-block rounded-full px-2.5 py-1 text-xs font-semibold',
+                      daysUntil(r.next_on) <= 1
+                        ? 'bg-warn/15 text-warn'
+                        : 'bg-glass-strong text-fg-muted',
+                    ]"
+                    data-test="recurring-next-label"
+                    >{{ nextLabel(r) }}</span
+                  >
+                  <span
+                    v-else
+                    class="mt-2 inline-block rounded-full bg-glass-strong px-2.5 py-1 text-xs"
+                    >{{ t('recurring.paused') }}</span
+                  >
                 </div>
                 <p
                   :class="[
@@ -241,25 +257,12 @@ const errorMessage = (e: unknown) =>
                   {{ r.kind === 'income' ? '+' : '' }}{{ formatRupiah(r.amount) }}
                 </p>
               </div>
-              <div class="mt-3 flex flex-wrap items-center gap-1">
-                <span
-                  v-if="r.active"
-                  :class="[
-                    'mr-auto rounded-full px-2.5 py-1 text-xs font-semibold',
-                    daysUntil(r.next_on) <= 1
-                      ? 'bg-warn/15 text-warn'
-                      : 'bg-glass-strong text-fg-muted',
-                  ]"
-                  data-test="recurring-next-label"
-                  >{{ nextLabel(r) }}</span
-                >
-                <span v-else class="mr-auto rounded-full bg-glass-strong px-2.5 py-1 text-xs">{{
-                  t('recurring.paused')
-                }}</span>
+              <div class="mt-3 flex items-center justify-end gap-1">
                 <AppButton
                   v-if="r.active"
                   size="sm"
                   variant="primary"
+                  class="mr-auto"
                   data-test="recurring-record"
                   :loading="recordingId === r.id"
                   @click="recordNow(r)"

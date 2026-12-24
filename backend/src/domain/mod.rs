@@ -18,6 +18,7 @@ pub mod reminders;
 pub mod reports;
 pub mod seed;
 pub mod sessions;
+pub mod splits;
 pub mod tg_updates;
 pub mod transactions;
 pub mod transfers;

@@ -6,7 +6,7 @@ use super::{
     commands::{self, Command},
     format, group_tag, keyboards, notify, plans, queries, record,
     record::app_err,
-    recurring, transfers,
+    recurring, splits, transfers,
     types::{CallbackQuery, Message, TgUser, Update},
 };
 use crate::{
@@ -245,6 +245,10 @@ async fn handle_message(
                 let today = today_in(&user.timezone, sent_at);
                 afford::command(state, &user, chat_id, arg.as_deref(), today).await?
             }
+            Some(Command::Patungan(arg)) => {
+                let today = today_in(&user.timezone, sent_at);
+                splits::command(state, &user, chat_id, arg.as_deref(), today).await?
+            }
             Some(Command::Insight(arg)) => {
                 let today = today_in(&user.timezone, sent_at);
                 notify::insight_command(state, &user, chat_id, arg.as_deref(), today).await?
@@ -266,6 +270,9 @@ async fn handle_message(
         return Ok(());
     }
     if transfers::try_text(state, &user, chat_id, text, occurred_on).await? {
+        return Ok(());
+    }
+    if splits::try_text(state, &user, chat_id, text, occurred_on).await? {
         return Ok(());
     }
     record::handle_text(state, &user, chat_id, text, now, occurred_on).await

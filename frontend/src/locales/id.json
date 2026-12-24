@@ -819,5 +819,30 @@
     "habit": "\"{note}\" tercatat {count} kali, total {total}.",
     "weekend": "Akhir pekan {ratio}× lebih boros: {we}/hari vs {wd}/hari biasa.",
     "biggest": "Transaksi terbesar: {what} {amount} ({date})."
+  },
+  "split": {
+    "open": "Patungan",
+    "title": "Patungan / split bill",
+    "desc": "Bagianmu dicatat sebagai pengeluaran, bagian yang lain jadi piutang.",
+    "note": "Untuk apa",
+    "notePh": "mis. Makan malam",
+    "total": "Total yang kamu bayar",
+    "me": "Kamu ikut bayar?",
+    "meIn": "Ikut dibagi",
+    "meOut": "Cuma talangin",
+    "people": "Dibagi dengan",
+    "personPh": "Nama",
+    "personAria": "Orang ke-{n}",
+    "removeAria": "Hapus {name}",
+    "customShare": "Atur nominal sendiri",
+    "shareAria": "Bagian {name}",
+    "addPerson": "Tambah orang",
+    "preview": "Bagianmu {mine} · piutang {owed}",
+    "paidFrom": "Dibayar dari",
+    "save": "Simpan patungan",
+    "amountInvalid": "Isi total lebih dari 0.",
+    "peopleRequired": "Isi nama semua orang.",
+    "sharesInvalid": "Bagian per orang tidak cocok dengan totalnya.",
+    "saved": "Patungan disimpan: {n} piutang dibuat | Patungan disimpan: {n} piutang dibuat"
   }
 }

@@ -429,3 +429,21 @@ export interface Insights {
   expense: number
   items: Insight[]
 }
+
+export interface SplitInput {
+  note: string
+  amount: number
+  category_id: number | null
+  wallet_id: number | null
+  occurred_on: string
+  /** The payer takes a share too. */
+  include_me: boolean
+  /** `amount: null` = an equal part of what is left. */
+  people: { name: string; amount: number | null }[]
+}
+
+export interface SplitResult {
+  transaction: Tx | null
+  my_share: number
+  debts: Debt[]
+}

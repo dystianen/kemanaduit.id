@@ -270,6 +270,7 @@ Lainnya\n\
 /budget: lihat atau atur budget per kategori\n\
 /target, /nabung: target tabungan\n\
 /hutang, /piutang, /bayar: catat hutang-piutang\n\
+/patungan makan 300rb andi budi: split bill (atau: makan 300rb dibagi 3)\n\
 /transfer 500rb dari bca ke gopay: pindah saldo antar kantong\n\
 /bolehbeli sepatu 800rb: cek aman nggak belinya\n\
 /rutin netflix 54rb tgl 15: tagihan & langganan rutin\n\
@@ -305,6 +306,7 @@ More\n\
 /budget: view or set category budgets\n\
 /goal, /save: savings goals\n\
 /owe, /lent, /paid: track debts\n\
+/split dinner 300k andi budi: split a bill (or: dinner 300k split 3)\n\
 /transfer 500k from bca to gopay: move money between wallets\n\
 /canibuy shoes 800k: check if you can afford it\n\
 /recurring netflix 54k day 15: bills & subscriptions\n\

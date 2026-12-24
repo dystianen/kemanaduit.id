@@ -5,6 +5,7 @@ pub mod amount;
 pub mod group_tag;
 pub mod matcher;
 pub mod recurring;
+pub mod split;
 pub mod transfer;
 
 use serde::{Deserialize, Serialize};

@@ -13,6 +13,7 @@ pub mod polling;
 pub mod queries;
 pub mod record;
 pub mod recurring;
+pub mod splits;
 pub mod transfers;
 pub mod types;
 pub mod webhook;

@@ -1,0 +1,91 @@
+# Cash Tracker
+
+Aplikasi pencatat keuangan multi-user. Catat transaksi lewat bot Telegram dengan bahasa natural (mis. `kopi 18rb, parkir 5rb`), lalu lihat dan kelola datanya di dashboard web, termasuk grup bersama (keluarga/pasangan). Spesifikasi lengkap ada di [PRD.md](PRD.md).
+
+## Arsitektur
+
+- **Backend** (`backend/`): satu binary Rust (axum) berisi REST API `/api/*`, endpoint webhook `/telegram/webhook`, dan loop polling Telegram (dev). Database PostgreSQL 16 lewat sqlx, migrasi otomatis saat start.
+- **Frontend** (`frontend/`): SPA Vue 3 + Vite + TypeScript, memanggil API dengan cookie session.
+- **Produksi**: Caddy menyajikan SPA statis (HTTPS otomatis) dan meneruskan `/api`, `/telegram`, `/healthz` ke backend. Semuanya berjalan sebagai container Podman (`db`, `backend`, `web`) lewat `compose.yaml`.
+
+## Setup dev
+
+Prasyarat: Podman, Rust (stable), Node 22+.
+
+```sh
+podman machine start          # hanya macOS
+./scripts/dev-db.sh           # Postgres 16 di localhost:5432
+cp .env.example .env          # lalu sesuaikan; backend membaca env dari shell
+cp .env backend/.env          # opsional, untuk `cargo run` / `cargo test`
+```
+
+Jalankan backend dan frontend di dua terminal:
+
+```sh
+cd backend && set -a && . ./.env && set +a && cargo run
+cd frontend && npm install && npm run dev      # http://localhost:5173
+```
+
+### Bot Telegram (opsional di lokal)
+
+1. Buat bot di [@BotFather](https://t.me/BotFather) (`/newbot`), isi `TELEGRAM_BOT_TOKEN` dan `TELEGRAM_BOT_USERNAME` di `.env`.
+2. Biarkan `TELEGRAM_MODE=polling` agar bot bekerja tanpa webhook/domain publik.
+3. Login dashboard di lokal: pakai **dev-login** (`DEV_LOGIN=true`) atau kirim `/dashboard` ke bot untuk mendapat link login sekali pakai. Login Widget Telegram hanya berfungsi di domain produksi.
+
+## Produksi di VPS (Podman)
+
+1. Install `podman` dan `podman-compose` di VPS. (Di macOS/dev, `podman compose` memakai provider docker-compose.) Arahkan DNS domain ke VPS dan buka port 80/443.
+2. Buat `.env` dari `.env.example` dan isi:
+   - `DOMAIN=contoh.com`, `PUBLIC_URL=https://contoh.com`
+   - `COOKIE_SECURE=true`, `DEV_LOGIN=false`, `TELEGRAM_MODE=webhook`
+   - `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`
+   - `TELEGRAM_WEBHOOK_SECRET` acak: `openssl rand -hex 32`
+   - `POSTGRES_PASSWORD` acak (compose menyusun `DATABASE_URL` otomatis)
+3. Jalankan:
+   ```sh
+   podman compose up -d --build
+   curl https://contoh.com/healthz     # ok
+   ```
+4. Daftarkan webhook Telegram: `./scripts/set-webhook.sh`
+5. Di @BotFather jalankan `/setdomain` ke bot Anda dan isi domain produksi, agar Login Widget di halaman login berfungsi.
+
+### Hidup kembali setelah reboot
+
+Container sudah `restart: unless-stopped`, tetapi dengan Podman rootless perlu systemd. Opsi sederhana:
+
+```sh
+loginctl enable-linger $USER
+systemctl --user enable --now podman-restart.service
+```
+
+Alternatif: unit per container lewat `podman generate systemd --new --files --name <container>` (letakkan di `~/.config/systemd/user/`, lalu `systemctl --user enable --now ...`), atau Quadlet (`~/.config/containers/systemd/*.container`).
+
+### Backup harian
+
+Buat folder `backups/`, lalu tambahkan ke `crontab -e` (jalankan dari root repo):
+
+```cron
+0 2 * * * cd /path/ke/cash-tracker && podman compose exec -T db pg_dump -U cashtracker cashtracker | gzip > backups/$(date +\%F).sql.gz
+```
+
+Ganti `cashtracker` dengan `POSTGRES_USER`/`POSTGRES_DB` jika diubah. Restore: `gunzip -c backups/FILE.sql.gz | podman compose exec -T db psql -U cashtracker cashtracker`.
+
+### Uji deploy secara lokal
+
+```sh
+DOMAIN=localhost HTTP_PORT=8088 HTTPS_PORT=8443 podman compose up -d --build
+curl -k https://localhost:8443/healthz
+```
+
+## Tes
+
+```sh
+# backend (butuh ./scripts/dev-db.sh dan DATABASE_URL)
+cd backend && set -a && . ./.env && set +a
+cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
+
+# frontend
+cd frontend && npm run lint && npm run typecheck && npm run test
+```
+
+CI (`.github/workflows/ci.yml`) menjalankan kedua gate di atas pada setiap push dan pull request.

@@ -1,0 +1,21 @@
+FROM docker.io/library/rust:1-bookworm AS builder
+RUN apt-get update && apt-get install -y --no-install-recommends cmake clang \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+# Cache dependencies: build with a dummy main first.
+COPY Cargo.toml Cargo.lock ./
+RUN mkdir src && echo 'fn main() {}' > src/main.rs && echo '' > src/lib.rs \
+    && cargo build --release && rm -rf src
+# Real sources (migrations are embedded by sqlx::migrate! at compile time).
+COPY migrations ./migrations
+COPY src ./src
+RUN touch src/main.rs src/lib.rs && cargo build --release
+
+FROM docker.io/library/debian:bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --system --uid 10001 --no-create-home app
+COPY --from=builder /app/target/release/cash-tracker /usr/local/bin/cash-tracker
+USER app
+EXPOSE 8080
+CMD ["cash-tracker"]

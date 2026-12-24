@@ -137,8 +137,8 @@ async function confirmRevoke() {
           <p class="text-xs text-fg-subtle">Berlaku sampai {{ expiry(i.expires_at) }}</p>
         </div>
         <input
-          :value="i.url"
           :ref="(el) => setUrlInput(i.token, el)"
+          :value="i.url"
           data-test="invite-url"
           readonly
           :aria-label="`Link undangan ${i.label ?? ''}`.trim()"

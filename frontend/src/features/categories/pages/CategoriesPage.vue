@@ -93,7 +93,7 @@ const errorMessage = (e: unknown) =>
 </script>
 
 <template>
-  <div class="flex flex-col gap-6">
+  <div class="stagger flex flex-col gap-6">
     <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
       <p class="max-w-xl text-[15px] text-fg-muted">
         Kata kunci membantu bot menebak kategori dari pesanmu, mis. “kopi” → Makanan.

@@ -108,7 +108,7 @@ async function logout() {
 </script>
 
 <template>
-  <div class="grid items-start gap-5 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+  <div class="stagger grid items-start gap-5 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
     <GlassCard as="section" padding="none" class="p-5 md:p-8" aria-labelledby="profile-heading">
       <h2 id="profile-heading" class="text-xl text-fg">Profil</h2>
       <p class="mt-1 text-sm text-fg-muted">Nama dan preferensi laporan untuk akunmu.</p>

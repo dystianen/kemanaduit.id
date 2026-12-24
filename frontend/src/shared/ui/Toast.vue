@@ -5,19 +5,26 @@ import { useToast } from './useToast'
 const { toasts, dismiss } = useToast()
 const icons = { success: CircleCheck, error: CircleAlert, info: Info }
 const tones = { success: 'text-income', error: 'text-expense', info: 'text-accent' }
+
+/**
+ * A leaving toast is pinned where it is and taken out of the flow, so the others slide into
+ * its place with the move transition (transform only) while it slides out and fades.
+ */
+function pin(el: Element) {
+  const node = el as HTMLElement
+  node.style.width = `${node.offsetWidth}px`
+  node.style.top = `${node.offsetTop}px`
+  node.style.left = `${node.offsetLeft}px`
+  node.style.position = 'absolute'
+}
 </script>
 
 <template>
   <div
     aria-live="polite"
-    class="pointer-events-none fixed inset-x-0 bottom-[calc(6.5rem+env(safe-area-inset-bottom))] z-[60] flex flex-col items-center gap-2 px-4 md:top-6 md:right-6 md:bottom-auto md:left-auto md:items-end md:px-0"
+    class="pointer-events-none fixed inset-x-0 bottom-[calc(6.5rem+env(safe-area-inset-bottom))] z-[60] flex flex-col items-center gap-2 px-4 md:top-6 md:right-6 md:bottom-auto md:left-auto md:w-96 md:items-end md:px-0"
   >
-    <TransitionGroup
-      enter-active-class="transition duration-200 ease-out"
-      leave-active-class="transition duration-150 ease-out"
-      enter-from-class="translate-y-2 opacity-0"
-      leave-to-class="opacity-0"
-    >
+    <TransitionGroup name="toast" @before-leave="pin">
       <div
         v-for="t in toasts"
         :key="t.id"
@@ -44,3 +51,34 @@ const tones = { success: 'text-income', error: 'text-expense', info: 'text-accen
     </TransitionGroup>
   </div>
 </template>
+
+<style scoped>
+/* Mobile: in from the bottom. ≥768 px: in from the right (top-right stack). */
+.toast-move,
+.toast-enter-active {
+  transition:
+    transform var(--duration-slow) var(--ease-out),
+    opacity var(--duration-base) var(--ease-out);
+}
+.toast-leave-active {
+  transition:
+    transform var(--duration-base) var(--ease-out),
+    opacity var(--duration-fast) var(--ease-out);
+}
+.toast-enter-from {
+  opacity: 0;
+  transform: translateY(16px) scale(0.98);
+}
+.toast-leave-to {
+  opacity: 0;
+  transform: translateY(12px) scale(0.98);
+}
+@media (width >= 48rem) {
+  .toast-enter-from {
+    transform: translateX(24px);
+  }
+  .toast-leave-to {
+    transform: translateX(32px);
+  }
+}
+</style>

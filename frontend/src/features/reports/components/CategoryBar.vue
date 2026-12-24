@@ -13,7 +13,7 @@ import { Bar } from 'vue-chartjs'
 import type { CategoryTotal } from '@/shared/api/types'
 import { formatRupiah } from '@/shared/lib/format'
 import { token } from '@/shared/lib/color'
-import { tooltipTheme } from './chartTheme'
+import { chartAnimation, tooltipTheme } from './chartTheme'
 
 ChartJS.register(BarElement, LinearScale, CategoryScale, Tooltip)
 
@@ -44,7 +44,7 @@ const options = computed<ChartOptions<'bar'>>(() => {
     indexAxis: 'y',
     responsive: true,
     maintainAspectRatio: false,
-    animation: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? false : undefined,
+    animation: chartAnimation(),
     scales: {
       x: { display: false, beginAtZero: true, grid: { display: false } },
       y: {

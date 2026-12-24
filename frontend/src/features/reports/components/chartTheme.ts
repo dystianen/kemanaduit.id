@@ -1,4 +1,5 @@
 import { token } from '@/shared/lib/color'
+import { prefersReducedMotion } from '@/shared/lib/motion'
 
 /** Shared look of the dark pill tooltip used by every chart. */
 export function tooltipTheme() {
@@ -15,4 +16,12 @@ export function tooltipTheme() {
     displayColors: false,
     caretSize: 0,
   } as const
+}
+
+/** Shared chart motion: 700 ms easeOutQuart, data updates tween between values. Off under reduced motion. */
+export function chartAnimation<E extends object>(
+  extra?: E,
+): false | ({ duration: number; easing: 'easeOutQuart' } & E) {
+  if (prefersReducedMotion()) return false
+  return { duration: 700, easing: 'easeOutQuart', ...(extra as E) }
 }

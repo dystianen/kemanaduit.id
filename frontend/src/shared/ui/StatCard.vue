@@ -1,11 +1,14 @@
 <script setup lang="ts">
+import AnimatedAmount from './AnimatedAmount.vue'
 import Skeleton from './Skeleton.vue'
 
 withDefaults(
   defineProps<{
     label: string
-    /** Already formatted value, e.g. `formatRupiah(n)` or a count. */
-    value: string | number
+    /** Already formatted value, e.g. a count. Ignored when `amount` is set. */
+    value?: string | number
+    /** Rupiah amount; counts from its previous value when it changes. */
+    amount?: number
     /** Colour of the value accent and the bottom strip. */
     tone?: 'income' | 'expense' | 'accent' | 'chart' | 'neutral'
     /** Optional secondary line, e.g. "+12% vs bulan lalu". */
@@ -13,7 +16,14 @@ withDefaults(
     deltaTone?: 'up' | 'down' | 'neutral'
     loading?: boolean
   }>(),
-  { tone: 'neutral', delta: undefined, deltaTone: 'neutral', loading: false },
+  {
+    value: '',
+    amount: undefined,
+    tone: 'neutral',
+    delta: undefined,
+    deltaTone: 'neutral',
+    loading: false,
+  },
 )
 
 const strips = {
@@ -36,7 +46,8 @@ const deltas = { up: 'text-income', down: 'text-expense', neutral: 'text-fg-subt
       v-else
       class="font-display text-[clamp(0.875rem,10cqi,1.75rem)] leading-tight font-semibold tracking-tight text-fg tabular-nums [overflow-wrap:anywhere]"
     >
-      {{ value }}
+      <AnimatedAmount v-if="amount != null" :value="amount" />
+      <template v-else>{{ value }}</template>
     </span>
     <span v-if="delta && !loading" :class="['text-xs font-medium', deltas[deltaTone]]">
       {{ delta }}

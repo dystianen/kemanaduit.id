@@ -81,7 +81,7 @@ async function select(id: number) {
     <button
       ref="trigger"
       type="button"
-      class="glass flex h-11 max-w-full min-w-0 items-center gap-2 rounded-full pr-3 pl-1.5 text-sm font-semibold text-fg transition-colors hover:bg-glass-strong"
+      class="glass flex h-11 max-w-full min-w-0 items-center gap-2 rounded-full pr-3 pl-1.5 text-sm font-semibold text-fg transition-[background-color,border-color,scale] hover:border-accent/25 hover:bg-glass-strong active:scale-[0.97]"
       aria-haspopup="menu"
       :aria-expanded="open"
       :aria-controls="menuId"
@@ -97,7 +97,10 @@ async function select(id: number) {
       <span class="sr-only">Grup aktif:</span>
       <span class="truncate">{{ active?.name ?? 'Pilih grup' }}</span>
       <ChevronDown
-        :class="['shrink-0 text-fg-subtle transition-transform', open && 'rotate-180']"
+        :class="[
+          'shrink-0 text-fg-subtle transition-[rotate] duration-(--duration-base) ease-out',
+          open && 'rotate-180',
+        ]"
         :size="16"
         :stroke-width="1.75"
         aria-hidden="true"
@@ -105,10 +108,10 @@ async function select(id: number) {
     </button>
 
     <Transition
-      enter-active-class="transition duration-150 ease-out"
-      leave-active-class="transition duration-100 ease-out"
-      enter-from-class="-translate-y-1 opacity-0"
-      leave-to-class="opacity-0"
+      enter-active-class="transition-[opacity,scale,translate] duration-(--duration-base) ease-out"
+      leave-active-class="transition-[opacity,scale] duration-(--duration-fast) ease-out"
+      enter-from-class="-translate-y-1 scale-[0.98] opacity-0"
+      leave-to-class="scale-[0.98] opacity-0"
     >
       <div
         v-if="open"
@@ -116,7 +119,7 @@ async function select(id: number) {
         ref="menu"
         role="menu"
         aria-label="Pilih grup"
-        class="glass-strong absolute top-full left-0 z-40 mt-2 w-[min(18rem,calc(100vw-2rem))] rounded-inner bg-bg/80 p-1.5 md:right-0 md:left-auto"
+        class="glass-strong absolute top-full left-0 z-40 mt-2 w-[min(18rem,calc(100vw-2rem))] origin-top-left rounded-inner bg-bg/80 p-1.5 md:right-0 md:left-auto md:origin-top-right"
         @keydown="onMenuKey"
       >
         <button

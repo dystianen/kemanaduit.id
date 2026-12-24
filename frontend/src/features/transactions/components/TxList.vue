@@ -32,10 +32,22 @@ const tint = (tx: Tx) =>
   tx.category
     ? { backgroundColor: `color-mix(in srgb, ${tx.category.color} 22%, transparent)` }
     : {}
+
+/**
+ * A leaving row/day is pinned in place and taken out of the flow, so the rest slides up with
+ * the move transition (transform only) while it fades out.
+ */
+function pin(el: Element) {
+  const node = el as HTMLElement
+  node.style.width = `${node.offsetWidth}px`
+  node.style.top = `${node.offsetTop}px`
+  node.style.left = `${node.offsetLeft}px`
+  node.style.position = 'absolute'
+}
 </script>
 
 <template>
-  <div class="flex flex-col gap-5">
+  <TransitionGroup tag="div" name="tx" class="relative flex flex-col gap-5" @before-leave="pin">
     <section v-for="g in groups" :key="g.date" class="flex flex-col gap-2">
       <h3
         data-test="tx-date"
@@ -43,12 +55,12 @@ const tint = (tx: Tx) =>
       >
         {{ formatDate(g.date) }}
       </h3>
-      <ul class="flex flex-col gap-2">
+      <TransitionGroup tag="ul" name="tx" class="relative flex flex-col gap-2" @before-leave="pin">
         <li
           v-for="tx in g.items"
           :key="tx.id"
           data-test="tx-row"
-          class="flex min-w-0 items-center gap-3 rounded-inner border border-glass-border bg-glass px-3 py-3 transition-colors hover:bg-glass-strong md:px-4"
+          class="hover-glow flex min-w-0 items-center gap-3 rounded-inner border border-glass-border bg-glass px-3 py-3 hover:bg-glass-strong md:px-4"
         >
           <span
             class="grid size-11 shrink-0 place-items-center rounded-control bg-glass-strong text-xl"
@@ -99,7 +111,29 @@ const tint = (tx: Tx) =>
             </div>
           </div>
         </li>
-      </ul>
+      </TransitionGroup>
     </section>
-  </div>
+  </TransitionGroup>
 </template>
+
+<style scoped>
+.tx-move,
+.tx-enter-active {
+  transition:
+    transform var(--duration-slow) var(--ease-out),
+    opacity var(--duration-base) var(--ease-out);
+}
+.tx-leave-active {
+  transition:
+    transform var(--duration-base) var(--ease-out),
+    opacity var(--duration-fast) var(--ease-out);
+}
+.tx-enter-from {
+  opacity: 0;
+  transform: translateY(-8px);
+}
+.tx-leave-to {
+  opacity: 0;
+  transform: translateX(24px);
+}
+</style>

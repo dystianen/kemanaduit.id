@@ -5,6 +5,7 @@ import { useSessionStore } from '@/features/auth/store'
 import { ApiError } from '@/shared/api/client'
 import type { Wallet, WalletInput } from '@/shared/api/types'
 import { formatRupiah } from '@/shared/lib/format'
+import AnimatedAmount from '@/shared/ui/AnimatedAmount.vue'
 import AppButton from '@/shared/ui/AppButton.vue'
 import ConfirmDialog from '@/shared/ui/ConfirmDialog.vue'
 import EmptyState from '@/shared/ui/EmptyState.vue'
@@ -81,7 +82,7 @@ const errorMessage = (e: unknown) =>
 </script>
 
 <template>
-  <div class="flex flex-col gap-5">
+  <div class="stagger flex flex-col gap-5">
     <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
       <p class="max-w-xl text-[15px] text-fg-muted">
         Tempat uangmu disimpan. Alias membantu bot mengenali kantong dari pesanmu.
@@ -109,10 +110,7 @@ const errorMessage = (e: unknown) =>
         class="relative overflow-hidden p-5 md:p-8"
         aria-labelledby="wallet-total-label"
       >
-        <div
-          class="pointer-events-none absolute -top-24 -right-16 size-72 rounded-full bg-accent/25 blur-3xl"
-          aria-hidden="true"
-        />
+        <div class="hero-glow" aria-hidden="true" />
         <div class="relative flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
           <div class="min-w-0">
             <p id="wallet-total-label" class="text-sm text-fg-muted">Total saldo</p>
@@ -125,7 +123,7 @@ const errorMessage = (e: unknown) =>
                 total < 0 ? 'text-expense' : 'text-fg',
               ]"
             >
-              {{ money(total) }}
+              <AnimatedAmount :value="total" />
             </p>
           </div>
           <p v-if="!list.isPending.value" class="text-sm text-fg-muted tabular-nums">

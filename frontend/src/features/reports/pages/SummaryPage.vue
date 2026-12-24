@@ -42,7 +42,7 @@ const errorMessage = (e: unknown) =>
 </script>
 
 <template>
-  <div class="dash-grid">
+  <div class="stagger dash-grid">
     <GlassCard padding="sm" class="col-span-full">
       <PeriodPicker v-model="value" :start-day="startDay" :today="today" />
     </GlassCard>
@@ -61,17 +61,12 @@ const errorMessage = (e: unknown) =>
 
     <template v-else>
       <div class="col-span-full grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-5">
-        <StatCard label="Pemasukan" :value="money(s?.income)" tone="income" :loading="loading" />
-        <StatCard
-          label="Pengeluaran"
-          :value="money(s?.expense)"
-          tone="expense"
-          :loading="loading"
-        />
+        <StatCard label="Pemasukan" :amount="s?.income ?? 0" tone="income" :loading="loading" />
+        <StatCard label="Pengeluaran" :amount="s?.expense ?? 0" tone="expense" :loading="loading" />
         <div class="col-span-2 md:col-span-1">
           <StatCard
             label="Selisih"
-            :value="money(s?.net)"
+            :amount="s?.net ?? 0"
             :tone="(s?.net ?? 0) < 0 ? 'expense' : 'chart'"
             :loading="loading"
           />

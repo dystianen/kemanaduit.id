@@ -11,6 +11,7 @@ import { telegramUrl } from '@/layouts/nav'
 import { ApiError } from '@/shared/api/client'
 import { formatRupiah } from '@/shared/lib/format'
 import { addDays, periodLabel, periodRange, todayInTimezone, toIsoDate } from '@/shared/lib/period'
+import AnimatedAmount from '@/shared/ui/AnimatedAmount.vue'
 import AppButton from '@/shared/ui/AppButton.vue'
 import EmptyState from '@/shared/ui/EmptyState.vue'
 import GlassCard from '@/shared/ui/GlassCard.vue'
@@ -96,13 +97,11 @@ const trendDelta = computed(() => {
         as="section"
         padding="none"
         strong
-        class="relative order-1 overflow-hidden p-5 md:col-span-6 md:p-8 lg:order-none"
+        class="reveal relative order-1 overflow-hidden p-5 md:col-span-6 md:p-8 lg:order-none"
+        :style="{ '--i': 0 }"
         aria-labelledby="hero-title"
       >
-        <div
-          class="pointer-events-none absolute -top-24 -right-16 size-72 rounded-full bg-accent/25 blur-3xl"
-          aria-hidden="true"
-        />
+        <div class="hero-glow" aria-hidden="true" />
         <div class="relative flex flex-col gap-6">
           <div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-5">
             <div class="min-w-0">
@@ -119,7 +118,7 @@ const trendDelta = computed(() => {
                   net >= 0 ? 'text-income' : 'text-expense',
                 ]"
               >
-                {{ money(net) }}
+                <AnimatedAmount :value="net" />
               </p>
             </div>
             <AppButton v-if="botUrl" :href="botUrl" variant="primary" size="lg">
@@ -143,20 +142,20 @@ const trendDelta = computed(() => {
             >
               <StatCard
                 label="Pemasukan"
-                :value="money(o?.income)"
+                :amount="o?.income ?? 0"
                 tone="income"
                 :loading="loading"
               />
               <StatCard
                 label="Pengeluaran"
-                :value="money(o?.expense)"
+                :amount="o?.expense ?? 0"
                 tone="expense"
                 :loading="loading"
               />
-              <StatCard label="Selisih" :value="money(o?.net)" tone="chart" :loading="loading" />
+              <StatCard label="Selisih" :amount="o?.net ?? 0" tone="chart" :loading="loading" />
               <StatCard
                 label="Total saldo"
-                :value="money(o?.total_balance)"
+                :amount="o?.total_balance ?? 0"
                 tone="accent"
                 :loading="loading"
               />
@@ -167,7 +166,8 @@ const trendDelta = computed(() => {
 
       <EmptyState
         v-if="!loading && o && o.recent.length === 0"
-        class="order-4 md:col-span-6 lg:order-none"
+        class="reveal order-4 md:col-span-6 lg:order-none"
+        :style="{ '--i': 3 }"
         title="Belum ada transaksi."
         description="Coba ketik “kopi 18rb” di bot Telegram."
         :icon="MessageSquarePlus"
@@ -180,7 +180,8 @@ const trendDelta = computed(() => {
       <GlassCard
         v-else
         as="section"
-        class="order-4 md:col-span-6 lg:order-none"
+        class="reveal order-4 md:col-span-6 lg:order-none"
+        :style="{ '--i': 3 }"
         aria-labelledby="recent-title"
       >
         <div class="mb-4 flex items-center justify-between gap-3">
@@ -204,7 +205,8 @@ const trendDelta = computed(() => {
     <div class="contents lg:col-span-4 lg:flex lg:flex-col lg:gap-5">
       <GlassCard
         as="section"
-        class="order-3 flex flex-col md:col-span-3 lg:order-none"
+        class="reveal order-3 flex flex-col md:col-span-3 lg:order-none"
+        :style="{ '--i': 1 }"
         aria-labelledby="trend-title"
       >
         <div class="flex items-start justify-between gap-3">
@@ -253,7 +255,8 @@ const trendDelta = computed(() => {
 
       <GlassCard
         as="section"
-        class="order-2 md:col-span-3 lg:order-none"
+        class="reveal order-2 md:col-span-3 lg:order-none"
+        :style="{ '--i': 2 }"
         aria-labelledby="wallets-title"
       >
         <div class="flex items-start justify-between gap-3">
@@ -268,12 +271,12 @@ const trendDelta = computed(() => {
                 (o?.total_balance ?? 0) < 0 ? 'text-expense' : 'text-fg',
               ]"
             >
-              {{ money(o?.total_balance) }}
+              <AnimatedAmount :value="o?.total_balance ?? 0" />
             </p>
           </div>
           <RouterLink
             :to="{ name: 'wallets' }"
-            class="grid size-11 shrink-0 place-items-center rounded-full bg-glass-strong text-fg transition-colors hover:bg-fg hover:text-bg"
+            class="grid size-11 shrink-0 place-items-center rounded-full bg-glass-strong text-fg transition-[background-color,color,box-shadow,scale] hover:bg-accent hover:text-on-accent hover:shadow-accent active:scale-[0.97]"
             aria-label="Kelola kantong"
           >
             <ArrowRight :size="18" :stroke-width="1.75" />

@@ -5,7 +5,7 @@ import { Doughnut } from 'vue-chartjs'
 import type { CategoryTotal } from '@/shared/api/types'
 import { formatRupiah } from '@/shared/lib/format'
 import { token } from '@/shared/lib/color'
-import { tooltipTheme } from './chartTheme'
+import { chartAnimation, tooltipTheme } from './chartTheme'
 
 ChartJS.register(ArcElement, Tooltip)
 
@@ -40,7 +40,8 @@ const options = computed<ChartOptions<'doughnut'>>(() => ({
   responsive: true,
   maintainAspectRatio: false,
   cutout: '72%',
-  animation: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? false : undefined,
+  // The ring sweeps round and grows from the centre on first draw.
+  animation: chartAnimation({ animateRotate: true, animateScale: true }),
   layout: { padding: 6 },
   plugins: {
     legend: { display: false },

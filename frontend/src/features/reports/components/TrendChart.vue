@@ -16,7 +16,8 @@ import { Line } from 'vue-chartjs'
 import type { DailyTotal } from '@/shared/api/types'
 import { formatDate, formatRupiah } from '@/shared/lib/format'
 import { token, withAlpha } from '@/shared/lib/color'
-import { tooltipTheme } from './chartTheme'
+import { chartAnimation, tooltipTheme } from './chartTheme'
+import { prefersReducedMotion } from '@/shared/lib/motion'
 
 ChartJS.register(LineElement, PointElement, LinearScale, CategoryScale, Filler, Tooltip)
 
@@ -31,6 +32,35 @@ export interface TrendSeries {
 const props = defineProps<{ series: TrendSeries[]; label: string }>()
 
 const shortDate = (iso: string) => formatDate(iso).replace(/ \d{4}$/, '')
+
+const DRAW_MS = 700
+/** After the first draw, data updates tween between values instead of redrawing the line. */
+let introDone = false
+
+/**
+ * Progressive line: on first draw each point appears in turn, left to right, growing out of the
+ * previous one, so the line is drawn across the chart in 700 ms.
+ */
+function progressiveLine(count: number): ChartOptions<'line'>['animations'] {
+  const step = DRAW_MS / Math.max(1, count)
+  const intro = (ctx: ScriptableContext<'line'>) => !introDone && ctx.type === 'data'
+  const shared = {
+    type: 'number' as const,
+    easing: (ctx: ScriptableContext<'line'>) => (intro(ctx) ? 'linear' : 'easeOutQuart'),
+    duration: (ctx: ScriptableContext<'line'>) => (intro(ctx) ? step : DRAW_MS),
+    delay: (ctx: ScriptableContext<'line'>) => (intro(ctx) ? ctx.dataIndex * step : 0),
+  }
+  const previousY = (ctx: ScriptableContext<'line'>) => {
+    if (!intro(ctx)) return undefined
+    if (ctx.dataIndex === 0) return ctx.chart.scales.y.getPixelForValue(0)
+    const meta = ctx.chart.getDatasetMeta(ctx.datasetIndex)
+    return meta.data[ctx.dataIndex - 1]?.getProps(['y'], true).y
+  }
+  return {
+    x: { ...shared, from: (ctx: ScriptableContext<'line'>) => (intro(ctx) ? NaN : undefined) },
+    y: { ...shared, from: previousY },
+  } as unknown as ChartOptions<'line'>['animations']
+}
 
 const data = computed<ChartData<'line'>>(() => {
   const labels = props.series[0]?.points.map((p) => p.date) ?? []
@@ -74,9 +104,12 @@ const options = computed<ChartOptions<'line'>>(() => {
   return {
     responsive: true,
     maintainAspectRatio: false,
-    animation: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-      ? false
-      : { duration: 400 },
+    animation: chartAnimation({
+      onComplete: () => {
+        introDone = true
+      },
+    }),
+    ...(prefersReducedMotion() ? {} : { animations: progressiveLine(labels.length) }),
     interaction: { mode: 'index', intersect: false },
     layout: { padding: { top: 8 } },
     scales: {

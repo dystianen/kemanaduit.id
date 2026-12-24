@@ -60,13 +60,16 @@ async function logout() {
       <div class="mx-auto w-full max-w-[1440px]">
         <TopBar />
         <main>
-          <RouterView v-slot="{ Component }">
-            <Transition
-              mode="out-in"
-              enter-active-class="transition duration-200 ease-out"
-              enter-from-class="translate-y-1 opacity-0"
-            >
-              <component :is="Component" />
+          <!--
+            Keyed on the route name and the active group: query-only changes (filters) keep the
+            page, a group switch crossfades it like a navigation.
+          -->
+          <RouterView v-slot="{ Component, route }">
+            <Transition name="page" mode="out-in">
+              <component
+                :is="Component"
+                :key="`${String(route.name)}:${session.activeGroup?.id}`"
+              />
             </Transition>
           </RouterView>
         </main>
@@ -76,3 +79,27 @@ async function logout() {
     <TxComposer />
   </template>
 </template>
+
+<style>
+/* Route transition (global: it targets the routed page's root element). */
+.page-enter-active {
+  transition:
+    opacity var(--duration-page) var(--ease-out),
+    transform var(--duration-page) var(--ease-out),
+    filter var(--duration-page) var(--ease-out);
+}
+.page-leave-active {
+  transition:
+    opacity var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
+}
+.page-enter-from {
+  opacity: 0;
+  transform: translateY(8px);
+  filter: blur(4px);
+}
+.page-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+</style>

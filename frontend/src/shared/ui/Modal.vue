@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { X } from 'lucide-vue-next'
 import { nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
+import { motionMs } from '@/shared/lib/motion'
 import { isTopModal, pushModal, removeModal } from './modalStack'
 
 const props = withDefaults(
@@ -93,22 +94,19 @@ onBeforeUnmount(() => {
 })
 
 const widths = { sm: 'md:max-w-sm', md: 'md:max-w-lg', lg: 'md:max-w-2xl' }
+/** Nested elements animate, so Vue gets the longest durations explicitly (sheet: 360/240 ms). */
+const duration = () => ({ enter: motionMs(360), leave: motionMs(240) })
 </script>
 
 <template>
   <Teleport to="body">
-    <Transition
-      enter-active-class="transition-opacity duration-200 ease-out"
-      leave-active-class="transition-opacity duration-150 ease-out"
-      enter-from-class="opacity-0"
-      leave-to-class="opacity-0"
-    >
+    <Transition name="modal" :duration="duration()">
       <div
         v-if="open"
         class="fixed inset-0 z-50 flex items-end justify-center md:items-center md:p-6"
       >
         <div
-          class="absolute inset-0 bg-bg/60 backdrop-blur-sm"
+          class="modal-backdrop absolute inset-0 bg-bg/60"
           aria-hidden="true"
           @click="emit('close')"
         />
@@ -161,15 +159,66 @@ const widths = { sm: 'md:max-w-sm', md: 'md:max-w-lg', lg: 'md:max-w-2xl' }
 </template>
 
 <style scoped>
-.modal-panel {
-  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
+/*
+ * Backdrop: fades in while its blur grows from 0. Mobile sheet: slides up from 100% (ease-out)
+ * and back down. Desktop panel: scale 0.96 → 1 with a spring, leaves faster (160 ms).
+ * Reduced motion collapses every duration to 0 (main.css) and `duration()` returns 0.
+ */
+.modal-leave-active {
+  pointer-events: none;
 }
-.opacity-0 .modal-panel {
-  transform: translateY(24px);
+.modal-backdrop {
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
 }
+.modal-enter-active .modal-backdrop {
+  transition:
+    opacity var(--duration-base) var(--ease-out),
+    backdrop-filter var(--duration-slow) var(--ease-out),
+    -webkit-backdrop-filter var(--duration-slow) var(--ease-out);
+}
+.modal-leave-active .modal-backdrop {
+  transition:
+    opacity var(--duration-base) var(--ease-out),
+    backdrop-filter var(--duration-base) var(--ease-out),
+    -webkit-backdrop-filter var(--duration-base) var(--ease-out);
+}
+.modal-enter-from .modal-backdrop,
+.modal-leave-to .modal-backdrop {
+  opacity: 0;
+  -webkit-backdrop-filter: blur(0);
+  backdrop-filter: blur(0);
+}
+
+.modal-enter-active .modal-panel {
+  transition: transform var(--duration-slow) var(--ease-out);
+}
+.modal-leave-active .modal-panel {
+  transition: transform var(--duration-base) var(--ease-out);
+}
+.modal-enter-from .modal-panel,
+.modal-leave-to .modal-panel {
+  transform: translateY(100%);
+}
+
 @media (width >= 48rem) {
-  .opacity-0 .modal-panel {
-    transform: translateY(0) scale(0.97);
+  .modal-enter-active .modal-panel {
+    transition:
+      transform var(--duration-slow) var(--ease-spring),
+      opacity var(--duration-base) var(--ease-out);
+  }
+  .modal-leave-active .modal-panel {
+    transition:
+      transform var(--duration-fast) var(--ease-out),
+      opacity var(--duration-fast) var(--ease-out);
+  }
+  .modal-leave-active .modal-backdrop {
+    transition-duration: var(--duration-fast);
+  }
+  .modal-enter-from .modal-panel,
+  .modal-leave-to .modal-panel {
+    transform: scale(0.96);
+    opacity: 0;
   }
 }
 </style>

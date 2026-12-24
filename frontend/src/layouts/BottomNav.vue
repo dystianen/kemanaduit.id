@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ChevronRight, LogOut, Menu, Plus } from 'lucide-vue-next'
-import { ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { useTxComposer } from '@/features/transactions/composer'
 import Modal from '@/shared/ui/Modal.vue'
@@ -19,6 +19,24 @@ const inMenu = (name: unknown) => menuItems.some((i) => i.name === name)
 
 const composer = useTxComposer()
 
+/** Grid cell (0–4) of the active tab; the FAB owns cell 2. -1 hides the indicator. */
+const activeCell = computed(() => {
+  const n = route.name
+  if (n === 'overview') return 0
+  if (n === 'transactions') return 1
+  if (n === 'summary') return 3
+  return inMenu(n) ? 4 : -1
+})
+/** Last active cell: on a route with no tab the indicator fades out in place. */
+const indicatorCell = ref(0)
+watch(
+  activeCell,
+  (c) => {
+    if (c >= 0) indicatorCell.value = c
+  },
+  { immediate: true },
+)
+
 async function go(name: string) {
   menuOpen.value = false
   await router.push({ name })
@@ -35,6 +53,13 @@ function logout() {
     class="glass-strong fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 grid h-[68px] grid-cols-5 items-center rounded-card bg-bg/40 px-1 md:hidden"
     aria-label="Navigasi utama"
   >
+    <span
+      :class="['tab-indicator', activeCell < 0 && 'opacity-0']"
+      :style="{ transform: `translate3d(${indicatorCell * 100}%, 0, 0)` }"
+      aria-hidden="true"
+    >
+      <i class="tab-dot" />
+    </span>
     <RouterLink
       v-for="item in left"
       :key="item.name"
@@ -44,13 +69,12 @@ function logout() {
     >
       <component :is="item.icon" :size="20" :stroke-width="1.75" />
       <span>{{ item.label }}</span>
-      <i v-if="route.name === item.name" class="tab-dot" aria-hidden="true" />
     </RouterLink>
 
     <div class="flex justify-center">
       <button
         type="button"
-        class="grid size-14 -translate-y-4 place-items-center rounded-full bg-accent text-bg shadow-accent ring-4 ring-bg/80 transition-transform duration-150 ease-out active:scale-95"
+        class="fab grid size-14 -translate-y-4 place-items-center rounded-full bg-starlight text-on-accent shadow-accent ring-4 ring-bg/80"
         aria-label="Catat transaksi baru"
         aria-haspopup="dialog"
         @click="composer.openNew()"
@@ -68,7 +92,6 @@ function logout() {
     >
       <component :is="item.icon" :size="20" :stroke-width="1.75" />
       <span>{{ item.label }}</span>
-      <i v-if="route.name === item.name" class="tab-dot" aria-hidden="true" />
     </RouterLink>
 
     <button
@@ -80,7 +103,6 @@ function logout() {
     >
       <Menu :size="20" :stroke-width="1.75" />
       <span>Menu</span>
-      <i v-if="inMenu(route.name)" class="tab-dot" aria-hidden="true" />
     </button>
   </nav>
 
@@ -121,9 +143,33 @@ function logout() {
 @reference '@/styles/main.css';
 
 .tab {
-  @apply relative flex h-full min-h-11 flex-col items-center justify-center gap-1 rounded-inner text-[11px] font-medium transition-colors;
+  @apply relative z-[1] flex h-full min-h-11 flex-col items-center justify-center gap-1 rounded-inner text-[11px] font-medium transition-colors;
+}
+
+/* One indicator that slides between the five grid cells (spring). */
+.tab-indicator {
+  @apply pointer-events-none absolute inset-y-2 left-1 flex justify-center rounded-inner bg-glass-strong;
+  width: calc((100% - 0.5rem) / 5);
+  transition:
+    transform var(--duration-slow) var(--ease-spring),
+    opacity var(--duration-fast) var(--ease-out);
 }
 .tab-dot {
-  @apply absolute bottom-1.5 size-1 rounded-full bg-accent;
+  @apply absolute bottom-1 size-1 rounded-full bg-accent shadow-accent;
+}
+
+/* FAB press: 0.94 → 1 on a spring. */
+.fab {
+  transition:
+    scale var(--duration-base) var(--ease-spring),
+    box-shadow var(--duration-fast) var(--ease-out),
+    filter var(--duration-fast) var(--ease-out);
+}
+.fab:hover {
+  @apply shadow-accent-strong brightness-105;
+}
+.fab:active {
+  scale: 0.94;
+  transition-duration: 80ms;
 }
 </style>

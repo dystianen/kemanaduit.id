@@ -136,7 +136,7 @@ const errorMessage = (e: unknown) =>
 </script>
 
 <template>
-  <div class="flex flex-col gap-5">
+  <div class="stagger flex flex-col gap-5">
     <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
       <p class="text-[15px] text-fg-muted">Riwayat semua pemasukan dan pengeluaran.</p>
       <div class="hidden md:block">

@@ -2,7 +2,7 @@
 import { Check } from 'lucide-vue-next'
 import { ref, useId, watch } from 'vue'
 import type { Wallet, WalletInput, WalletKind } from '@/shared/api/types'
-import { splitCommaList } from '@/shared/lib/list'
+import { anyLongerThan, splitCommaList } from '@/shared/lib/list'
 import { useRupiahInput } from '@/shared/lib/useRupiahInput'
 import AppButton from '@/shared/ui/AppButton.vue'
 import AppInput from '@/shared/ui/AppInput.vue'
@@ -10,6 +10,7 @@ import AppSelect from '@/shared/ui/AppSelect.vue'
 import FormAlert from '@/shared/ui/FormAlert.vue'
 import Modal from '@/shared/ui/Modal.vue'
 import { walletKinds } from '../kinds'
+import { MAX_ALIAS_CHARS, MAX_INITIAL_BALANCE } from '../limits'
 
 const props = withDefaults(
   defineProps<{
@@ -23,8 +24,6 @@ const props = withDefaults(
 )
 const emit = defineEmits<{ submit: [input: WalletInput]; close: [] }>()
 
-const MAX_BALANCE = 1_000_000_000_000
-
 const formId = useId()
 const defaultId = useId()
 
@@ -34,6 +33,7 @@ const aliases = ref('')
 const isDefault = ref(false)
 const nameError = ref<string | null>(null)
 const balanceError = ref<string | null>(null)
+const aliasesError = ref<string | null>(null)
 const balance = useRupiahInput({ allowNegative: true, onChange: () => (balanceError.value = null) })
 
 function reset() {
@@ -45,6 +45,7 @@ function reset() {
   isDefault.value = w?.is_default ?? false
   nameError.value = null
   balanceError.value = null
+  aliasesError.value = null
 }
 
 watch(
@@ -55,6 +56,7 @@ watch(
   { immediate: true },
 )
 watch(name, () => (nameError.value = null))
+watch(aliases, () => (aliasesError.value = null))
 
 const kindOptions = (Object.keys(walletKinds) as WalletKind[]).map((k) => ({
   value: k,
@@ -65,13 +67,17 @@ function onSubmit() {
   const initialBalance = balance.value() ?? 0
   nameError.value = name.value.trim() ? null : 'Nama kantong wajib diisi.'
   balanceError.value =
-    Math.abs(initialBalance) > MAX_BALANCE ? 'Saldo maksimal Rp1.000.000.000.000.' : null
-  if (nameError.value || balanceError.value) return
+    Math.abs(initialBalance) > MAX_INITIAL_BALANCE ? 'Saldo awal terlalu besar.' : null
+  const aliasList = splitCommaList(aliases.value)
+  aliasesError.value = anyLongerThan(aliasList, MAX_ALIAS_CHARS)
+    ? `Alias maksimal ${MAX_ALIAS_CHARS} karakter.`
+    : null
+  if (nameError.value || balanceError.value || aliasesError.value) return
   emit('submit', {
     name: name.value.trim(),
     kind: kind.value,
     initial_balance: initialBalance,
-    aliases: splitCommaList(aliases.value),
+    aliases: aliasList,
     is_default: isDefault.value,
   })
 }
@@ -122,6 +128,7 @@ function onSubmit() {
         autocomplete="off"
         autocapitalize="off"
         hint="Kata yang kamu ketik di chat, mis. bca, m-banking"
+        :error="aliasesError"
       />
 
       <label

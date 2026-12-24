@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { ref, useId, watch } from 'vue'
 import type { Category, CategoryInput, TxKind } from '@/shared/api/types'
-import { splitCommaList } from '@/shared/lib/list'
+import { anyLongerThan, splitCommaList } from '@/shared/lib/list'
 import AppButton from '@/shared/ui/AppButton.vue'
 import AppInput from '@/shared/ui/AppInput.vue'
 import FormAlert from '@/shared/ui/FormAlert.vue'
 import KindToggle from '@/shared/ui/KindToggle.vue'
 import Modal from '@/shared/ui/Modal.vue'
-import { MAX_KEYWORDS } from '../keywords'
+import { MAX_ICON_BYTES, MAX_KEYWORD_CHARS, MAX_KEYWORDS } from '../keywords'
 
 const props = withDefaults(
   defineProps<{
@@ -32,6 +32,7 @@ const icon = ref('')
 const color = ref('')
 const keywords = ref('')
 const nameError = ref<string | null>(null)
+const iconError = ref<string | null>(null)
 const keywordsError = ref<string | null>(null)
 
 function reset() {
@@ -42,6 +43,7 @@ function reset() {
   color.value = c?.color ?? props.defaultColor ?? ''
   keywords.value = c?.keywords.join(', ') ?? ''
   nameError.value = null
+  iconError.value = null
   keywordsError.value = null
 }
 
@@ -53,14 +55,23 @@ watch(
   { immediate: true },
 )
 watch(name, () => (nameError.value = null))
+watch(icon, () => (iconError.value = null))
 watch(keywords, () => (keywordsError.value = null))
 
 function onSubmit() {
   const list = splitCommaList(keywords.value)
   nameError.value = name.value.trim() ? null : 'Nama kategori wajib diisi.'
+  iconError.value =
+    new TextEncoder().encode(icon.value.trim()).length > MAX_ICON_BYTES
+      ? 'Ikon terlalu panjang.'
+      : null
   keywordsError.value =
-    list.length > MAX_KEYWORDS ? `Maksimal ${MAX_KEYWORDS} keyword per kategori.` : null
-  if (nameError.value || keywordsError.value) return
+    list.length > MAX_KEYWORDS
+      ? `Maksimal ${MAX_KEYWORDS} keyword per kategori.`
+      : anyLongerThan(list, MAX_KEYWORD_CHARS)
+        ? `Keyword maksimal ${MAX_KEYWORD_CHARS} karakter.`
+        : null
+  if (nameError.value || iconError.value || keywordsError.value) return
   const input: CategoryInput = { name: name.value.trim(), kind: kind.value, keywords: list }
   // Omitted icon/colour: the server keeps the current value (or its default when creating).
   if (icon.value.trim()) input.icon = icon.value.trim()
@@ -101,6 +112,7 @@ function onSubmit() {
           autocomplete="off"
           class="text-lg"
           hint="Satu emoji."
+          :error="iconError"
         />
         <div class="flex flex-col gap-1.5">
           <label :for="colorId" class="text-sm font-medium text-fg-muted">Warna</label>

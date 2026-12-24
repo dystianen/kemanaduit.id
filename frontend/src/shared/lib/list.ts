@@ -7,3 +7,8 @@ export function splitCommaList(s: string): string[] {
   }
   return out
 }
+
+/** True when any item has more than `max` characters (code points, like Rust's `chars()`). */
+export function anyLongerThan(items: string[], max: number): boolean {
+  return items.some((v) => [...v].length > max)
+}

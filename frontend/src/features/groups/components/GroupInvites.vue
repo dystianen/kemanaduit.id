@@ -48,15 +48,20 @@ const expiry = (iso: string) => {
 const shareUrl = (i: Invite) =>
   `https://t.me/share/url?url=${encodeURIComponent(i.url)}&text=${encodeURIComponent('Gabung ke grup CashTracker kita')}`
 
+/** URL inputs per invite token (for the clipboard fallback). */
+const urlInputs = new Map<string, HTMLInputElement>()
+function setUrlInput(token: string, el: unknown) {
+  if (el instanceof HTMLInputElement) urlInputs.set(token, el)
+  else urlInputs.delete(token)
+}
+
 async function copy(i: Invite) {
   try {
     await navigator.clipboard.writeText(i.url)
     toast.success('Link disalin.')
   } catch {
     // Clipboard blocked (insecure context / permissions): select the text for a manual copy.
-    const input = document.querySelector<HTMLInputElement>(
-      `[data-invite-url="${CSS.escape(i.token)}"]`,
-    )
+    const input = urlInputs.get(i.token)
     input?.focus()
     input?.select()
     toast.show('Tekan Ctrl+C / ⌘C untuk menyalin link.')
@@ -133,7 +138,8 @@ async function confirmRevoke() {
         </div>
         <input
           :value="i.url"
-          :data-invite-url="i.token"
+          :ref="(el) => setUrlInput(i.token, el)"
+          data-test="invite-url"
           readonly
           :aria-label="`Link undangan ${i.label ?? ''}`.trim()"
           class="h-11 w-full min-w-0 truncate rounded-control border border-glass-border bg-glass-strong px-3 text-sm text-fg-muted focus:border-accent focus:outline-none"

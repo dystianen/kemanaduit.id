@@ -36,16 +36,23 @@ const dayError = ref<string | null>(null)
 const error = ref<string | null>(null)
 const saving = ref(false)
 
+let filled = false
+
 function reset(m: Me) {
   name.value = m.display_name
   zone.value = ZONES.includes(m.timezone) ? m.timezone : OTHER
   otherZone.value = ZONES.includes(m.timezone) ? '' : m.timezone
   startDay.value = String(m.period_start_day)
 }
+// Filled once from the session; later session updates (refresh, group switch) must not
+// overwrite unsaved edits. A successful save resets the form from the server response.
 watch(
   () => session.me,
   (m) => {
-    if (m) reset(m)
+    if (m && !filled) {
+      filled = true
+      reset(m)
+    }
   },
   { immediate: true },
 )
@@ -74,7 +81,9 @@ async function save() {
   saving.value = true
   try {
     // Overview/Summary read the period and timezone from the session, so they follow at once.
-    session.setMe(await authApi.patchMe(patch))
+    const updated = await authApi.patchMe(patch)
+    session.setMe(updated)
+    reset(updated)
     toast.success('Pengaturan disimpan.')
   } catch (e) {
     error.value = e instanceof ApiError ? e.message : 'Gagal menyimpan. Coba lagi.'

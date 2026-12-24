@@ -112,4 +112,22 @@ describe('SettingsPage', () => {
     )
     expect(useSessionStore().me?.period_start_day).toBe(1)
   })
+
+  it('unsaved edits survive a session update (e.g. a group switch)', async () => {
+    await mountPage()
+    await set('[data-test="settings-name"]', 'Budi Baru')
+    await set('[data-test="settings-start-day"]', '25')
+    useSessionStore().setMe({ ...me, active_group_id: 2 })
+    await flushPromises()
+    expect(el<HTMLInputElement>('[data-test="settings-name"]').value).toBe('Budi Baru')
+    expect(el<HTMLInputElement>('[data-test="settings-start-day"]').value).toBe('25')
+  })
+
+  it('after a successful save the form shows the saved values', async () => {
+    fetchMock.mockImplementation(async () => json({ ...me, display_name: 'Budi S.' }))
+    await mountPage()
+    await set('[data-test="settings-name"]', '  Budi S.  ')
+    await submit()
+    expect(el<HTMLInputElement>('[data-test="settings-name"]').value).toBe('Budi S.')
+  })
 })

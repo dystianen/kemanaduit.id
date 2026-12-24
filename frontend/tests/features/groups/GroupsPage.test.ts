@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick } from 'vue'
 import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 import { useSessionStore } from '@/features/auth/store'
+import { useToast } from '@/shared/ui/useToast'
 import GroupsPage from '@/features/groups/pages/GroupsPage.vue'
 import type { GroupSummary, Invite, Me, Member } from '@/shared/api/types'
 
@@ -58,7 +59,7 @@ const button = (label: string) =>
 const requests = () =>
   fetchMock.mock.calls.map(([url, init]) => ({ url: String(url), method: init?.method ?? 'GET' }))
 
-function setup(meId: number, role: 'owner' | 'member') {
+function setup(meId: number, role: 'owner' | 'member', activeGroupId = 5) {
   const g = group(role)
   const me: Me = {
     id: meId,
@@ -66,7 +67,7 @@ function setup(meId: number, role: 'owner' | 'member') {
     telegram_username: null,
     timezone: 'Asia/Jakarta',
     period_start_day: 1,
-    active_group_id: 5,
+    active_group_id: activeGroupId,
     groups: [personal, g],
   }
   useSessionStore().setMe(me)
@@ -74,6 +75,8 @@ function setup(meId: number, role: 'owner' | 'member') {
     const u = String(url)
     const m = init?.method ?? 'GET'
     if (m === 'DELETE') return new Response(null, { status: 204 })
+    if (m === 'PATCH' && u === '/api/groups/5')
+      return json({ error: 'validation', message: 'Nama grup sudah dipakai.' }, 422)
     if (u === '/api/groups') return json([personal, g])
     if (u === '/api/groups/5/members') return json(members)
     if (u === '/api/groups/5/invites') return json([invite])
@@ -118,8 +121,9 @@ describe('GroupsPage', () => {
     setup(7, 'owner')
     await mountPage()
     const items = document.body.querySelectorAll('[data-test="group-item"]')
-    expect(items[0]?.textContent).toContain('Personal')
-    expect(items[1]?.textContent).toContain('Owner')
+    expect(items[0]?.textContent).toContain('Pribadi')
+    expect(items[1]?.textContent).toContain('Pemilik')
+    expect(text()).not.toMatch(/\b(Owner|Member)\b/)
     expect(items[1]?.textContent).toContain('2 anggota')
     expect(document.body.querySelector('[aria-label="Keluarkan Budi"]')).not.toBeNull()
     expect(document.body.querySelector('[aria-label="Keluarkan Ani"]')).toBeNull()
@@ -172,5 +176,78 @@ describe('GroupsPage', () => {
     button('Salin')?.click()
     await flushPromises()
     expect(writeText).toHaveBeenCalledWith(invite.url)
+  })
+
+  it('member leaving a group that is not active stays on the Groups page', async () => {
+    setup(8, 'member', 1)
+    await mountPage()
+    button('Keluar dari grup')?.click()
+    await nextTick()
+    await nextTick()
+    button('Keluar')?.click()
+    await flushPromises()
+    expect(requests()).toContainEqual({ url: '/api/groups/5/members/8', method: 'DELETE' })
+    expect(router.currentRoute.value.path).toBe('/dashboard/groups')
+    expect(router.currentRoute.value.query.group).toBeUndefined()
+  })
+
+  it('owner: Keluarkan asks for confirmation, then removes the member', async () => {
+    setup(7, 'owner')
+    await mountPage()
+    document.body.querySelector<HTMLButtonElement>('[aria-label="Keluarkan Budi"]')?.click()
+    await nextTick()
+    await nextTick()
+    const dialog = document.body.querySelector('[role="dialog"]')
+    expect(dialog?.textContent).toContain('Keluarkan Budi?')
+    expect(requests().some((r) => r.method === 'DELETE')).toBe(false)
+    Array.from(dialog?.querySelectorAll('button') ?? [])
+      .find((b) => b.textContent?.trim() === 'Keluarkan')
+      ?.click()
+    await flushPromises()
+    expect(requests()).toContainEqual({ url: '/api/groups/5/members/8', method: 'DELETE' })
+    expect(useToast().toasts.value.map((t) => t.message)).toContain('Budi dikeluarkan dari grup.')
+    expect(router.currentRoute.value.path).toBe('/dashboard/groups')
+  })
+
+  it('rename: a 422 from the server is shown inside the modal', async () => {
+    setup(7, 'owner')
+    await mountPage()
+    button('Ganti nama')?.click()
+    await nextTick()
+    await nextTick()
+    const input = document.body.querySelector<HTMLInputElement>('[data-test="group-name"]')
+    expect(input?.value).toBe('Keluarga')
+    if (input) {
+      input.value = 'Rumah'
+      input.dispatchEvent(new Event('input'))
+    }
+    await nextTick()
+    document.body
+      .querySelector<HTMLFormElement>('form[data-test="group-form"]')
+      ?.dispatchEvent(new Event('submit', { cancelable: true }))
+    await flushPromises()
+    const patch = fetchMock.mock.calls.find(([, init]) => init?.method === 'PATCH')
+    expect(JSON.parse(String(patch?.[1]?.body))).toEqual({ name: 'Rumah' })
+    expect(document.body.querySelector('[role="dialog"] [role="alert"]')?.textContent).toContain(
+      'Nama grup sudah dipakai.',
+    )
+  })
+
+  it('copy falls back to selecting the URL when the clipboard is unavailable', async () => {
+    setup(7, 'owner')
+    const writeText = vi.fn(async () => {
+      throw new Error('denied')
+    })
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
+    await mountPage()
+    button('Salin')?.click()
+    await flushPromises()
+    const input = document.body.querySelector<HTMLInputElement>('[data-test="invite-url"]')
+    expect(document.activeElement).toBe(input)
+    expect(input?.selectionStart).toBe(0)
+    expect(input?.selectionEnd).toBe(invite.url.length)
+    expect(useToast().toasts.value.map((t) => t.message)).toContain(
+      'Tekan Ctrl+C / ⌘C untuk menyalin link.',
+    )
   })
 })

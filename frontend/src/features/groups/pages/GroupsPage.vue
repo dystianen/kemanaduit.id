@@ -51,10 +51,10 @@ async function select(g: GroupSummary) {
 
 const roleBadge = (g: GroupSummary) =>
   g.is_personal
-    ? { text: 'Personal', cls: 'bg-glass-strong text-fg-muted' }
+    ? { text: 'Pribadi', cls: 'bg-glass-strong text-fg-muted' }
     : g.role === 'owner'
-      ? { text: 'Owner', cls: 'bg-accent/15 text-accent' }
-      : { text: 'Member', cls: 'bg-income/15 text-income' }
+      ? { text: 'Pemilik', cls: 'bg-accent/15 text-accent' }
+      : { text: 'Anggota', cls: 'bg-income/15 text-income' }
 
 // ---- Switch active group ---------------------------------------------------------------------
 const switching = ref<number | null>(null)
@@ -125,11 +125,14 @@ async function confirmLeave() {
   const g = selected.value
   const myId = session.me?.id
   if (!g || myId == null) return
+  // The backend falls back to Personal when the active group is left: show its dashboard then.
+  const wasActive = g.id === session.activeGroup?.id
   try {
     await remove.mutateAsync(myId)
     pendingLeave.value = false
     toast.success(`Kamu keluar dari grup ${g.name}.`)
-    await router.push('/dashboard')
+    if (wasActive) await router.push('/dashboard')
+    else await router.replace({ query: { ...route.query, group: undefined } })
   } catch (e) {
     toast.error(e instanceof ApiError ? e.message : 'Gagal keluar dari grup. Coba lagi.')
   }
@@ -309,7 +312,7 @@ const errorMessage = (e: unknown) =>
                   </span>
                 </p>
                 <p class="truncate text-xs text-fg-subtle">
-                  {{ m.role === 'owner' ? 'Owner' : 'Member' }}
+                  {{ m.role === 'owner' ? 'Pemilik' : 'Anggota' }}
                   <template v-if="m.telegram_username"> · @{{ m.telegram_username }}</template>
                   · sejak {{ formatDate(m.joined_at) }}
                 </p>

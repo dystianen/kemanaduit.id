@@ -44,6 +44,7 @@ async fn main() -> anyhow::Result<()> {
         pool,
         config: Arc::new(config),
         bot,
+        clock: Arc::new(chrono::Utc::now),
     };
     if let Some(api) = polling_api {
         tokio::spawn(polling::run(state.clone(), api));

@@ -1,8 +1,33 @@
-use super::types::Update;
-use crate::state::AppState;
+use super::{
+    callbacks::Callback,
+    commands::{self, Command},
+    format, keyboards, record,
+    record::app_err,
+    types::{CallbackQuery, TgUser, Update},
+};
+use crate::{
+    domain::{
+        categories, groups, sessions, transactions,
+        users::{self, TelegramIdentity},
+    },
+    state::AppState,
+};
 
-/// Routes a de-duplicated update. Bot behaviour is added in Tasks 13-15.
-pub async fn handle_update(_state: &AppState, update: Update) -> anyhow::Result<()> {
+const NEED_START: &str = "Ketik /start dulu untuk membuat akun.";
+const TX_NOT_FOUND: &str = "Transaksi tidak ditemukan";
+const COMING_SOON: &str = "Perintah ini segera hadir.";
+
+fn identity(u: &TgUser) -> TelegramIdentity {
+    TelegramIdentity {
+        id: u.id,
+        first_name: u.first_name.clone(),
+        last_name: u.last_name.clone(),
+        username: u.username.clone(),
+    }
+}
+
+/// Routes a de-duplicated update.
+pub async fn handle_update(state: &AppState, update: Update) -> anyhow::Result<()> {
     let (chat_type, has_from) = match (&update.message, &update.callback_query) {
         (Some(m), _) => (Some(m.chat.r#type.as_str()), m.from.is_some()),
         (None, Some(cb)) => (cb.message.as_ref().map(|m| m.chat.r#type.as_str()), true),
@@ -11,5 +36,194 @@ pub async fn handle_update(_state: &AppState, update: Update) -> anyhow::Result<
     if !has_from || chat_type.is_some_and(|t| t != "private") {
         return Ok(());
     }
+    if let Some(cb) = update.callback_query {
+        return handle_callback(state, cb).await;
+    }
+    if let Some(msg) = update.message {
+        let (Some(from), Some(text)) = (msg.from.as_ref(), msg.text.as_deref()) else {
+            return Ok(());
+        };
+        return handle_message(state, from, msg.chat.id, text).await;
+    }
     Ok(())
+}
+
+async fn handle_message(
+    state: &AppState,
+    from: &TgUser,
+    chat_id: i64,
+    text: &str,
+) -> anyhow::Result<()> {
+    let now = (state.clock)();
+    let command = commands::parse(text);
+
+    if command == Some(Command::Start) {
+        let (user, created) = users::upsert_from_telegram(&state.pool, &identity(from))
+            .await
+            .map_err(app_err)?;
+        let msg = if created {
+            format!(
+                "Halo {}! 👋 Akunmu sudah dibuat.\nCoba ketik: kopi 18rb",
+                user.display_name
+            )
+        } else {
+            format!(
+                "Halo lagi, {}! Ketik transaksi kapan saja, mis. makan siang 25rb",
+                user.display_name
+            )
+        };
+        let kb = dashboard_kb(state, user.id).await?;
+        state.bot.send_message(chat_id, &msg, Some(kb)).await?;
+        return Ok(());
+    }
+
+    let Some(user) = users::find_by_telegram_id(&state.pool, from.id)
+        .await
+        .map_err(app_err)?
+    else {
+        state.bot.send_message(chat_id, NEED_START, None).await?;
+        return Ok(());
+    };
+
+    if text.trim_start().starts_with('/') {
+        match command {
+            Some(Command::Dashboard) => {
+                let kb = dashboard_kb(state, user.id).await?;
+                state
+                    .bot
+                    .send_message(chat_id, "Link login berlaku 10 menit.", Some(kb))
+                    .await?;
+            }
+            Some(Command::Start) => {}
+            Some(Command::Help) | None => {
+                state
+                    .bot
+                    .send_message(chat_id, format::HELP_TEXT, None)
+                    .await?;
+            }
+            Some(_) => {
+                state.bot.send_message(chat_id, COMING_SOON, None).await?;
+            }
+        }
+        return Ok(());
+    }
+
+    record::handle_text(state, &user, chat_id, text, now).await
+}
+
+async fn dashboard_kb(state: &AppState, user_id: i64) -> anyhow::Result<super::client::Keyboard> {
+    let token = sessions::create_magic_link(&state.pool, user_id)
+        .await
+        .map_err(app_err)?;
+    Ok(keyboards::dashboard_button(
+        &state.config.public_url,
+        &token,
+    ))
+}
+
+async fn handle_callback(state: &AppState, cb: CallbackQuery) -> anyhow::Result<()> {
+    let result = process_callback(state, &cb).await;
+    // Always answer, even when processing failed, so the client spinner stops.
+    match result {
+        Ok(answer) => state.bot.answer_callback(&cb.id, answer).await?,
+        Err(e) => {
+            state.bot.answer_callback(&cb.id, None).await?;
+            return Err(e);
+        }
+    }
+    Ok(())
+}
+
+/// Returns the optional toast text for `answer_callback`.
+async fn process_callback(
+    state: &AppState,
+    cb: &CallbackQuery,
+) -> anyhow::Result<Option<&'static str>> {
+    let Some(msg) = cb.message.as_ref() else {
+        return Ok(Some("Pesan tidak ditemukan"));
+    };
+    let (chat_id, message_id) = (msg.chat.id, msg.message_id);
+    let Some(user) = users::find_by_telegram_id(&state.pool, cb.from.id)
+        .await
+        .map_err(app_err)?
+    else {
+        return Ok(Some(NEED_START));
+    };
+    let Some(callback) = cb.data.as_deref().and_then(Callback::decode) else {
+        return Ok(None);
+    };
+    let tx_id = match callback {
+        Callback::TxDelete(t) | Callback::TxPickCategory(t) | Callback::TxSetCategory(t, _) => t,
+        _ => return Ok(Some(COMING_SOON)),
+    };
+
+    // The transaction must belong to a group the user is still a member of.
+    let Some(gid) = transactions::group_id_of(&state.pool, tx_id)
+        .await
+        .map_err(app_err)?
+    else {
+        return Ok(Some(TX_NOT_FOUND));
+    };
+    if groups::require_member(&state.pool, gid, user.id)
+        .await
+        .is_err()
+    {
+        return Ok(Some(TX_NOT_FOUND));
+    }
+    let Ok(tx) = transactions::get(&state.pool, gid, tx_id).await else {
+        return Ok(Some(TX_NOT_FOUND));
+    };
+
+    match callback {
+        Callback::TxDelete(_) => {
+            transactions::delete(&state.pool, gid, tx_id)
+                .await
+                .map_err(app_err)?;
+            state
+                .bot
+                .edit_message(
+                    chat_id,
+                    message_id,
+                    &format!("🗑 Dihapus: {}", format::tx_line(&tx)),
+                    None,
+                )
+                .await?;
+        }
+        Callback::TxPickCategory(_) => {
+            let cats = categories::list(&state.pool, gid).await.map_err(app_err)?;
+            let kb =
+                keyboards::category_picker(&cats, tx.kind, |c| Callback::TxSetCategory(tx_id, c));
+            state
+                .bot
+                .edit_message(
+                    chat_id,
+                    message_id,
+                    &format!("✅ {}", format::tx_line(&tx)),
+                    Some(kb),
+                )
+                .await?;
+        }
+        Callback::TxSetCategory(_, cat_id) => {
+            let patch = transactions::TxPatch {
+                category_id: Some(Some(cat_id)),
+                ..Default::default()
+            };
+            let updated = match transactions::update(&state.pool, gid, tx_id, patch, user.id).await
+            {
+                Ok(t) => t,
+                Err(_) => return Ok(Some("Kategori tidak valid")),
+            };
+            state
+                .bot
+                .edit_message(
+                    chat_id,
+                    message_id,
+                    &format!("✅ {}", format::tx_line(&updated)),
+                    Some(keyboards::tx_actions(tx_id)),
+                )
+                .await?;
+        }
+        _ => {}
+    }
+    Ok(None)
 }

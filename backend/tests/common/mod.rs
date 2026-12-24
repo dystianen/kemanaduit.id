@@ -1,6 +1,6 @@
 #![allow(dead_code)]
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use axum::{
     body::Body,
@@ -17,8 +17,9 @@ use cash_tracker::{
     state::AppState,
     telegram::client::RecordingBotApi,
 };
+use chrono::{DateTime, Utc};
 use http_body_util::BodyExt;
-use serde_json::Value;
+use serde_json::{json, Value};
 use sqlx::PgPool;
 use tower::ServiceExt;
 
@@ -26,6 +27,7 @@ pub struct TestApp {
     pub router: Router,
     pub pool: PgPool,
     pub bot: Arc<RecordingBotApi>,
+    now: Arc<Mutex<DateTime<Utc>>>,
 }
 
 impl TestApp {
@@ -35,16 +37,42 @@ impl TestApp {
 
     pub fn with_config(pool: PgPool, config: Config) -> TestApp {
         let bot = Arc::new(RecordingBotApi::default());
+        let now = Arc::new(Mutex::new(Utc::now()));
+        let clock_now = now.clone();
         let state = AppState {
             pool: pool.clone(),
             config: Arc::new(config),
             bot: bot.clone(),
+            clock: Arc::new(move || *clock_now.lock().unwrap_or_else(|e| e.into_inner())),
         };
         TestApp {
             router: build_app(state),
             pool,
             bot,
+            now,
         }
+    }
+
+    /// Fixes the bot clock at `t`.
+    pub fn set_now(&self, t: DateTime<Utc>) {
+        *self.now.lock().unwrap_or_else(|e| e.into_inner()) = t;
+    }
+
+    /// Posts a Telegram update to the webhook with the configured secret.
+    pub async fn send_update(&self, v: Value) -> StatusCode {
+        let req = Request::builder()
+            .method(Method::POST)
+            .uri("/telegram/webhook")
+            .header(header::CONTENT_TYPE, "application/json")
+            .header("X-Telegram-Bot-Api-Secret-Token", "test-secret")
+            .body(Body::from(v.to_string()))
+            .expect("build request");
+        self.router
+            .clone()
+            .oneshot(req)
+            .await
+            .expect("router is infallible")
+            .status()
     }
 
     /// Sends a request; returns status and the body parsed as JSON.
@@ -132,4 +160,35 @@ impl TestApp {
             .expect("create session");
         (user, format!("ct_session={token}"))
     }
+}
+
+pub fn tg_text(update_id: i64, tg_user_id: i64, text: &str) -> Value {
+    json!({
+        "update_id": update_id,
+        "message": {
+            "message_id": update_id,
+            "from": {"id": tg_user_id, "first_name": "Tester"},
+            "chat": {"id": tg_user_id, "type": "private"},
+            "text": text,
+            "date": 1_800_000_000
+        }
+    })
+}
+
+pub fn tg_callback(update_id: i64, tg_user_id: i64, data: &str, message_id: i64) -> Value {
+    json!({
+        "update_id": update_id,
+        "callback_query": {
+            "id": format!("cb{update_id}"),
+            "from": {"id": tg_user_id, "first_name": "Tester"},
+            "message": {
+                "message_id": message_id,
+                "from": {"id": 1, "first_name": "Bot"},
+                "chat": {"id": tg_user_id, "type": "private"},
+                "text": "x",
+                "date": 1_800_000_000
+            },
+            "data": data
+        }
+    })
 }

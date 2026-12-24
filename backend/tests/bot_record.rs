@@ -1,0 +1,231 @@
+mod common;
+
+use cash_tracker::telegram::client::{InlineButton, SentKind};
+use chrono::{NaiveDate, TimeZone, Utc};
+use common::{tg_callback, tg_text, TestApp};
+use sqlx::PgPool;
+
+const TG: i64 = 4242;
+
+async fn tx_count(pool: &PgPool) -> i64 {
+    sqlx::query_scalar("SELECT count(*) FROM transactions")
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn start_creates_account_with_dashboard_button(pool: PgPool) {
+    let app = TestApp::new(pool.clone());
+    app.send_update(tg_text(1, TG, "/start")).await;
+    let sent = app.bot.take();
+    assert_eq!(sent.len(), 1);
+    assert!(sent[0]
+        .text
+        .starts_with("Halo Tester! 👋 Akunmu sudah dibuat."));
+    let kb = sent[0].kb.clone().expect("keyboard");
+    match &kb[0][0] {
+        InlineButton::Url { text, url } => {
+            assert_eq!(text, "Buka Dashboard");
+            assert!(url.starts_with("http://localhost:5173/auth/magic?token="));
+        }
+        other => panic!("unexpected button {other:?}"),
+    }
+    app.send_update(tg_text(2, TG, "/start")).await;
+    let sent = app.bot.take();
+    assert!(sent[0].text.starts_with("Halo lagi, Tester!"));
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn record_two_items_single_reply(pool: PgPool) {
+    let app = TestApp::new(pool.clone());
+    app.send_update(tg_text(1, TG, "/start")).await;
+    app.bot.take();
+    app.send_update(tg_text(2, TG, "kopi 18rb, parkir 5rb"))
+        .await;
+    let sent = app.bot.take();
+    assert_eq!(sent.len(), 1);
+    assert!(sent[0].text.contains("✅ 2 transaksi dicatat"));
+    assert!(sent[0].text.contains("Rp18.000"));
+    assert!(sent[0]
+        .text
+        .contains("Total pengeluaran hari ini: Rp23.000"));
+    let n: i64 = sqlx::query_scalar("SELECT count(*) FROM transactions WHERE source = 'telegram'")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(n, 2);
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn record_single_has_actions(pool: PgPool) {
+    let app = TestApp::new(pool.clone());
+    app.send_update(tg_text(1, TG, "/start")).await;
+    app.bot.take();
+    app.send_update(tg_text(2, TG, "kopi 18rb")).await;
+    let sent = app.bot.take();
+    assert!(sent[0].text.starts_with("✅ "));
+    let kb = sent[0].kb.clone().expect("keyboard");
+    assert_eq!(kb[0].len(), 2);
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn record_uses_jakarta_date(pool: PgPool) {
+    let app = TestApp::new(pool.clone());
+    app.send_update(tg_text(1, TG, "/start")).await;
+    app.set_now(Utc.with_ymd_and_hms(2026, 12, 24, 17, 30, 0).unwrap());
+    app.send_update(tg_text(2, TG, "kopi 18rb")).await;
+    let d: NaiveDate = sqlx::query_scalar("SELECT occurred_on FROM transactions")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(d, NaiveDate::from_ymd_opt(2026, 12, 25).unwrap());
+    app.set_now(Utc.with_ymd_and_hms(2026, 12, 24, 16, 30, 0).unwrap());
+    app.send_update(tg_text(3, TG, "teh 5rb")).await;
+    let d: NaiveDate = sqlx::query_scalar("SELECT min(occurred_on) FROM transactions")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(d, NaiveDate::from_ymd_opt(2026, 12, 24).unwrap());
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn no_amount_help_reply(pool: PgPool) {
+    let app = TestApp::new(pool.clone());
+    app.send_update(tg_text(1, TG, "/start")).await;
+    app.bot.take();
+    app.send_update(tg_text(2, TG, "halo apa kabar")).await;
+    let sent = app.bot.take();
+    assert!(sent[0].text.starts_with("Aku belum nangkep nominalnya 🤔"));
+    assert_eq!(tx_count(&pool).await, 0);
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn unknown_user_text_asks_start(pool: PgPool) {
+    let app = TestApp::new(pool.clone());
+    app.send_update(tg_text(1, TG, "kopi 18rb")).await;
+    let sent = app.bot.take();
+    assert_eq!(sent[0].text, "Ketik /start dulu untuk membuat akun.");
+    assert_eq!(tx_count(&pool).await, 0);
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn help_and_dashboard_and_unknown_command(pool: PgPool) {
+    let app = TestApp::new(pool.clone());
+    app.send_update(tg_text(1, TG, "/start")).await;
+    app.bot.take();
+    app.send_update(tg_text(2, TG, "/help")).await;
+    let help = app.bot.take()[0].text.clone();
+    assert!(help.contains("/dashboard"));
+    app.send_update(tg_text(3, TG, "/wat")).await;
+    assert_eq!(app.bot.take()[0].text, help);
+    app.send_update(tg_text(4, TG, "/dashboard")).await;
+    let sent = app.bot.take();
+    assert_eq!(sent[0].text, "Link login berlaku 10 menit.");
+    assert!(sent[0].kb.is_some());
+    app.send_update(tg_text(5, TG, "/saldo")).await;
+    assert_eq!(app.bot.take()[0].text, "Perintah ini segera hadir.");
+}
+
+async fn record_one(app: &TestApp) -> i64 {
+    app.send_update(tg_text(1, TG, "/start")).await;
+    app.send_update(tg_text(2, TG, "kopi 18rb")).await;
+    app.bot.take();
+    app.send_update(tg_text(3, TG, "makan 10rb")).await;
+    app.bot.take();
+    sqlx::query_scalar("SELECT id FROM transactions ORDER BY id LIMIT 1")
+        .fetch_one(&app.pool)
+        .await
+        .unwrap()
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn callback_delete(pool: PgPool) {
+    let app = TestApp::new(pool.clone());
+    let id = record_one(&app).await;
+    app.send_update(tg_callback(10, TG, &format!("td:{id}"), 77))
+        .await;
+    let sent = app.bot.take();
+    assert!(sent.iter().any(|s| s.kind == SentKind::Edit
+        && s.message_id == 77
+        && s.text.starts_with("🗑 Dihapus")));
+    assert!(sent.iter().any(|s| s.kind == SentKind::Answer));
+    assert_eq!(tx_count(&pool).await, 1);
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn callback_set_category(pool: PgPool) {
+    let app = TestApp::new(pool.clone());
+    let id = record_one(&app).await;
+    app.send_update(tg_callback(10, TG, &format!("tc:{id}"), 77))
+        .await;
+    let sent = app.bot.take();
+    let edit = sent.iter().find(|s| s.kind == SentKind::Edit).unwrap();
+    assert!(edit.kb.as_ref().unwrap().len() > 1);
+    let cat: i64 =
+        sqlx::query_scalar("SELECT id FROM categories WHERE kind = 'expense' ORDER BY id LIMIT 1")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    app.send_update(tg_callback(11, TG, &format!("ts:{id}:{cat}"), 77))
+        .await;
+    let sent = app.bot.take();
+    let edit = sent.iter().find(|s| s.kind == SentKind::Edit).unwrap();
+    assert!(edit.text.starts_with("✅ "));
+    assert!(edit.kb.is_some());
+    let got: Option<i64> = sqlx::query_scalar("SELECT category_id FROM transactions WHERE id = $1")
+        .bind(id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(got, Some(cat));
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn callback_on_tx_of_left_group(pool: PgPool) {
+    let app = TestApp::new(pool.clone());
+    let (owner, owner_cookie) = app.login(1, "Owner").await;
+    let (member, _) = app.login(TG, "Tester").await;
+    let (_, g) = app
+        .request(
+            axum::http::Method::POST,
+            "/api/groups",
+            Some(serde_json::json!({"name": "Rumah"})),
+            Some(&owner_cookie),
+        )
+        .await;
+    let gid = g["id"].as_i64().unwrap();
+    let (_, inv) = app
+        .request(
+            axum::http::Method::POST,
+            &format!("/api/groups/{gid}/invites"),
+            Some(serde_json::json!({})),
+            Some(&owner_cookie),
+        )
+        .await;
+    let token = inv["token"].as_str().unwrap().to_string();
+    cash_tracker::domain::invites::accept(&pool, &token, member.id)
+        .await
+        .unwrap();
+    cash_tracker::domain::users::set_active_group(&pool, member.id, gid)
+        .await
+        .unwrap();
+    app.send_update(tg_text(1, TG, "kopi 18rb")).await;
+    app.bot.take();
+    let id: i64 = sqlx::query_scalar("SELECT id FROM transactions WHERE group_id = $1")
+        .bind(gid)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    cash_tracker::domain::groups::remove_member(&pool, gid, member.id, member.id)
+        .await
+        .unwrap();
+    let _ = owner;
+    app.send_update(tg_callback(2, TG, &format!("td:{id}"), 5))
+        .await;
+    let sent = app.bot.take();
+    assert_eq!(tx_count(&pool).await, 1);
+    assert!(sent
+        .iter()
+        .any(|s| s.kind == SentKind::Answer && s.text == "Transaksi tidak ditemukan"));
+}

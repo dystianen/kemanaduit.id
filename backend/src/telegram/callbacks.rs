@@ -1,0 +1,76 @@
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Callback {
+    TxDelete(i64),
+    TxPickCategory(i64),
+    TxSetCategory(i64, i64),
+    PromptCategory(i64, i64),
+    LearnKeyword(i64, bool),
+    SetGroup(i64),
+}
+
+impl Callback {
+    pub fn encode(&self) -> String {
+        match self {
+            Callback::TxDelete(t) => format!("td:{t}"),
+            Callback::TxPickCategory(t) => format!("tc:{t}"),
+            Callback::TxSetCategory(t, c) => format!("ts:{t}:{c}"),
+            Callback::PromptCategory(p, c) => format!("pc:{p}:{c}"),
+            Callback::LearnKeyword(p, yes) => format!("kw:{p}:{}", u8::from(*yes)),
+            Callback::SetGroup(g) => format!("g:{g}"),
+        }
+    }
+
+    pub fn decode(s: &str) -> Option<Callback> {
+        let mut parts = s.split(':');
+        let tag = parts.next()?;
+        let mut num = || parts.next()?.parse::<i64>().ok();
+        let cb = match tag {
+            "td" => Callback::TxDelete(num()?),
+            "tc" => Callback::TxPickCategory(num()?),
+            "ts" => Callback::TxSetCategory(num()?, num()?),
+            "pc" => Callback::PromptCategory(num()?, num()?),
+            "kw" => {
+                let p = num()?;
+                match num()? {
+                    1 => Callback::LearnKeyword(p, true),
+                    0 => Callback::LearnKeyword(p, false),
+                    _ => return None,
+                }
+            }
+            "g" => Callback::SetGroup(num()?),
+            _ => return None,
+        };
+        parts.next().is_none().then_some(cb)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn round_trip_all_variants() {
+        let all = [
+            Callback::TxDelete(1),
+            Callback::TxPickCategory(22),
+            Callback::TxSetCategory(3, 4),
+            Callback::PromptCategory(5, 6),
+            Callback::LearnKeyword(7, true),
+            Callback::LearnKeyword(8, false),
+            Callback::SetGroup(i64::MAX),
+        ];
+        for c in all {
+            assert_eq!(Callback::decode(&c.encode()), Some(c));
+            assert!(c.encode().len() <= 64);
+        }
+    }
+
+    #[test]
+    fn rejects_garbage() {
+        assert_eq!(Callback::decode("td"), None);
+        assert_eq!(Callback::decode("td:x"), None);
+        assert_eq!(Callback::decode("td:1:2"), None);
+        assert_eq!(Callback::decode("kw:1:2"), None);
+        assert_eq!(Callback::decode("zz:1"), None);
+    }
+}

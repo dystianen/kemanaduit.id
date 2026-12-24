@@ -69,7 +69,6 @@ async fn duplicate_update_recorded_once(pool: PgPool) {
 }
 
 #[sqlx::test(migrations = "./migrations")]
-#[ignore = "enabled in Task 13 once /start is handled"]
 async fn duplicate_update_processed_once(pool: PgPool) {
     let app = TestApp::new(pool.clone());
     let body = start_update(8, "private").to_string();

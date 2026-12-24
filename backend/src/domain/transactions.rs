@@ -446,3 +446,14 @@ pub async fn delete(pool: &PgPool, gid: i64, id: i64) -> AppResult<()> {
     }
     Ok(())
 }
+
+/// Group that owns the transaction, if it exists. Callers must still verify
+/// membership before touching the transaction.
+pub async fn group_id_of(pool: &PgPool, id: i64) -> AppResult<Option<i64>> {
+    Ok(
+        sqlx::query_scalar("SELECT group_id FROM transactions WHERE id = $1")
+            .bind(id)
+            .fetch_optional(pool)
+            .await?,
+    )
+}

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Pencil, Plus, Trash2, X } from 'lucide-vue-next'
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
-import { withAlpha } from '@/features/reports/components/chartTheme'
+import { withAlpha } from '@/shared/lib/color'
 import { ApiError } from '@/shared/api/client'
 import type { Category } from '@/shared/api/types'
 import { splitCommaList } from '@/shared/lib/list'
@@ -65,9 +65,11 @@ function onEnter(e: KeyboardEvent) {
   void add()
 }
 
-function remove(keyword: string) {
+/** The removed chip's × button (and the disabled input) lose focus: land on the input. */
+async function remove(keyword: string) {
   if (pending.value) return
-  void saveKeywords(props.category.keywords.filter((k) => k !== keyword))
+  await saveKeywords(props.category.keywords.filter((k) => k !== keyword))
+  void nextTick(() => inputEl()?.focus())
 }
 </script>
 

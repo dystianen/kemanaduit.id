@@ -1,13 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import {
-  distinctColors,
-  unusedPaletteColor,
-  withAlpha,
-} from '@/features/reports/components/chartTheme'
+import { distinctColors, unusedPaletteColor, withAlpha } from '@/shared/lib/color'
 
 const root = document.documentElement.style
 
-describe('chartTheme', () => {
+describe('color', () => {
   afterEach(() => (root.cssText = ''))
 
   it('keeps distinct category colours and replaces duplicates with palette tokens', () => {

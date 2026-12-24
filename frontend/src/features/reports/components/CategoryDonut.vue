@@ -4,7 +4,8 @@ import { computed } from 'vue'
 import { Doughnut } from 'vue-chartjs'
 import type { CategoryTotal } from '@/shared/api/types'
 import { formatRupiah } from '@/shared/lib/format'
-import { token, tooltipTheme } from './chartTheme'
+import { token } from '@/shared/lib/color'
+import { tooltipTheme } from './chartTheme'
 
 ChartJS.register(ArcElement, Tooltip)
 

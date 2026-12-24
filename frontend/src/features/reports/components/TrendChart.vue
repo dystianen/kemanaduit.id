@@ -15,7 +15,8 @@ import { computed } from 'vue'
 import { Line } from 'vue-chartjs'
 import type { DailyTotal } from '@/shared/api/types'
 import { formatDate, formatRupiah } from '@/shared/lib/format'
-import { token, tooltipTheme, withAlpha } from './chartTheme'
+import { token, withAlpha } from '@/shared/lib/color'
+import { tooltipTheme } from './chartTheme'
 
 ChartJS.register(LineElement, PointElement, LinearScale, CategoryScale, Filler, Tooltip)
 

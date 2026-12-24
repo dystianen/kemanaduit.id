@@ -2,7 +2,7 @@
 import { CloudOff, Plus, Tags } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 import { useSessionStore } from '@/features/auth/store'
-import { unusedPaletteColor } from '@/features/reports/components/chartTheme'
+import { unusedPaletteColor } from '@/shared/lib/color'
 import { ApiError } from '@/shared/api/client'
 import type { Category, CategoryInput, TxKind } from '@/shared/api/types'
 import AppButton from '@/shared/ui/AppButton.vue'
@@ -132,7 +132,7 @@ const errorMessage = (e: unknown) =>
       </AppButton>
     </EmptyState>
 
-    <template v-else>
+    <template v-else-if="gid != null">
       <section
         v-for="s in sections"
         :key="s.kind"
@@ -157,7 +157,7 @@ const errorMessage = (e: unknown) =>
             v-for="c in s.items"
             :key="c.id"
             :category="c"
-            :gid="gid ?? 0"
+            :gid="gid"
             @edit="openEdit(c)"
             @delete="pendingDelete = c"
           />

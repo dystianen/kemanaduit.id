@@ -168,4 +168,52 @@ describe('CategoriesPage', () => {
     const dialog = document.body.querySelector('[role="dialog"]')
     expect(dialog?.textContent).toContain(DUP)
   })
+
+  it('disables the keyword input and chip × buttons while the PATCH is pending', async () => {
+    let resolvePatch: (r: Response) => void = () => {}
+    fetchMock.mockImplementation((_url, init) =>
+      init?.method === 'PATCH'
+        ? new Promise<Response>((resolve) => (resolvePatch = resolve))
+        : Promise.resolve(json(categories)),
+    )
+    await mountPage()
+    const food = card('Makanan & Minuman')
+    if (!food) throw new Error('missing card')
+    const input = await typeKeyword(food, 'ngopi')
+    const removeButtons = () =>
+      Array.from(food.querySelectorAll<HTMLButtonElement>('button[aria-label^="Hapus keyword"]'))
+
+    expect(input.disabled).toBe(true)
+    expect(removeButtons()).toHaveLength(2)
+    expect(removeButtons().every((b) => b.disabled)).toBe(true)
+
+    resolvePatch(json({ ...categories[0], keywords: ['kopi', 'makan', 'ngopi'] }))
+    await flushPromises()
+    expect(input.disabled).toBe(false)
+    expect(removeButtons().every((b) => !b.disabled)).toBe(true)
+  })
+
+  it('removing the last chip sends keywords [] and shows "Belum ada keyword."', async () => {
+    let current = categories
+    fetchMock.mockImplementation(async (_url, init) => {
+      if (init?.method === 'PATCH') {
+        current = categories.map((c) => (c.id === 3 ? { ...c, keywords: [] } : c))
+        return json(current[2])
+      }
+      return json(current)
+    })
+    await mountPage()
+    const salary = card('Gaji')
+    if (!salary) throw new Error('missing card')
+    salary.querySelector<HTMLButtonElement>('button[aria-label="Hapus keyword gaji"]')?.click()
+    await flushPromises()
+
+    const patch = requests().find((r) => r.method === 'PATCH')
+    expect(patch?.url).toBe('/api/groups/1/categories/3')
+    expect(patch?.body).toMatchObject({ keywords: [] })
+    const after = card('Gaji')
+    expect(after?.textContent).toContain('Belum ada keyword.')
+    // Focus returns to the keyword input once the removal finished.
+    expect(document.activeElement).toBe(after?.querySelector('[data-test="keyword-input"]'))
+  })
 })

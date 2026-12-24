@@ -41,12 +41,17 @@ function fallbackMessage(status: number): string {
 }
 
 /**
- * JSON request to `/api{path}` with the session cookie.
- * POST/PUT/PATCH always send a JSON body (`{}` when none) — the backend answers 415 otherwise.
+ * Sends `/api{path}` with the session cookie and turns a non-2xx answer into an `ApiError`
+ * (server `message` when the body is the JSON error format).
  */
-export async function api<T>(method: string, path: string, body?: unknown): Promise<T> {
+async function send(
+  method: string,
+  path: string,
+  body: unknown,
+  accept: string,
+): Promise<Response> {
   const m = method.toUpperCase()
-  const headers: Record<string, string> = { Accept: 'application/json' }
+  const headers: Record<string, string> = { Accept: accept }
   const init: RequestInit = { method: m, credentials: 'include', headers }
   if (BODY_METHODS.has(m)) {
     headers['Content-Type'] = 'application/json'
@@ -74,7 +79,15 @@ export async function api<T>(method: string, path: string, body?: unknown): Prom
     }
     throw new ApiError(res.status, code, message)
   }
+  return res
+}
 
+/**
+ * JSON request to `/api{path}` with the session cookie.
+ * POST/PUT/PATCH always send a JSON body (`{}` when none) — the backend answers 415 otherwise.
+ */
+export async function api<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const res = await send(method, path, body, 'application/json')
   if (res.status === 204) return undefined as T
   const text = await res.text()
   if (!text) return undefined as T
@@ -83,4 +96,16 @@ export async function api<T>(method: string, path: string, body?: unknown): Prom
   } catch {
     throw new ApiError(res.status, 'internal', 'Respons server tidak valid.')
   }
+}
+
+export interface BlobResponse {
+  blob: Blob
+  /** Raw `Content-Disposition` header, if any. */
+  disposition: string | null
+}
+
+/** GET a binary file (e.g. an export) from `/api{path}`; errors behave like `api()`. */
+export async function apiBlob(path: string, accept = '*/*'): Promise<BlobResponse> {
+  const res = await send('GET', path, undefined, `${accept}, application/json;q=0.5`)
+  return { blob: await res.blob(), disposition: res.headers.get('Content-Disposition') }
 }

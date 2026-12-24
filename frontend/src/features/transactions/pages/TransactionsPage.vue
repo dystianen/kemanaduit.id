@@ -1,5 +1,14 @@
 <script setup lang="ts">
-import { CloudOff, ListFilter, Plus, ReceiptText, Search, SearchX, X } from 'lucide-vue-next'
+import {
+  CloudOff,
+  FileSpreadsheet,
+  ListFilter,
+  Plus,
+  ReceiptText,
+  Search,
+  SearchX,
+  X,
+} from 'lucide-vue-next'
 import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useSessionStore } from '@/features/auth/store'
@@ -8,6 +17,7 @@ import { useMembers } from '@/features/groups/api'
 import { useWallets } from '@/features/wallets/api'
 import { ApiError } from '@/shared/api/client'
 import type { Tx } from '@/shared/api/types'
+import { todayInTimezone, toIsoDate } from '@/shared/lib/period'
 import AppButton from '@/shared/ui/AppButton.vue'
 import AppInput from '@/shared/ui/AppInput.vue'
 import ConfirmDialog from '@/shared/ui/ConfirmDialog.vue'
@@ -17,6 +27,7 @@ import Modal from '@/shared/ui/Modal.vue'
 import Skeleton from '@/shared/ui/Skeleton.vue'
 import { useToast } from '@/shared/ui/useToast'
 import { useDeleteTransaction, useTransactions } from '../api'
+import ExportXlsxModal from '../components/ExportXlsxModal.vue'
 import TxFilterFields from '../components/TxFilterFields.vue'
 import TxList from '../components/TxList.vue'
 import { useTxComposer } from '../composer'
@@ -87,6 +98,11 @@ function clearFilters() {
 }
 const sheetOpen = ref(false)
 
+// ---- Export ----------------------------------------------------------------------------------
+const exportOpen = ref(false)
+const startDay = computed(() => session.me?.period_start_day ?? 1)
+const today = computed(() => toIsoDate(todayInTimezone(session.me?.timezone ?? 'Asia/Jakarta')))
+
 // ---- List + infinite scroll ------------------------------------------------------------------
 const list = useTransactions(gid, () => ({ ...toApiFilter(filters.value), limit: PAGE_SIZE }))
 const items = computed(() => list.data.value?.pages.flatMap((p) => p.items) ?? [])
@@ -139,7 +155,11 @@ const errorMessage = (e: unknown) =>
   <div class="stagger flex flex-col gap-5">
     <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
       <p class="text-[15px] text-fg-muted">Riwayat semua pemasukan dan pengeluaran.</p>
-      <div class="hidden md:block">
+      <div class="hidden items-center gap-3 md:flex">
+        <AppButton variant="ghost" aria-haspopup="dialog" @click="exportOpen = true">
+          <FileSpreadsheet :size="20" :stroke-width="1.75" aria-hidden="true" />
+          Ekspor Excel
+        </AppButton>
         <AppButton variant="accent" aria-haspopup="dialog" @click="composer.openNew()">
           <Plus :size="20" :stroke-width="1.75" aria-hidden="true" />
           Tambah Transaksi
@@ -168,7 +188,17 @@ const errorMessage = (e: unknown) =>
             </template>
           </AppInput>
         </div>
-        <div class="md:hidden">
+        <div class="flex gap-2 md:hidden">
+          <button
+            type="button"
+            class="glass grid size-12 shrink-0 place-items-center rounded-full text-fg transition-colors hover:border-fg/20 hover:bg-glass-strong"
+            aria-haspopup="dialog"
+            aria-label="Ekspor Excel"
+            title="Ekspor Excel"
+            @click="exportOpen = true"
+          >
+            <FileSpreadsheet :size="18" :stroke-width="1.75" aria-hidden="true" />
+          </button>
           <AppButton
             variant="ghost"
             aria-haspopup="dialog"
@@ -290,6 +320,20 @@ const errorMessage = (e: unknown) =>
         <AppButton variant="primary" @click="sheetOpen = false">Tampilkan hasil</AppButton>
       </template>
     </Modal>
+
+    <ExportXlsxModal
+      :open="exportOpen"
+      :gid="gid"
+      :filters="filters"
+      :today="today"
+      :start-day="startDay"
+      :categories="categories.data.value ?? []"
+      :wallets="wallets.data.value ?? []"
+      :members="shared ? (members.data.value ?? []) : []"
+      :count="list.data.value ? items.length : null"
+      :count-is-lower-bound="list.hasNextPage.value"
+      @close="exportOpen = false"
+    />
 
     <ConfirmDialog
       :open="pendingDelete != null"

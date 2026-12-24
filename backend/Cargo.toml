@@ -24,6 +24,7 @@ hmac = "0.13.0"
 rand = "0.10.5"
 regex = "1.13.2"
 reqwest = { version = "0.13.5", default-features = false, features = ["json", "rustls"] }
+rust_xlsxwriter = "0.107.0"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1.0.157"
 sha2 = "0.11.3"
@@ -33,5 +34,6 @@ tracing = "0.1.45"
 tracing-subscriber = { version = "0.3.24", features = ["env-filter"] }
 
 [dev-dependencies]
+calamine = "0.40.0"
 http-body-util = "0.1.5"
 tower = { version = "0.5.3", features = ["util"] }

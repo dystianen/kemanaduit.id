@@ -78,6 +78,16 @@ pub async fn require_member(pool: &PgPool, group_id: i64, user_id: i64) -> AppRe
     parse_role(&role.ok_or(AppError::NotFound)?)
 }
 
+/// Whether the group is a Personal group (single member). NotFound if missing.
+pub async fn is_personal(pool: &PgPool, group_id: i64) -> AppResult<bool> {
+    Ok(
+        sqlx::query_scalar("SELECT is_personal FROM groups WHERE id = $1")
+            .bind(group_id)
+            .fetch_one(pool)
+            .await?,
+    )
+}
+
 /// NotFound kalau bukan anggota, Forbidden kalau hanya member.
 pub async fn require_owner(pool: &PgPool, group_id: i64, user_id: i64) -> AppResult<()> {
     match require_member(pool, group_id, user_id).await? {

@@ -331,11 +331,9 @@ fn escape_like(s: &str) -> String {
     out
 }
 
-pub async fn list(pool: &PgPool, crypto: &Crypto, gid: i64, f: &TxFilter) -> AppResult<TxPage> {
-    let limit = f.limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT);
-    let cursor = f.cursor.as_deref().map(parse_cursor).transpose()?;
-
-    let mut qb: QueryBuilder<Postgres> = QueryBuilder::new(SELECT);
+/// Appends `WHERE` + every filter condition of `f` (all but the cursor/limit).
+/// Shared by [`list`] and [`list_for_export`] so both see exactly the same rows.
+fn push_filters(qb: &mut QueryBuilder<'_, Postgres>, gid: i64, f: &TxFilter) {
     qb.push(" WHERE t.group_id = ").push_bind(gid);
     if let Some(k) = f.kind {
         qb.push(" AND t.kind = ").push_bind(k.as_str());
@@ -363,6 +361,16 @@ pub async fn list(pool: &PgPool, crypto: &Crypto, gid: i64, f: &TxFilter) -> App
             .push_bind(pat)
             .push(")");
     }
+}
+
+const ORDER: &str = " ORDER BY t.occurred_on DESC, t.id DESC LIMIT ";
+
+pub async fn list(pool: &PgPool, crypto: &Crypto, gid: i64, f: &TxFilter) -> AppResult<TxPage> {
+    let limit = f.limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT);
+    let cursor = f.cursor.as_deref().map(parse_cursor).transpose()?;
+
+    let mut qb: QueryBuilder<Postgres> = QueryBuilder::new(SELECT);
+    push_filters(&mut qb, gid, f);
     if let Some((date, id)) = cursor {
         qb.push(" AND (t.occurred_on, t.id) < (")
             .push_bind(date)
@@ -370,8 +378,7 @@ pub async fn list(pool: &PgPool, crypto: &Crypto, gid: i64, f: &TxFilter) -> App
             .push_bind(id)
             .push(")");
     }
-    qb.push(" ORDER BY t.occurred_on DESC, t.id DESC LIMIT ")
-        .push_bind(limit + 1);
+    qb.push(ORDER).push_bind(limit + 1);
 
     let rows: Vec<TxRow> = qb.build_query_as().fetch_all(pool).await?;
     let mut items = rows
@@ -385,6 +392,22 @@ pub async fn list(pool: &PgPool, crypto: &Crypto, gid: i64, f: &TxFilter) -> App
         None
     };
     Ok(TxPage { items, next_cursor })
+}
+
+/// Up to `max` rows matching `f` (cursor/limit ignored), newest first, same
+/// order as [`list`]. Callers pass `max + 1` to detect truncation.
+pub async fn list_for_export(
+    pool: &PgPool,
+    crypto: &Crypto,
+    gid: i64,
+    f: &TxFilter,
+    max: i64,
+) -> AppResult<Vec<TxView>> {
+    let mut qb: QueryBuilder<Postgres> = QueryBuilder::new(SELECT);
+    push_filters(&mut qb, gid, f);
+    qb.push(ORDER).push_bind(max.max(1));
+    let rows: Vec<TxRow> = qb.build_query_as().fetch_all(pool).await?;
+    rows.into_iter().map(|r| r.into_view(crypto)).collect()
 }
 
 pub async fn update(

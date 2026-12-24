@@ -154,6 +154,32 @@ impl TestApp {
         (status, headers, value)
     }
 
+    /// GET returning the raw body bytes (for binary downloads).
+    pub async fn get_bytes(&self, path: &str, cookie: &str) -> (StatusCode, HeaderMap, Vec<u8>) {
+        let req = Request::builder()
+            .method(Method::GET)
+            .uri(path)
+            .header(header::COOKIE, cookie)
+            .body(Body::empty())
+            .expect("build request");
+        let resp = self
+            .router
+            .clone()
+            .oneshot(req)
+            .await
+            .expect("router is infallible");
+        let status = resp.status();
+        let headers = resp.headers().clone();
+        let bytes = resp
+            .into_body()
+            .collect()
+            .await
+            .expect("read body")
+            .to_bytes()
+            .to_vec();
+        (status, headers, bytes)
+    }
+
     /// Creates (or finds) a user and a session. Returns the user and the
     /// `Cookie` header value `ct_session=<token>`.
     pub async fn login(&self, telegram_id: i64, name: &str) -> (User, String) {

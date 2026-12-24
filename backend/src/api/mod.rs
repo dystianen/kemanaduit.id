@@ -58,6 +58,10 @@ pub fn router(dev_login: bool) -> Router<AppState> {
             get(transactions::list).post(transactions::create),
         )
         .route(
+            "/groups/{gid}/transactions/export",
+            get(transactions::export),
+        )
+        .route(
             "/groups/{gid}/transactions/{id}",
             get(transactions::get)
                 .patch(transactions::update)

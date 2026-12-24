@@ -1,6 +1,7 @@
 use axum::{
     extract::{Path, State},
-    http::StatusCode,
+    http::{header, StatusCode},
+    response::IntoResponse,
     Json,
 };
 use chrono::{NaiveDate, Utc};
@@ -9,11 +10,13 @@ use serde::Deserialize;
 use super::extract::{ApiJson, ApiQuery, CurrentUser};
 use crate::{
     domain::{
-        groups, period,
+        categories, groups, period,
         transactions::{self, NewTx, TxFilter, TxPage, TxPatch, TxView},
         types::{Source, TxKind},
+        wallets,
     },
-    error::AppResult,
+    error::{AppError, AppResult},
+    export::{self, xlsx, ActiveFilters, ExportOptions, ExportSummary},
     state::AppState,
 };
 
@@ -95,4 +98,93 @@ pub async fn delete(
     groups::require_member(&state.pool, gid, cu.user.id).await?;
     transactions::delete(&state.pool, gid, id).await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// Name for a filter id; an id outside the group (no rows can match) is shown as such.
+fn label_or_unknown<T>(r: AppResult<T>, name: impl FnOnce(T) -> String) -> AppResult<String> {
+    match r {
+        Ok(v) => Ok(name(v)),
+        Err(AppError::NotFound) => Ok("(tidak dikenal)".to_string()),
+        Err(e) => Err(e),
+    }
+}
+
+/// `GET /groups/{gid}/transactions/export`: the filtered list as an .xlsx file.
+/// Row contents are never logged.
+pub async fn export(
+    State(state): State<AppState>,
+    cu: CurrentUser,
+    Path(gid): Path<i64>,
+    ApiQuery(filter): ApiQuery<TxFilter>,
+) -> AppResult<impl IntoResponse> {
+    groups::require_member(&state.pool, gid, cu.user.id).await?;
+    if let (Some(from), Some(to)) = (filter.from, filter.to) {
+        if from > to {
+            return Err(AppError::Validation(
+                "Tanggal awal tidak boleh setelah tanggal akhir.".into(),
+            ));
+        }
+    }
+    let shared = !groups::is_personal(&state.pool, gid).await?;
+
+    let mut active = ActiveFilters {
+        kind: filter.kind,
+        q: filter.q.clone(),
+        ..Default::default()
+    };
+    if let Some(id) = filter.category_id {
+        let r = categories::get(&state.pool, gid, id).await;
+        active.category = Some(label_or_unknown(r, |c| c.name)?);
+    }
+    if let Some(id) = filter.wallet_id {
+        let r = wallets::get(&state.pool, gid, id).await;
+        active.wallet = Some(label_or_unknown(r, |w| w.name)?);
+    }
+    if let Some(uid) = filter.created_by {
+        let members = groups::list_members(&state.pool, &state.crypto, gid).await?;
+        let found = members.into_iter().find(|m| m.user_id == uid);
+        active.created_by = Some(label_or_unknown(found.ok_or(AppError::NotFound), |m| {
+            m.display_name
+        })?);
+    }
+
+    let mut txs = transactions::list_for_export(
+        &state.pool,
+        &state.crypto,
+        gid,
+        &filter,
+        export::MAX_ROWS as i64 + 1,
+    )
+    .await?;
+    let truncated = txs.len() > export::MAX_ROWS;
+    txs.truncate(export::MAX_ROWS);
+
+    let opts = ExportOptions {
+        shared,
+        truncated,
+        from: filter.from,
+        to: filter.to,
+        filters: export::describe_filters(&active),
+        generated_at: (state.clock)(),
+        timezone: cu.user.timezone.clone(),
+    };
+    let bytes = tokio::task::spawn_blocking(move || {
+        let summary = ExportSummary::from_rows(&txs);
+        xlsx::build_workbook(&txs, &summary, &opts)
+    })
+    .await
+    .map_err(|e| AppError::Internal(anyhow::anyhow!("export task failed: {e}")))??;
+
+    let disposition = format!(
+        "attachment; filename=\"{}\"",
+        export::filename(filter.from, filter.to)
+    );
+    Ok((
+        [
+            (header::CONTENT_TYPE, export::CONTENT_TYPE.to_string()),
+            (header::CONTENT_DISPOSITION, disposition),
+            (header::CACHE_CONTROL, "no-store".to_string()),
+        ],
+        bytes,
+    ))
 }

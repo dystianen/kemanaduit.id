@@ -93,25 +93,16 @@ async function logout() {
 </template>
 
 <style>
-/* Route transition (global: it targets the routed page's root element). */
+/*
+ * Route transition (global: it targets the routed page's root element).
+ * Transform only, on purpose: opacity, filter or clip-path on an ancestor make browsers drop
+ * the glass cards' backdrop blur for the duration of the animation, so the cards flashed
+ * see-through and then snapped to frosted. A short rise keeps the glass intact throughout.
+ */
 .page-enter-active {
-  transition:
-    opacity var(--duration-page) var(--ease-out),
-    transform var(--duration-page) var(--ease-out),
-    filter var(--duration-page) var(--ease-out);
-}
-.page-leave-active {
-  transition:
-    opacity var(--duration-fast) var(--ease-out),
-    transform var(--duration-fast) var(--ease-out);
+  transition: transform var(--duration-page) var(--ease-out);
 }
 .page-enter-from {
-  opacity: 0;
-  transform: translateY(8px);
-  filter: blur(4px);
-}
-.page-leave-to {
-  opacity: 0;
-  transform: translateY(-4px);
+  transform: translateY(10px);
 }
 </style>

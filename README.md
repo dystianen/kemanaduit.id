@@ -150,6 +150,13 @@ Halaman **Rutin** (atau `/rutin netflix 54rb tgl 15`, `/rutin futsal 50rb tiap s
 - Tagihan rutin yang belum lewat ikut dihitung di "Boleh beli nggak?" (dan tidak dihitung dua kali di rata-rata harian).
 - Scheduler tetap jalan walau `TELEGRAM_MODE=off`; hanya notifikasinya yang tidak terkirim.
 
+## Impor mutasi bank
+
+Di halaman **Transaksi** → **Impor mutasi**:
+- **CSV** dari internet banking (KlikBCA, Livin', BRImo, BNI, dll.) diurai di browser; kolom tanggal/keterangan/nominal (atau debit/kredit, penanda DB/CR) ditebak otomatis, dan bisa dipilih manual kalau gagal.
+- **PDF e-statement atau screenshot riwayat** dibaca Gemini (butuh `GEMINI_API_KEY`, memakai kuota scan harian).
+- Pratinjau: kategori ditebak dari kata kunci, baris dengan tanggal+jenis+nominal yang sama dengan transaksi yang sudah ada ditandai *mungkin duplikat* dan tidak dicentang. Semua baris divalidasi dulu; kalau ada yang salah tidak ada yang tersimpan.
+
 ## Tag grup di bot
 
 Tambahkan `#namagrup` di pesan untuk mencatat ke grup lain tanpa pindah grup aktif: `bakso 20rb #keluarga`, `/hari #keluarga`. `#pribadi` = grup Personal. Pesan berisi tag saja (`#keluarga`) memindah grup aktif.

@@ -762,5 +762,38 @@
       "amountInvalid": "The amount must be more than 0.",
       "dateRequired": "Pick the due date."
     }
+  },
+  "import": {
+    "open": "Import statement",
+    "title": "Import bank statement",
+    "desc": "Bring in your internet banking or e-wallet history in one go.",
+    "pick": "Choose a statement file",
+    "reading": "Reading the statement… (up to a minute)",
+    "pickHint": "CSV, PDF e-statement or a screenshot of the history",
+    "pickHintCsv": "A CSV file from internet banking",
+    "tipCsv": "CSV: download the history from your internet banking. Columns are detected automatically.",
+    "tipPdf": "PDFs and screenshots are read by AI and use the daily receipt-scan quota.",
+    "csvOnly": "Only CSV files can be imported right now.",
+    "tooBig": "The file can be at most 10 MB.",
+    "noRows": "No transaction rows could be read.",
+    "mapDesc": "Couldn't detect the columns. Pick the date, description and amount (or debit/credit) columns.",
+    "column": "Column {n}",
+    "col": {
+      "date": "Date",
+      "description": "Description",
+      "amount": "Amount (±)",
+      "debit": "Debit / out",
+      "credit": "Credit / in",
+      "none": "— none —"
+    },
+    "next": "Next",
+    "back": "Back",
+    "wallet": "Add to wallet",
+    "dupesNote": "{n} row looks like a transaction you already have (same date & amount), so it's unticked. | {n} rows look like transactions you already have (same date & amount), so they're unticked.",
+    "selectAll": "Select all",
+    "summary": "{n} selected: | {n} selected:",
+    "maybeDupe": "possible duplicate",
+    "commit": "Import {n} transaction | Import {n} transactions",
+    "done": "{n} transaction imported | {n} transactions imported"
   }
 }

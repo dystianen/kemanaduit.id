@@ -221,6 +221,12 @@ pub fn category_in(text: &str, cats: &[CategoryRef]) -> Option<i64> {
     }
 }
 
+/// Best category of the given kind whose keywords appear in `text`.
+pub fn category_for(text: &str, kind: TxKind, cats: &[CategoryRef]) -> Option<i64> {
+    let of_kind: Vec<CategoryRef> = cats.iter().filter(|c| c.kind == kind).cloned().collect();
+    match_category(&tokenize(text), &of_kind, false).map(|(id, _)| id)
+}
+
 pub fn learnable_keyword(note: &str, ctx: &ParseContext) -> Option<String> {
     let wallet_tokens: Vec<String> = ctx
         .wallets

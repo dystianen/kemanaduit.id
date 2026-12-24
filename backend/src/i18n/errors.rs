@@ -53,6 +53,9 @@ pub enum Msg {
     GoalSameWallet,
     WalletUsedBySavings,
     RecurringNote,
+    ImportTooMany,
+    ImportFile,
+    ImportFailed,
     RecurringRemind,
     PersonLength,
     DebtAmount,
@@ -235,6 +238,18 @@ impl Msg {
             Msg::GoalSameWallet => (
                 "Pilih kantong lain sebagai asal/tujuan, bukan kantong tabungannya sendiri.",
                 "Pick another wallet to move money from or to, not the savings wallet itself.",
+            ),
+            Msg::ImportTooMany => (
+                "Maksimal 1.000 baris sekali impor. Pecah filenya per bulan.",
+                "At most 1,000 rows per import. Split the file by month.",
+            ),
+            Msg::ImportFile => (
+                "Kirim PDF atau gambar mutasi (maks. 10 MB).",
+                "Send a statement PDF or image (max 10 MB).",
+            ),
+            Msg::ImportFailed => (
+                "Mutasi belum bisa dibaca. Coba lagi, atau pakai file CSV dari internet banking.",
+                "Couldn't read the statement. Try again, or use a CSV from internet banking.",
             ),
             Msg::RecurringNote => (
                 "Isi nama transaksi rutin (1–200 karakter), mis. Netflix.",

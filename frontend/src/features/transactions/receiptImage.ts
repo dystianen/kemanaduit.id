@@ -24,7 +24,7 @@ export async function prepareReceiptImage(file: File): Promise<{ image: string; 
   return { image: await toBase64(file), mime: file.type || 'image/jpeg' }
 }
 
-async function toBase64(blob: Blob): Promise<string> {
+export async function toBase64(blob: Blob): Promise<string> {
   const url = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader()
     reader.onload = () => resolve(String(reader.result))

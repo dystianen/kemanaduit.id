@@ -389,3 +389,14 @@ export interface RecurringInput {
   remind_before: number
   active: boolean
 }
+
+/** A previewed statement row (see the import flow). */
+export interface ImportRow {
+  occurred_on: string
+  note: string
+  amount: number
+  kind: TxKind
+  category_id: number | null
+  /** Same date, kind and amount already recorded. */
+  duplicate: boolean
+}

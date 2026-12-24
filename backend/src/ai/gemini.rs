@@ -9,7 +9,7 @@ use chrono::NaiveDate;
 use serde::Deserialize;
 use serde_json::{json, Value};
 
-use super::{ReceiptDraft, ReceiptReader};
+use super::{ReceiptDraft, ReceiptReader, StatementRow};
 use crate::config::ApiKey;
 
 const BASE: &str = "https://generativelanguage.googleapis.com/v1beta";
@@ -113,26 +113,118 @@ pub fn parse_answer(text: &str, categories: &[String]) -> anyhow::Result<Receipt
     })
 }
 
-#[async_trait]
-impl ReceiptReader for GeminiReader {
-    async fn read(
+fn statement_prompt(today: NaiveDate) -> String {
+    format!(
+        "You read Indonesian bank statements (rekening koran / mutasi rekening), credit card \
+statements and e-wallet transaction histories (PDF or screenshots).\n\
+Return JSON only: every transaction row, in the order printed.\n\
+- date: YYYY-MM-DD. If rows print no year, use the statement period's year; if there is none, \
+the most recent date not after {today}.\n\
+- description: the row's description/remark, as printed, max 120 chars.\n\
+- amount: rupiah as a positive integer without separators. Indonesian documents use '.' for \
+thousands ('Rp 25.500' is 25500); English-style statements use ',' ('25,500.00' is 25500).\n\
+- direction: 'out' for money leaving the account (debit, DB, '-', pembayaran, transfer keluar, \
+tarik tunai), 'in' for money coming in (credit, CR, '+', transfer masuk, gaji, refund).\n\
+Skip opening/closing balance, totals, interest summaries and header rows. \
+Return an empty list if the file is not a statement or history."
+    )
+}
+
+fn statement_schema() -> Value {
+    json!({
+        "type": "OBJECT",
+        "properties": {
+            "rows": {
+                "type": "ARRAY",
+                "items": {
+                    "type": "OBJECT",
+                    "properties": {
+                        "date": {"type": "STRING"},
+                        "description": {"type": "STRING"},
+                        "amount": {"type": "INTEGER"},
+                        "direction": {"type": "STRING", "enum": ["in", "out"]}
+                    },
+                    "required": ["date", "description", "amount", "direction"]
+                }
+            }
+        },
+        "required": ["rows"]
+    })
+}
+
+#[derive(Deserialize)]
+struct RawStatement {
+    rows: Vec<RawRow>,
+}
+
+#[derive(Deserialize)]
+struct RawRow {
+    date: String,
+    description: String,
+    amount: Value,
+    direction: String,
+}
+
+/// Turns the model's statement JSON into rows, dropping unreadable ones.
+pub fn parse_statement(text: &str) -> anyhow::Result<Vec<StatementRow>> {
+    let raw: RawStatement =
+        serde_json::from_str(text.trim()).context("gemini answer is not the JSON asked for")?;
+    Ok(raw
+        .rows
+        .into_iter()
+        .filter_map(|r| {
+            let date = NaiveDate::parse_from_str(r.date.trim(), "%Y-%m-%d").ok()?;
+            let amount = match r.amount {
+                Value::Number(n) => n.as_i64(),
+                Value::String(s) => s
+                    .chars()
+                    .filter(char::is_ascii_digit)
+                    .collect::<String>()
+                    .parse()
+                    .ok(),
+                _ => None,
+            }?
+            .abs();
+            if amount == 0 || amount > crate::domain::transactions::MAX_AMOUNT {
+                return None;
+            }
+            let description: String = r.description.trim().chars().take(200).collect();
+            let signed = if r.direction.trim().eq_ignore_ascii_case("in") {
+                amount
+            } else {
+                -amount
+            };
+            Some(StatementRow {
+                date,
+                description,
+                amount: signed,
+            })
+        })
+        .collect())
+}
+
+impl GeminiReader {
+    /// One `generateContent` call; returns the answer text.
+    async fn generate(
         &self,
-        image: &[u8],
+        file: &[u8],
         mime: &str,
-        categories: &[String],
-    ) -> anyhow::Result<ReceiptDraft> {
+        prompt: String,
+        schema: Value,
+        timeout: Duration,
+    ) -> anyhow::Result<String> {
         let body = json!({
             "contents": [{
                 "role": "user",
                 "parts": [
-                    {"inline_data": {"mime_type": mime, "data": STANDARD.encode(image)}},
-                    {"text": prompt(categories)}
+                    {"inline_data": {"mime_type": mime, "data": STANDARD.encode(file)}},
+                    {"text": prompt}
                 ]
             }],
             "generationConfig": {
                 "temperature": 0,
                 "responseMimeType": "application/json",
-                "responseSchema": schema()
+                "responseSchema": schema
             }
         });
         let resp = self
@@ -142,7 +234,7 @@ impl ReceiptReader for GeminiReader {
                 self.base, self.model
             ))
             .header("x-goog-api-key", self.key.expose())
-            .timeout(Duration::from_secs(45))
+            .timeout(timeout)
             .json(&body)
             .send()
             .await
@@ -165,7 +257,46 @@ impl ReceiptReader for GeminiReader {
             .pointer("/candidates/0/content/parts/0/text")
             .and_then(Value::as_str)
             .ok_or_else(|| anyhow!("gemini returned no text"))?;
-        parse_answer(text, categories)
+        Ok(text.to_string())
+    }
+}
+
+#[async_trait]
+impl ReceiptReader for GeminiReader {
+    async fn read(
+        &self,
+        image: &[u8],
+        mime: &str,
+        categories: &[String],
+    ) -> anyhow::Result<ReceiptDraft> {
+        let text = self
+            .generate(
+                image,
+                mime,
+                prompt(categories),
+                schema(),
+                Duration::from_secs(45),
+            )
+            .await?;
+        parse_answer(&text, categories)
+    }
+
+    async fn read_statement(
+        &self,
+        file: &[u8],
+        mime: &str,
+        today: NaiveDate,
+    ) -> anyhow::Result<Vec<StatementRow>> {
+        let text = self
+            .generate(
+                file,
+                mime,
+                statement_prompt(today),
+                statement_schema(),
+                Duration::from_secs(120),
+            )
+            .await?;
+        parse_statement(&text)
     }
 }
 
@@ -201,6 +332,23 @@ mod tests {
         assert_eq!(d.date, None);
         assert_eq!(d.category, None);
         assert_eq!(d.merchant, None);
+    }
+
+    #[test]
+    fn parses_statement_rows() {
+        let rows = parse_statement(
+            r#"{"rows":[
+              {"date":"2026-12-24","description":" QRIS KOPI ","amount":25000,"direction":"out"},
+              {"date":"2026-12-25","description":"GAJI","amount":"8.000.000","direction":"in"},
+              {"date":"24/12","description":"x","amount":1,"direction":"out"},
+              {"date":"2026-12-25","description":"zero","amount":0,"direction":"in"}
+            ]}"#,
+        )
+        .unwrap();
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0].amount, -25_000);
+        assert_eq!(rows[0].description, "QRIS KOPI");
+        assert_eq!(rows[1].amount, 8_000_000);
     }
 
     #[test]

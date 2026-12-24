@@ -762,5 +762,38 @@
       "amountInvalid": "Nominal harus lebih dari 0.",
       "dateRequired": "Pilih tanggal jatuh tempo."
     }
+  },
+  "import": {
+    "open": "Impor mutasi",
+    "title": "Impor mutasi bank",
+    "desc": "Masukkan riwayat dari internet banking atau e-wallet sekaligus.",
+    "pick": "Pilih file mutasi",
+    "reading": "Membaca mutasi… (bisa sampai 1 menit)",
+    "pickHint": "CSV, PDF e-statement, atau screenshot riwayat",
+    "pickHintCsv": "File CSV dari internet banking",
+    "tipCsv": "CSV: unduh mutasi dari KlikBCA, Livin', BRImo, BNI, dll. Kolom dibaca otomatis.",
+    "tipPdf": "PDF/screenshot dibaca AI dan memakai kuota scan struk harian.",
+    "csvOnly": "Saat ini hanya file CSV yang bisa diimpor.",
+    "tooBig": "File maksimal 10 MB.",
+    "noRows": "Tidak ada baris transaksi yang terbaca.",
+    "mapDesc": "Kolomnya belum bisa ditebak. Pilih kolom tanggal, keterangan, dan nominal (atau debit/kredit).",
+    "column": "Kolom {n}",
+    "col": {
+      "date": "Tanggal",
+      "description": "Keterangan",
+      "amount": "Nominal (±)",
+      "debit": "Debit / keluar",
+      "credit": "Kredit / masuk",
+      "none": "— tidak ada —"
+    },
+    "next": "Lanjut",
+    "back": "Kembali",
+    "wallet": "Masukkan ke kantong",
+    "dupesNote": "{n} baris mirip transaksi yang sudah ada (tanggal & nominal sama), jadi tidak dicentang. | {n} baris mirip transaksi yang sudah ada (tanggal & nominal sama), jadi tidak dicentang.",
+    "selectAll": "Pilih semua",
+    "summary": "{n} dipilih: | {n} dipilih:",
+    "maybeDupe": "mungkin duplikat",
+    "commit": "Impor {n} transaksi | Impor {n} transaksi",
+    "done": "{n} transaksi diimpor | {n} transaksi diimpor"
   }
 }

@@ -12,6 +12,7 @@ pub mod debts;
 pub mod extract;
 pub mod goals;
 pub mod groups;
+pub mod imports;
 pub mod me;
 pub mod receipts;
 pub mod recurring;
@@ -113,6 +114,19 @@ pub fn router(dev_login: bool) -> Router<AppState> {
             patch(debts::update).delete(debts::delete),
         )
         .route("/groups/{gid}/debts/{id}/payments", post(debts::pay))
+        .route(
+            "/groups/{gid}/import",
+            post(imports::commit).layer(DefaultBodyLimit::max(4 * 1024 * 1024)),
+        )
+        .route(
+            "/groups/{gid}/import/prepare",
+            post(imports::prepare).layer(DefaultBodyLimit::max(4 * 1024 * 1024)),
+        )
+        .route(
+            "/groups/{gid}/import/scan",
+            // Base64 of a file up to 10 MB.
+            post(imports::scan).layer(DefaultBodyLimit::max(15 * 1024 * 1024)),
+        )
         .route(
             "/groups/{gid}/recurring",
             get(recurring::list).post(recurring::create),

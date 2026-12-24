@@ -3,6 +3,7 @@ import { useI18n } from 'vue-i18n'
 import {
   CloudOff,
   FileSpreadsheet,
+  FileUp,
   ListFilter,
   Plus,
   ReceiptText,
@@ -12,6 +13,7 @@ import {
 } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useAppConfig } from '@/features/auth/api'
 import { useSessionStore } from '@/features/auth/store'
 import { useCategories } from '@/features/categories/api'
 import { useMembers } from '@/features/groups/api'
@@ -29,6 +31,7 @@ import Skeleton from '@/shared/ui/Skeleton.vue'
 import { useToast } from '@/shared/ui/useToast'
 import { useDeleteTransaction, useTransactions } from '../api'
 import ExportXlsxModal from '../components/ExportXlsxModal.vue'
+import ImportModal from '../components/ImportModal.vue'
 import TxFilterFields from '../components/TxFilterFields.vue'
 import TxList from '../components/TxList.vue'
 import { useTxComposer } from '../composer'
@@ -100,8 +103,10 @@ function clearFilters() {
 }
 const sheetOpen = ref(false)
 
-// ---- Export ----------------------------------------------------------------------------------
+// ---- Export / import -------------------------------------------------------------------------
 const exportOpen = ref(false)
+const importOpen = ref(false)
+const config = useAppConfig()
 const startDay = computed(() => session.me?.period_start_day ?? 1)
 const today = computed(() => toIsoDate(todayInTimezone(session.me?.timezone ?? 'Asia/Jakarta')))
 
@@ -158,6 +163,15 @@ const errorMessage = (e: unknown) =>
     <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
       <p class="text-[15px] text-fg-muted">{{ t('transactions.intro') }}</p>
       <div class="hidden items-center gap-3 md:flex">
+        <AppButton
+          variant="ghost"
+          aria-haspopup="dialog"
+          data-test="import-open"
+          @click="importOpen = true"
+        >
+          <FileUp :size="20" :stroke-width="1.75" aria-hidden="true" />
+          {{ t('import.open') }}
+        </AppButton>
         <AppButton variant="ghost" aria-haspopup="dialog" @click="exportOpen = true">
           <FileSpreadsheet :size="20" :stroke-width="1.75" aria-hidden="true" />
           {{ t('transactions.export') }}
@@ -191,6 +205,16 @@ const errorMessage = (e: unknown) =>
           </AppInput>
         </div>
         <div class="flex gap-2 md:hidden">
+          <button
+            type="button"
+            class="glass grid size-12 shrink-0 place-items-center rounded-full text-fg transition-colors hover:border-fg/20 hover:bg-glass-strong"
+            aria-haspopup="dialog"
+            :aria-label="t('import.open')"
+            :title="t('import.open')"
+            @click="importOpen = true"
+          >
+            <FileUp :size="18" :stroke-width="1.75" aria-hidden="true" />
+          </button>
           <button
             type="button"
             class="glass grid size-12 shrink-0 place-items-center rounded-full text-fg transition-colors hover:border-fg/20 hover:bg-glass-strong"
@@ -329,6 +353,16 @@ const errorMessage = (e: unknown) =>
         }}</AppButton>
       </template>
     </Modal>
+
+    <ImportModal
+      :open="importOpen"
+      :gid="gid"
+      :categories="categories.data.value ?? []"
+      :wallets="wallets.data.value ?? []"
+      :today="today"
+      :scan-enabled="config.data.value?.receipt_scan === true"
+      @close="importOpen = false"
+    />
 
     <ExportXlsxModal
       :open="exportOpen"

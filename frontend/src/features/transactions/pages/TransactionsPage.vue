@@ -278,12 +278,7 @@ const errorMessage = (e: unknown) =>
     </EmptyState>
 
     <template v-else>
-      <TxList
-        :items="items"
-        :class="list.isFetching.value && !list.isFetchingNextPage.value ? 'opacity-60' : ''"
-        @edit="composer.openEdit"
-        @delete="pendingDelete = $event"
-      />
+      <TxList :items="items" @edit="composer.openEdit" @delete="pendingDelete = $event" />
       <div ref="sentinel" class="flex justify-center">
         <AppButton
           v-if="list.hasNextPage.value"

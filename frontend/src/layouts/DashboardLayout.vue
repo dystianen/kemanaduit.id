@@ -14,6 +14,7 @@ import AppBackground from './AppBackground.vue'
 import BottomNav from './BottomNav.vue'
 import PublicLayout from './PublicLayout.vue'
 import PullIndicator from './PullIndicator.vue'
+import FetchBar from './FetchBar.vue'
 import SidebarRail from './SidebarRail.vue'
 import TopBar from './TopBar.vue'
 
@@ -76,6 +77,7 @@ async function logout() {
       backdrop) along with them; with the document never scrolling, the toolbars stay put and
       the backdrop stays still.
     -->
+    <FetchBar />
     <PullIndicator
       :distance="pull.distance.value"
       :refreshing="pull.refreshing.value"

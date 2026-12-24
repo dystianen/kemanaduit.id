@@ -23,7 +23,10 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-bg" aria-hidden="true">
+  <div
+    class="backdrop pointer-events-none fixed inset-x-0 top-0 -z-10 overflow-hidden bg-bg"
+    aria-hidden="true"
+  >
     <div
       class="photo"
       :class="{ 'photo-ready': src }"
@@ -35,6 +38,16 @@ onMounted(() => {
 </template>
 
 <style scoped>
+/*
+ * Sized to the *large* viewport, not the visible one: mobile browsers resize the visible
+ * viewport while the address bar slides in and out on scroll, and an `inset: 0` layer would
+ * re-scale the cover photo on every scroll, so it looked like the background moved.
+ */
+.backdrop {
+  height: 100vh;
+  height: 100lvh;
+}
+
 .photo {
   position: absolute;
   inset: -2%;
@@ -81,6 +94,14 @@ onMounted(() => {
   }
   to {
     transform: scale(1.04);
+  }
+}
+
+/* No ambient push-in on phones: it reads as the page moving while scrolling. */
+@media (max-width: 900px), (pointer: coarse) {
+  .photo {
+    animation: none;
+    will-change: auto;
   }
 }
 

@@ -150,7 +150,7 @@ const errorMessage = (e: unknown) =>
 </script>
 
 <template>
-  <div class="flex flex-col gap-5">
+  <div class="stagger flex flex-col gap-5">
     <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
       <p class="max-w-xl text-[15px] text-fg-muted">
         Catat keuangan bersama keluarga atau teman. Semua anggota bisa melihat dan mencatat
@@ -248,10 +248,7 @@ const errorMessage = (e: unknown) =>
         data-test="group-detail"
       >
         <GlassCard as="div" strong padding="none" class="relative overflow-hidden p-5 md:p-6">
-          <div
-            class="pointer-events-none absolute -top-24 -right-16 size-64 rounded-full bg-accent/20 blur-3xl"
-            aria-hidden="true"
-          />
+          <div class="hero-glow" aria-hidden="true" />
           <div class="relative flex flex-wrap items-start justify-between gap-3">
             <div class="min-w-0">
               <p class="text-sm text-fg-muted">Detail grup</p>

@@ -11,24 +11,26 @@ export function withAlpha(color: string, alpha: number): string {
   return `rgb(${r} ${g} ${b} / ${alpha})`
 }
 
+/** Cool, harmonious fallbacks: sky, aurora, lavender, mint, rose, ice, violet, slate. */
 const PALETTE = [
   'color-chart-1',
-  'color-accent',
+  'color-aurora-1',
   'color-chart-2',
   'color-income',
   'color-expense',
-  'color-glow-amber',
-  'color-glow-plum',
-  'color-fg-muted',
+  'color-accent',
+  'color-aurora-3',
+  'color-category-default',
 ]
 
 /**
- * One colour per item: the category's own `color`, unless an earlier item already uses it
- * (seeded categories all share the DB default) — then the next unused palette token.
+ * One colour per item: the category's own `color`, unless it is the backend's seed colour or an
+ * earlier item already uses it — then the next unused palette token.
  */
 export function distinctColors(colors: string[]): string[] {
   const palette = PALETTE.map(token)
-  const used = new Set<string>()
+  const seed = token('color-category-seed').toLowerCase()
+  const used = new Set<string>(seed ? [seed] : [])
   return colors.map((c, i) => {
     const own = c.trim().toLowerCase()
     const color =

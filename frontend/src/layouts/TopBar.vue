@@ -44,7 +44,7 @@ const initials = computed(() => {
         :href="botUrl"
         target="_blank"
         rel="noopener noreferrer"
-        class="glass hidden size-11 shrink-0 place-items-center rounded-full text-fg transition-colors hover:bg-glass-strong md:grid lg:hidden"
+        class="glass hidden size-11 shrink-0 place-items-center rounded-full text-fg transition-[background-color,scale] hover:bg-glass-strong active:scale-[0.97] md:grid lg:hidden"
         aria-label="Catat via Telegram"
       >
         <Send :size="18" :stroke-width="1.75" />
@@ -52,7 +52,7 @@ const initials = computed(() => {
     </template>
     <RouterLink
       :to="{ name: 'settings' }"
-      class="grid size-11 shrink-0 place-items-center rounded-full bg-linear-to-br from-accent to-glow-plum font-display text-sm font-semibold text-fg ring-2 ring-glass-border"
+      class="grid size-11 shrink-0 place-items-center rounded-full bg-linear-to-br from-aurora-2 to-aurora-3 font-display text-sm font-semibold text-fg ring-2 ring-glass-border transition-shadow hover:shadow-accent"
       :aria-label="`Akun: ${session.me?.display_name ?? ''}`"
       :title="session.me?.display_name"
     >

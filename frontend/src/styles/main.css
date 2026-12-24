@@ -7,48 +7,68 @@
 @import '@fontsource/plus-jakarta-sans/latin-600.css';
 
 /*
- * Design System "Warm Glass" (dark). Tailwind's default palette is removed on purpose:
- * components may only use these tokens (bg-glass, text-fg-muted, rounded-card, ...).
+ * Design System "Northstar" (dark): a polar night sky with the north star and aurora.
+ * Tailwind's default palette is removed on purpose: components may only use these tokens
+ * (bg-glass, text-fg-muted, rounded-card, ...).
  */
 @theme static {
   --color-*: initial;
   --color-white: #ffffff;
   --color-black: #000000;
 
-  --color-bg: #0e0d10;
-  --color-glass: rgb(255 255 255 / 0.06);
-  --color-glass-strong: rgb(255 255 255 / 0.1);
-  --color-glass-border: rgb(255 255 255 / 0.1);
-  --color-glass-fallback: rgb(32 30 34 / 0.94);
-  --color-fg: #f5f4f2;
-  --color-fg-muted: rgb(245 244 242 / 0.66);
-  --color-fg-subtle: rgb(245 244 242 / 0.58);
-  --color-accent: #ff7a1a;
-  --color-income: #c6f08a;
-  --color-expense: #ff8a7a;
-  --color-chart-1: #e8f25c;
-  --color-chart-2: #f3ebc4;
-  /* Backend default colour of seeded categories (fallback for new ones). */
-  --color-category-default: #94a3b8;
+  /* Midnight ink blue. */
+  --color-bg: #0a0d1c;
+  /* Glass stays white-alpha with a faint cool cast. */
+  --color-glass: rgb(220 230 255 / 0.06);
+  --color-glass-strong: rgb(220 230 255 / 0.1);
+  --color-glass-border: rgb(200 215 255 / 0.12);
+  --color-glass-fallback: rgb(20 25 48 / 0.94);
+  --color-fg: #eef2ff;
+  --color-fg-muted: rgb(238 242 255 / 0.68);
+  --color-fg-subtle: rgb(238 242 255 / 0.58);
+  /* "Starlight": pale ice blue. Text on it is midnight. */
+  --color-accent: #c9d8ff;
+  --color-accent-hi: #dce6ff;
+  --color-on-accent: #0a0d1c;
+  --color-income: #7eebc0;
+  --color-expense: #ff8fa3;
+  --color-chart-1: #8fd3ff;
+  --color-chart-2: #b9aeff;
+  /* Fallback colour for categories without a distinct one. */
+  --color-category-default: #9aa6c8;
+  /* The backend's colour for seeded categories: treated as "no colour" by charts. */
+  --color-category-seed: #94a3b8;
 
-  /* Background glows (AppBackground). */
-  --color-glow-orange: #ff6b1a;
-  --color-glow-plum: #6b3b5e;
-  --color-glow-amber: #ffb36b;
+  /* Aurora (AppBackground, hero glows, avatar). */
+  --color-aurora-1: #3ddbb3;
+  --color-aurora-2: #2a3a8f;
+  --color-aurora-3: #7c5cff;
 
   --radius-card: 28px;
   --radius-inner: 20px;
   --radius-control: 14px;
 
-  --shadow-glass: 0 8px 32px rgb(0 0 0 / 0.35);
-  --shadow-accent: 0 8px 24px rgb(255 122 26 / 0.4);
+  --shadow-glass: 0 8px 32px rgb(2 4 16 / 0.4);
+  /* Soft starlight glow. */
+  --shadow-accent: 0 0 24px rgb(201 216 255 / 0.35);
+  --shadow-accent-strong: 0 0 32px rgb(201 216 255 / 0.5);
+  --drop-shadow-star: 0 0 6px rgb(201 216 255 / 0.65);
 
   --font-display: 'Sora', ui-sans-serif, system-ui, sans-serif;
   --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
 
-  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --default-transition-duration: 180ms;
-  --default-transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  /* Motion: three durations, two curves. Collapsed under prefers-reduced-motion (below). */
+  --duration-fast: 160ms;
+  --duration-base: 240ms;
+  --duration-slow: 360ms;
+  --duration-page: 280ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --default-transition-duration: 160ms;
+  --default-transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Star field tile for AppBackground: ~14 one-pixel stars per 640 px. */
+  --image-starfield: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='640'%3E%3Cg fill='rgb(238 242 255)'%3E%3Ccircle cx='38' cy='52' r='.7' opacity='.9'/%3E%3Ccircle cx='171' cy='118' r='.5' opacity='.6'/%3E%3Ccircle cx='296' cy='34' r='.8' opacity='.8'/%3E%3Ccircle cx='452' cy='96' r='.5' opacity='.5'/%3E%3Ccircle cx='590' cy='170' r='.7' opacity='.8'/%3E%3Ccircle cx='92' cy='248' r='.5' opacity='.55'/%3E%3Ccircle cx='238' cy='306' r='.9' opacity='.9'/%3E%3Ccircle cx='401' cy='262' r='.5' opacity='.6'/%3E%3Ccircle cx='532' cy='372' r='.6' opacity='.7'/%3E%3Ccircle cx='24' cy='436' r='.6' opacity='.65'/%3E%3Ccircle cx='166' cy='508' r='.5' opacity='.5'/%3E%3Ccircle cx='334' cy='462' r='.7' opacity='.85'/%3E%3Ccircle cx='478' cy='560' r='.5' opacity='.55'/%3E%3Ccircle cx='612' cy='604' r='.8' opacity='.75'/%3E%3C/g%3E%3C/svg%3E");
 }
 
 /* Frosted glass surfaces. Solid fallback where backdrop-filter is unsupported. */
@@ -73,6 +93,82 @@
 
   @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
     background-color: var(--color-glass-fallback);
+  }
+}
+
+/* Starlight fill for primary actions: a subtle vertical gradient, midnight text. */
+@utility bg-starlight {
+  background-color: var(--color-accent);
+  background-image: linear-gradient(180deg, var(--color-accent-hi), var(--color-accent));
+}
+
+/* Soft aurora glow in the corner of hero cards (no blur filter: the gradient is already soft). */
+@utility hero-glow {
+  pointer-events: none;
+  position: absolute;
+  top: -10rem;
+  right: -8rem;
+  width: 26rem;
+  height: 26rem;
+  border-radius: 9999px;
+  background:
+    radial-gradient(
+      closest-side at 40% 45%,
+      rgb(124 92 255 / 0.3),
+      rgb(124 92 255 / 0.08) 55%,
+      transparent
+    ),
+    radial-gradient(closest-side at 65% 60%, rgb(61 219 179 / 0.16), transparent);
+}
+
+/* First paint of a page: children rise in, 40 ms apart (capped at 6). Runs once on insert. */
+@utility reveal {
+  animation: reveal-in var(--duration-slow) var(--ease-out) backwards;
+  animation-delay: calc(min(var(--i, 0), 6) * 40ms);
+}
+
+@utility stagger {
+  & > * {
+    animation: reveal-in var(--duration-slow) var(--ease-out) backwards;
+    animation-delay: calc(min(var(--i, 6), 6) * 40ms);
+  }
+  & > :nth-child(1) {
+    --i: 0;
+  }
+  & > :nth-child(2) {
+    --i: 1;
+  }
+  & > :nth-child(3) {
+    --i: 2;
+  }
+  & > :nth-child(4) {
+    --i: 3;
+  }
+  & > :nth-child(5) {
+    --i: 4;
+  }
+  & > :nth-child(6) {
+    --i: 5;
+  }
+}
+
+@keyframes reveal-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* Interactive cards/rows: a faint starlight border glow on hover, no lift. */
+@utility hover-glow {
+  transition-property: background-color, border-color, box-shadow;
+  transition-duration: var(--duration-fast);
+  transition-timing-function: var(--ease-out);
+  &:hover {
+    border-color: rgb(201 216 255 / 0.22);
+    box-shadow:
+      0 0 0 1px rgb(201 216 255 / 0.04),
+      0 0 20px rgb(201 216 255 / 0.06);
   }
 }
 
@@ -125,6 +221,12 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
+    :root {
+      --duration-fast: 0ms;
+      --duration-base: 0ms;
+      --duration-slow: 0ms;
+      --duration-page: 0ms;
+    }
     *,
     ::before,
     ::after {

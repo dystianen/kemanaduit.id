@@ -29,10 +29,11 @@ const props = withDefaults(
 )
 
 const variants = {
-  primary: 'bg-fg text-bg hover:bg-white',
-  accent: 'bg-accent text-bg shadow-accent hover:brightness-110',
-  ghost: 'glass text-fg hover:bg-glass-strong',
-  danger: 'bg-expense text-bg hover:brightness-105',
+  primary: 'bg-starlight text-on-accent hover:brightness-105',
+  accent:
+    'bg-starlight text-on-accent shadow-accent hover:shadow-accent-strong hover:brightness-105',
+  ghost: 'glass text-fg hover:border-accent/25 hover:bg-glass-strong',
+  danger: 'bg-expense text-on-accent hover:brightness-105',
 }
 // All sizes keep a ≥44 px touch target.
 const sizes = {
@@ -61,7 +62,7 @@ const attrs = computed(() => {
     v-bind="attrs"
     :aria-busy="loading || undefined"
     :class="[
-      'inline-flex shrink-0 items-center justify-center rounded-full font-semibold whitespace-nowrap transition-[background-color,filter,transform,opacity] duration-150 ease-out select-none active:scale-[0.98]',
+      'inline-flex shrink-0 items-center justify-center rounded-full font-semibold whitespace-nowrap transition-[background-color,border-color,box-shadow,filter,scale,opacity] duration-(--duration-fast) ease-out select-none active:scale-[0.97]',
       variants[variant],
       sizes[size],
       block && 'w-full',

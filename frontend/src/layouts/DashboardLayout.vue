@@ -5,6 +5,7 @@ import { useRouter } from 'vue-router'
 import { useSessionStore } from '@/features/auth/store'
 import { queryClient } from '@/shared/api/queryClient'
 import { usePullToRefresh } from '@/shared/lib/usePullToRefresh'
+import { useRefreshOnReturn } from '@/shared/lib/useRefreshOnReturn'
 import TxComposer from '@/features/transactions/components/TxComposer.vue'
 import AppButton from '@/shared/ui/AppButton.vue'
 import EmptyState from '@/shared/ui/EmptyState.vue'
@@ -27,6 +28,12 @@ const scrollEl = ref<HTMLElement | null>(null)
 const pull = usePullToRefresh(scrollEl, () =>
   Promise.all([queryClient.invalidateQueries(), session.refresh().catch(() => null)]),
 )
+
+/* Coming back to the app (e.g. after recording a transaction in Telegram): refetch what's on
+ * screen right away, even if it was loaded seconds ago. */
+useRefreshOnReturn(() => {
+  void queryClient.invalidateQueries()
+})
 
 /** The guard lets us in without a session when /me failed with a network/5xx error. */
 async function retry() {

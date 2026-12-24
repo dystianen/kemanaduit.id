@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ChevronRight, LogOut, Menu, Plus } from 'lucide-vue-next'
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { useTxComposer } from '@/features/transactions/composer'
 import Modal from '@/shared/ui/Modal.vue'
@@ -37,6 +37,55 @@ watch(
   { immediate: true },
 )
 
+/*
+ * Bar outline with a raised hump in the middle for the add button. The path is rebuilt from
+ * the measured width (the hump must stay round, so it can't be a stretched SVG), and the same
+ * path clips the glass surface so the backdrop blur follows the curve.
+ */
+const BAR_TOP = 24 // y where the flat bar starts; the hump rises above it to y = 0
+const HEIGHT = 96
+const RADIUS = 26
+const HUMP = 72 // half-width of the hump at its base
+const navEl = ref<HTMLElement | null>(null)
+const width = ref(343)
+let observer: ResizeObserver | null = null
+
+onMounted(() => {
+  const el = navEl.value
+  if (!el) return
+  width.value = el.offsetWidth
+  if (typeof ResizeObserver !== 'undefined') {
+    observer = new ResizeObserver(([entry]) => {
+      if (entry) width.value = entry.contentRect.width
+    })
+    observer.observe(el)
+  }
+})
+onBeforeUnmount(() => observer?.disconnect())
+
+const outline = computed(() => {
+  const w = width.value
+  const c = w / 2
+  const t = BAR_TOP
+  const r = RADIUS
+  const h = HEIGHT
+  return [
+    `M ${r} ${t}`,
+    `L ${c - HUMP} ${t}`,
+    `C ${c - HUMP * 0.58} ${t} ${c - HUMP * 0.6} 0 ${c} 0`,
+    `C ${c + HUMP * 0.6} 0 ${c + HUMP * 0.58} ${t} ${c + HUMP} ${t}`,
+    `L ${w - r} ${t}`,
+    `A ${r} ${r} 0 0 1 ${w} ${t + r}`,
+    `L ${w} ${h - r}`,
+    `A ${r} ${r} 0 0 1 ${w - r} ${h}`,
+    `L ${r} ${h}`,
+    `A ${r} ${r} 0 0 1 0 ${h - r}`,
+    `L 0 ${t + r}`,
+    `A ${r} ${r} 0 0 1 ${r} ${t}`,
+    'Z',
+  ].join(' ')
+})
+
 async function go(name: string) {
   menuOpen.value = false
   await router.push({ name })
@@ -50,57 +99,75 @@ function logout() {
 
 <template>
   <nav
-    class="nav-bar fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] z-30 grid h-[72px] grid-cols-5 gap-1 p-2 md:hidden"
+    ref="navEl"
+    class="fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+0.5rem)] z-30 h-[96px] md:hidden"
     aria-label="Navigasi utama"
   >
-    <span
-      :class="['tab-indicator', activeCell < 0 && 'opacity-0']"
-      :style="{ transform: `translate3d(calc(${indicatorCell} * (100% + 0.25rem)), 0, 0)` }"
+    <!-- Glass surface clipped to the outline, plus the hairline border drawn on top. -->
+    <div class="nav-surface absolute inset-0" :style="{ clipPath: `path('${outline}')` }" />
+    <svg
+      class="pointer-events-none absolute inset-0 overflow-visible"
+      :width="width"
+      :height="HEIGHT"
       aria-hidden="true"
-    />
-    <RouterLink
-      v-for="item in left"
-      :key="item.name"
-      :to="{ name: item.name }"
-      :aria-current="route.name === item.name ? 'page' : undefined"
-      :class="['tab', route.name === item.name ? 'text-on-accent' : 'text-fg-muted']"
     >
-      <component :is="item.icon" :size="20" :stroke-width="1.75" />
-      <span>{{ item.label }}</span>
-    </RouterLink>
+      <path :d="outline" class="nav-outline" />
+    </svg>
 
-    <div class="flex items-center justify-center">
+    <div class="absolute inset-x-0 bottom-0 top-[24px] grid grid-cols-5 gap-1 p-2">
+      <span
+        :class="['tab-indicator', activeCell < 0 && 'opacity-0']"
+        :style="{ transform: `translate3d(calc(${indicatorCell} * (100% + 0.25rem)), 0, 0)` }"
+        aria-hidden="true"
+      />
+      <RouterLink
+        v-for="item in left"
+        :key="item.name"
+        :to="{ name: item.name }"
+        :aria-current="route.name === item.name ? 'page' : undefined"
+        :class="['tab', route.name === item.name ? 'text-on-accent' : 'text-fg-muted']"
+      >
+        <component :is="item.icon" :size="20" :stroke-width="1.75" />
+        <span>{{ item.label }}</span>
+      </RouterLink>
+
+      <!-- Label under the raised add button; the icon slot is covered by the button. -->
+      <div class="tab pointer-events-none text-fg" aria-hidden="true">
+        <span class="h-5" />
+        <span>Catat</span>
+      </div>
+
+      <RouterLink
+        v-for="item in right"
+        :key="item.name"
+        :to="{ name: item.name }"
+        :aria-current="route.name === item.name ? 'page' : undefined"
+        :class="['tab', route.name === item.name ? 'text-on-accent' : 'text-fg-muted']"
+      >
+        <component :is="item.icon" :size="20" :stroke-width="1.75" />
+        <span>{{ item.label }}</span>
+      </RouterLink>
+
       <button
         type="button"
-        class="fab grid h-full w-full max-w-16 place-items-center rounded-[18px] bg-accent text-on-accent"
-        aria-label="Catat transaksi baru"
+        :class="['tab', inMenu(route.name) ? 'text-on-accent' : 'text-fg-muted']"
         aria-haspopup="dialog"
-        @click="composer.openNew()"
+        :aria-expanded="menuOpen"
+        @click="menuOpen = true"
       >
-        <Plus :size="26" :stroke-width="2.25" />
+        <Menu :size="20" :stroke-width="1.75" />
+        <span>Menu</span>
       </button>
     </div>
 
-    <RouterLink
-      v-for="item in right"
-      :key="item.name"
-      :to="{ name: item.name }"
-      :aria-current="route.name === item.name ? 'page' : undefined"
-      :class="['tab', route.name === item.name ? 'text-on-accent' : 'text-fg-muted']"
-    >
-      <component :is="item.icon" :size="20" :stroke-width="1.75" />
-      <span>{{ item.label }}</span>
-    </RouterLink>
-
     <button
       type="button"
-      :class="['tab', inMenu(route.name) ? 'text-on-accent' : 'text-fg-muted']"
+      class="fab absolute top-1.5 left-1/2 grid size-[58px] -translate-x-1/2 place-items-center rounded-full bg-accent text-on-accent"
+      aria-label="Catat transaksi baru"
       aria-haspopup="dialog"
-      :aria-expanded="menuOpen"
-      @click="menuOpen = true"
+      @click="composer.openNew()"
     >
-      <Menu :size="20" :stroke-width="1.75" />
-      <span>Menu</span>
+      <Plus :size="28" :stroke-width="2.25" />
     </button>
   </nav>
 
@@ -149,16 +216,26 @@ function logout() {
 <style scoped>
 @reference '@/styles/main.css';
 
+/* Glass bar: denser than the content cards so rows scrolling behind it don't show through. */
 /*
- * Docked glass bar: denser than the content cards so rows scrolling behind it don't show
- * through, with radii that nest (bar 26px = cell 18px + 8px padding).
+ * Lifted graphite bar: a touch lighter than the page so the hump reads against the dark
+ * backdrop, and dense enough that rows scrolling behind it don't show through.
  */
-.nav-bar {
-  @apply rounded-[26px] border border-glass-border;
-  background: color-mix(in srgb, var(--color-bg) 82%, transparent);
+.nav-surface {
+  background:
+    linear-gradient(
+      color-mix(in srgb, var(--color-white) 7%, transparent),
+      color-mix(in srgb, var(--color-white) 4%, transparent)
+    ),
+    color-mix(in srgb, var(--color-bg) 90%, transparent);
   backdrop-filter: blur(24px) saturate(140%);
   -webkit-backdrop-filter: blur(24px) saturate(140%);
-  box-shadow: 0 12px 32px color-mix(in srgb, var(--color-black) 45%, transparent);
+}
+
+.nav-outline {
+  fill: none;
+  stroke: color-mix(in srgb, var(--color-white) 12%, transparent);
+  stroke-width: 1;
 }
 
 .tab {
@@ -174,18 +251,21 @@ function logout() {
     opacity var(--duration-fast) var(--ease-out);
 }
 
-/* Lime FAB: the glow shows on hover only. Press: 0.94 → 1 on a spring. */
+/* Raised lime add button: soft lime glow below it, a subtle inner highlight on top. */
 .fab {
+  box-shadow:
+    0 10px 28px color-mix(in srgb, var(--color-accent) 38%, transparent),
+    inset 0 1px 0 color-mix(in srgb, var(--color-white) 45%, transparent);
   transition:
     scale var(--duration-base) var(--ease-spring),
     box-shadow var(--duration-fast) var(--ease-out),
     filter var(--duration-fast) var(--ease-out);
 }
 .fab:hover {
-  @apply shadow-accent brightness-105;
+  @apply brightness-105;
 }
 .fab:active {
-  scale: 0.94;
+  scale: 0.92;
   transition-duration: 80ms;
 }
 </style>

@@ -79,12 +79,14 @@ export const useSessionStore = defineStore('session', () => {
     setMe(await authApi.devLogin(telegramId, name))
   }
 
-  /** Forgets the user and every cached server response. */
+  /** Forgets the user and every cached server response.
+   *  A guest's cache holds only public data (config, invite preview) and is kept, so a
+   *  401 on a public page does not wipe its in-flight queries. */
   function clear() {
     known = true
     me.value = null
+    if (cachedUserId !== null) queryClient.clear()
     cachedUserId = null
-    queryClient.clear()
   }
 
   async function logout() {

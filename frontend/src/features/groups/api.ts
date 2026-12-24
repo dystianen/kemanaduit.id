@@ -67,12 +67,21 @@ export function useRenameGroup() {
 
 export function useRemoveMember(gid: Gid) {
   const qc = useQueryClient()
+  const session = useSessionStore()
   const changed = useGroupsChanged()
   return useMutation({
     mutationFn: (userId: number) =>
       api<void>('DELETE', `/groups/${toValue(gid)}/members/${userId}`),
-    onSuccess: async () => {
-      await Promise.all([qc.invalidateQueries({ queryKey: ['members', toValue(gid)] }), changed()])
+    onSuccess: async (_, userId) => {
+      const id = toValue(gid)
+      // Leaving: the group's data is no longer readable (404), so drop it instead of refetching.
+      if (userId === session.me?.id) qc.removeQueries({ queryKey: ['members', id] })
+      await Promise.all([
+        userId === session.me?.id
+          ? Promise.resolve()
+          : qc.invalidateQueries({ queryKey: ['members', id] }),
+        changed(),
+      ])
     },
   })
 }

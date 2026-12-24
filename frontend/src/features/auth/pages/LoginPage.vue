@@ -1,52 +1,23 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { safeRedirect } from '@/app/router'
 import PublicLayout from '@/layouts/PublicLayout.vue'
-import { ApiError } from '@/shared/api/client'
-import AppButton from '@/shared/ui/AppButton.vue'
-import AppInput from '@/shared/ui/AppInput.vue'
 import AppLogo from '@/shared/ui/AppLogo.vue'
 import GlassCard from '@/shared/ui/GlassCard.vue'
 import Skeleton from '@/shared/ui/Skeleton.vue'
 import { useAppConfig } from '../api'
+import DevLoginForm from '../components/DevLoginForm.vue'
 import TelegramLoginButton from '../components/TelegramLoginButton.vue'
-import { useSessionStore } from '../store'
 
 const route = useRoute()
 const router = useRouter()
-const session = useSessionStore()
 const config = useAppConfig()
 
 const error = ref<string | null>(null)
-const devId = ref('')
-const devName = ref('')
-const devBusy = ref(false)
-const devIdError = computed(() =>
-  devId.value !== '' && !/^\d{1,15}$/.test(String(devId.value).trim()) ? 'Isi dengan angka.' : null,
-)
 
 function done() {
   void router.replace(safeRedirect(route.query.redirect))
-}
-
-async function devLogin() {
-  const id = String(devId.value).trim()
-  const name = devName.value.trim()
-  if (!/^\d{1,15}$/.test(id) || !name) {
-    error.value = 'Isi Telegram ID (angka) dan nama.'
-    return
-  }
-  error.value = null
-  devBusy.value = true
-  try {
-    await session.devLogin(Number(id), name)
-    done()
-  } catch (e) {
-    error.value = e instanceof ApiError ? e.message : 'Login gagal.'
-  } finally {
-    devBusy.value = false
-  }
 }
 </script>
 
@@ -85,23 +56,12 @@ async function devLogin() {
         {{ error }}
       </p>
 
-      <form
+      <DevLoginForm
         v-if="config.data.value?.dev_login"
-        class="mt-8 flex w-full flex-col gap-4 border-t border-glass-border pt-6 text-left"
-        @submit.prevent="devLogin"
-      >
-        <p class="text-xs font-semibold tracking-wider text-accent uppercase">Mode developer</p>
-        <AppInput
-          v-model="devId"
-          label="Telegram ID"
-          inputmode="numeric"
-          autocomplete="off"
-          placeholder="mis. 1001"
-          :error="devIdError"
-        />
-        <AppInput v-model="devName" label="Nama" autocomplete="name" placeholder="mis. Budi" />
-        <AppButton type="submit" variant="ghost" block :loading="devBusy">Masuk (dev)</AppButton>
-      </form>
+        class="mt-8"
+        @success="done"
+        @error="error = $event"
+      />
     </GlassCard>
   </PublicLayout>
 </template>

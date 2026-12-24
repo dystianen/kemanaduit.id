@@ -212,3 +212,65 @@ export interface DailyTotal {
   date: string
   total: number
 }
+
+export interface Goal {
+  id: number
+  name: string
+  icon: string
+  target_amount: number
+  saved_amount: number
+  /** `YYYY-MM-DD` or `null`. */
+  deadline: string | null
+  created_at: string
+}
+
+export interface GoalInput {
+  name: string
+  icon?: string
+  target_amount: number
+  deadline: string | null
+}
+
+export interface GoalEntry {
+  id: number
+  /** Positive = deposit, negative = withdrawal. */
+  amount: number
+  note: string
+  created_at: string
+}
+
+/** `lent` = someone owes you (piutang); `borrowed` = you owe someone (hutang). */
+export type DebtDirection = 'lent' | 'borrowed'
+
+export interface DebtPayment {
+  id: number
+  amount: number
+  paid_on: string
+}
+
+export interface Debt {
+  id: number
+  direction: DebtDirection
+  person: string
+  amount: number
+  paid_amount: number
+  remaining: number
+  settled: boolean
+  note: string
+  due_on: string | null
+  created_at: string
+  payments: DebtPayment[]
+}
+
+export interface DebtInput {
+  direction: DebtDirection
+  person: string
+  amount: number
+  note: string
+  due_on: string | null
+}
+
+export interface DebtList {
+  totals: { owed_to_you: number; you_owe: number }
+  items: Debt[]
+}

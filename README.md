@@ -114,6 +114,12 @@ curl -k https://localhost:8443/healthz
 - Atur di Pengaturan → Pengingat, atau `/pengingat` (`/reminder`): `/pengingat 21`, `/pengingat off`, `/pengingat mingguan off`.
 - Scheduler berjalan di dalam backend (cek tiap menit) selama `TELEGRAM_MODE` bukan `off`.
 
+## Target tabungan & hutang-piutang
+
+- **Target tabungan** (menu Target Tabungan): nama, target, dan tenggat opsional. Kalau ada tenggat, aplikasi menghitung berapa yang perlu disisihkan per bulan. Setor dan ambil tercatat sebagai riwayat. Bot: `/target liburan 5jt`, `/nabung liburan 500rb`, `/ambil liburan 100rb`, `/target` (English: `/goal`, `/save`, `/withdraw`).
+- **Hutang-piutang** (menu Hutang-Piutang): piutang (orang lain ke kamu) dan hutang (kamu ke orang lain), dengan jatuh tempo opsional dan pembayaran bertahap. Bot: `/piutang andi 100rb makan`, `/hutang budi 50rb`, `/bayar andi 50rb` (tanpa nominal = lunasi semua), `/hutang` untuk melihat daftar (English: `/lent`, `/owe`, `/paid`, `/debts`).
+- Keduanya dicatat **terpisah dari kantong**, jadi tidak mengubah saldo.
+
 ## Bahasa / Language
 
 Bot, pesan error API, dan ekspor Excel tersedia dalam Bahasa Indonesia (default) dan English. Akun baru mengikuti bahasa klien Telegram (`en`/`en-*` → English) atau bahasa browser saat login web; setelah itu ganti lewat `/bahasa` (alias `/language`) di bot atau `PATCH /api/me {"language": "en"}`. Semua perintah bot menerima nama Indonesia maupun Inggris (`/saldo` = `/balance`, `/hapus` = `/delete`, …), dan parser memahami `25k`, `5m`, `45 thousand` selain `25rb`/`5jt`.

@@ -235,6 +235,8 @@ Lainnya\n\
 /grup: pindah grup (pribadi atau keluarga)\n\
 /gajian 25: atur tanggal mulai periode bulanan\n\
 /budget: lihat atau atur budget per kategori\n\
+/target, /nabung: target tabungan\n\
+/hutang, /piutang, /bayar: catat hutang-piutang\n\
 /pengingat: atur pengingat harian & ringkasan mingguan\n\
 /bahasa: ganti bahasa (Indonesia / English)\n\
 /dashboard: buka dashboard";
@@ -262,6 +264,8 @@ More\n\
 /group: switch group (personal or family)\n\
 /payday 25: set the day your monthly period starts\n\
 /budget: view or set category budgets\n\
+/goal, /save: savings goals\n\
+/owe, /lent, /paid: track debts\n\
 /reminder: daily reminder & weekly summary\n\
 /language: change language (English / Indonesia)\n\
 /dashboard: open the dashboard";

@@ -40,6 +40,15 @@ pub enum Msg {
     CategoryNameRequired,
     CategoryNameTooLong,
     BudgetAmount,
+    // Goals / debts
+    GoalNameLength,
+    GoalNameTaken,
+    GoalTarget,
+    EntryAmount,
+    WithdrawTooMuch,
+    PersonLength,
+    DebtAmount,
+    PaymentTooMuch,
     BudgetIncomeCategory,
     ColorFormat,
     IconTooLong,
@@ -176,6 +185,38 @@ impl Msg {
             Msg::CategoryNameTooLong => (
                 "Nama kategori maksimal 50 karakter.",
                 "Category name can be at most 50 characters.",
+            ),
+            Msg::GoalNameLength => (
+                "Nama target harus 1 sampai 60 karakter.",
+                "Goal name must be 1 to 60 characters.",
+            ),
+            Msg::GoalNameTaken => (
+                "Nama target sudah dipakai.",
+                "That goal name is already taken.",
+            ),
+            Msg::GoalTarget => (
+                "Target harus lebih dari 0 dan paling besar Rp1 triliun.",
+                "The target must be more than 0 and at most Rp1 trillion.",
+            ),
+            Msg::EntryAmount => (
+                "Nominal tidak boleh 0 dan paling besar Rp1 triliun.",
+                "The amount can't be 0 and must be at most Rp1 trillion.",
+            ),
+            Msg::WithdrawTooMuch => (
+                "Penarikan melebihi jumlah yang sudah terkumpul.",
+                "That's more than what has been saved.",
+            ),
+            Msg::PersonLength => (
+                "Nama orang harus 1 sampai 60 karakter.",
+                "The person's name must be 1 to 60 characters.",
+            ),
+            Msg::DebtAmount => (
+                "Nominal harus lebih dari 0 dan paling besar Rp1 triliun.",
+                "The amount must be more than 0 and at most Rp1 trillion.",
+            ),
+            Msg::PaymentTooMuch => (
+                "Pembayaran melebihi sisa hutang.",
+                "That payment is more than what's left.",
             ),
             Msg::BudgetAmount => (
                 "Budget harus lebih dari 0 dan paling besar Rp1 triliun.",

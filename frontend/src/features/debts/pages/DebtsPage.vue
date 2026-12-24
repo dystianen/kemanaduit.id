@@ -1,0 +1,340 @@
+<script setup lang="ts">
+import { CloudOff, HandCoins, Pencil, Plus, Trash2 } from 'lucide-vue-next'
+import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useSessionStore } from '@/features/auth/store'
+import { ApiError } from '@/shared/api/client'
+import type { Debt, DebtDirection, DebtInput } from '@/shared/api/types'
+import { formatRupiah } from '@/shared/lib/format'
+import { formatShortDate, todayInTimezone, toIsoDate } from '@/shared/lib/period'
+import AnimatedAmount from '@/shared/ui/AnimatedAmount.vue'
+import AppButton from '@/shared/ui/AppButton.vue'
+import ConfirmDialog from '@/shared/ui/ConfirmDialog.vue'
+import EmptyState from '@/shared/ui/EmptyState.vue'
+import GlassCard from '@/shared/ui/GlassCard.vue'
+import Skeleton from '@/shared/ui/Skeleton.vue'
+import { useToast } from '@/shared/ui/useToast'
+import { useDebts, useDeleteDebt, useSaveDebt } from '../api'
+import DebtFormModal from '../components/DebtFormModal.vue'
+import DebtPayModal from '../components/DebtPayModal.vue'
+
+const session = useSessionStore()
+const toast = useToast()
+const { t } = useI18n()
+const gid = computed(() => session.activeGroup?.id)
+
+const list = useDebts(gid)
+const items = computed(() => list.data.value?.items ?? [])
+const totals = computed(() => list.data.value?.totals ?? { owed_to_you: 0, you_owe: 0 })
+const today = computed(() => toIsoDate(todayInTimezone(session.me?.timezone ?? 'Asia/Jakarta')))
+
+const sections = computed(() =>
+  (['lent', 'borrowed'] as const).map((dir) => ({
+    dir,
+    title: dir === 'lent' ? t('debts.sectionLent') : t('debts.sectionBorrowed'),
+    items: items.value.filter((d) => !d.settled && d.direction === dir),
+  })),
+)
+const settled = computed(() => items.value.filter((d) => d.settled))
+const showSettled = ref(false)
+const isOverdue = (d: Debt) => !d.settled && d.due_on != null && d.due_on < today.value
+
+// ---- Create / edit ---------------------------------------------------------------------------
+const save = useSaveDebt(gid)
+const formOpen = ref(false)
+const editing = ref<Debt | null>(null)
+const newDirection = ref<DebtDirection>('lent')
+const formError = ref<string | null>(null)
+function openForm(d: Debt | null, dir: DebtDirection = 'lent') {
+  editing.value = d
+  newDirection.value = dir
+  formError.value = null
+  formOpen.value = true
+}
+async function onSubmit(input: DebtInput) {
+  formError.value = null
+  try {
+    await save.mutateAsync({ id: editing.value?.id ?? null, input })
+    formOpen.value = false
+    toast.success(t('debts.saved'))
+  } catch (e) {
+    formError.value = e instanceof ApiError ? e.message : t('common.saveFailed')
+  }
+}
+
+// ---- Pay -------------------------------------------------------------------------------------
+const paying = ref<Debt | null>(null)
+watch(items, (all) => {
+  if (paying.value) paying.value = all.find((d) => d.id === paying.value?.id) ?? null
+})
+
+// ---- Delete ----------------------------------------------------------------------------------
+const remove = useDeleteDebt(gid)
+const pendingDelete = ref<Debt | null>(null)
+async function confirmDelete() {
+  const d = pendingDelete.value
+  if (!d) return
+  try {
+    await remove.mutateAsync(d.id)
+    pendingDelete.value = null
+    toast.success(t('debts.deleted'))
+  } catch (e) {
+    toast.error(e instanceof ApiError ? e.message : t('common.saveFailed'))
+  }
+}
+
+watch(gid, (now, before) => {
+  if (now === before) return
+  formOpen.value = false
+  paying.value = null
+  pendingDelete.value = null
+})
+
+const errorMessage = (e: unknown) =>
+  e instanceof ApiError ? e.message : t('errors.checkConnection')
+</script>
+
+<template>
+  <div class="stagger flex flex-col gap-5">
+    <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+      <p class="max-w-xl text-[15px] text-fg-muted">{{ t('debts.intro') }}</p>
+      <AppButton variant="accent" aria-haspopup="dialog" @click="openForm(null)">
+        <Plus :size="20" :stroke-width="1.75" aria-hidden="true" />
+        {{ t('debts.add') }}
+      </AppButton>
+    </div>
+
+    <EmptyState
+      v-if="list.isError.value"
+      :title="t('debts.loadFailed')"
+      :description="errorMessage(list.error.value)"
+      :icon="CloudOff"
+    >
+      <AppButton :loading="list.isFetching.value" @click="list.refetch()">{{
+        t('common.retry')
+      }}</AppButton>
+    </EmptyState>
+
+    <template v-else>
+      <GlassCard as="section" padding="none" strong class="p-5 md:p-8">
+        <div class="grid grid-cols-2 gap-4">
+          <div class="min-w-0">
+            <p class="text-sm text-fg-muted">{{ t('debts.owedToYou') }}</p>
+            <Skeleton v-if="list.isPending.value" class="mt-2 h-10 w-40 max-w-full" />
+            <p
+              v-else
+              data-test="debts-owed"
+              class="mt-1 font-display text-[clamp(1.5rem,1.1rem+2vw,2.5rem)] leading-none font-semibold text-income tabular-nums [overflow-wrap:anywhere]"
+            >
+              <AnimatedAmount :value="totals.owed_to_you" />
+            </p>
+          </div>
+          <div class="min-w-0">
+            <p class="text-sm text-fg-muted">{{ t('debts.youOwe') }}</p>
+            <Skeleton v-if="list.isPending.value" class="mt-2 h-10 w-40 max-w-full" />
+            <p
+              v-else
+              data-test="debts-owe"
+              class="mt-1 font-display text-[clamp(1.5rem,1.1rem+2vw,2.5rem)] leading-none font-semibold text-expense tabular-nums [overflow-wrap:anywhere]"
+            >
+              <AnimatedAmount :value="totals.you_owe" />
+            </p>
+          </div>
+        </div>
+        <p class="mt-4 text-xs text-fg-subtle">{{ t('debts.separateNote') }}</p>
+      </GlassCard>
+
+      <div v-if="list.isPending.value" class="grid gap-4 lg:grid-cols-2">
+        <Skeleton v-for="i in 2" :key="i" rounded="card" class="h-48" />
+      </div>
+
+      <EmptyState
+        v-else-if="items.length === 0"
+        :title="t('debts.emptyTitle')"
+        :description="t('debts.emptyDesc')"
+        :icon="HandCoins"
+      />
+
+      <template v-else>
+        <div class="grid items-start gap-4 lg:grid-cols-2">
+          <GlassCard
+            v-for="s in sections"
+            :key="s.dir"
+            as="section"
+            :aria-label="s.title"
+            :data-test="`debts-${s.dir}`"
+          >
+            <div class="flex items-center justify-between gap-3">
+              <h2 class="text-lg text-fg">{{ s.title }}</h2>
+              <button
+                type="button"
+                class="-mr-2 inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-fg-muted transition-colors hover:bg-glass-strong hover:text-fg"
+                aria-haspopup="dialog"
+                @click="openForm(null, s.dir)"
+              >
+                <Plus :size="16" :stroke-width="1.75" aria-hidden="true" />
+                {{ t('debts.addShort') }}
+              </button>
+            </div>
+            <p v-if="s.items.length === 0" class="mt-3 text-sm text-fg-subtle">
+              {{ t('debts.sectionEmpty') }}
+            </p>
+            <ul v-else class="mt-3 flex flex-col gap-2">
+              <li
+                v-for="d in s.items"
+                :key="d.id"
+                class="rounded-inner bg-glass p-3"
+                data-test="debt-row"
+              >
+                <div class="flex items-start gap-3">
+                  <div class="min-w-0 flex-1">
+                    <p class="truncate text-sm font-semibold text-fg">{{ d.person }}</p>
+                    <p class="truncate text-xs text-fg-subtle">
+                      <template v-if="d.note">{{ d.note }} · </template>
+                      <span v-if="d.due_on" :class="isOverdue(d) && 'font-semibold text-expense'">
+                        {{
+                          isOverdue(d)
+                            ? t('debts.overdue', { date: formatShortDate(d.due_on) })
+                            : t('debts.due', { date: formatShortDate(d.due_on) })
+                        }}
+                      </span>
+                      <template v-else>{{ formatShortDate(d.created_at.slice(0, 10)) }}</template>
+                    </p>
+                  </div>
+                  <div class="shrink-0 text-right">
+                    <p
+                      :class="[
+                        'text-sm font-semibold tabular-nums',
+                        d.direction === 'lent' ? 'text-income' : 'text-expense',
+                      ]"
+                    >
+                      {{ formatRupiah(d.remaining) }}
+                    </p>
+                    <p v-if="d.paid_amount > 0" class="text-xs text-fg-subtle tabular-nums">
+                      {{ t('overview.budgetOf', { amount: formatRupiah(d.amount) }) }}
+                    </p>
+                  </div>
+                </div>
+                <div
+                  v-if="d.paid_amount > 0"
+                  class="mt-2 h-1 overflow-hidden rounded-full bg-glass-strong"
+                  aria-hidden="true"
+                >
+                  <div
+                    class="h-full rounded-full bg-accent"
+                    :style="{ width: `${Math.round((d.paid_amount / d.amount) * 100)}%` }"
+                  />
+                </div>
+                <div class="mt-2 flex items-center gap-1">
+                  <AppButton
+                    size="sm"
+                    variant="primary"
+                    aria-haspopup="dialog"
+                    data-test="debt-pay"
+                    @click="paying = d"
+                  >
+                    {{ t('debts.pay.open') }}
+                  </AppButton>
+                  <span class="flex-1" />
+                  <button
+                    type="button"
+                    class="grid size-10 place-items-center rounded-full text-fg-muted transition-colors hover:bg-glass-strong hover:text-fg"
+                    :aria-label="t('debts.editAria', { person: d.person })"
+                    aria-haspopup="dialog"
+                    @click="openForm(d)"
+                  >
+                    <Pencil :size="16" :stroke-width="1.75" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    class="grid size-10 place-items-center rounded-full text-fg-muted transition-colors hover:bg-expense/15 hover:text-expense"
+                    :aria-label="t('debts.deleteAria', { person: d.person })"
+                    aria-haspopup="dialog"
+                    @click="pendingDelete = d"
+                  >
+                    <Trash2 :size="16" :stroke-width="1.75" aria-hidden="true" />
+                  </button>
+                </div>
+              </li>
+            </ul>
+          </GlassCard>
+        </div>
+
+        <GlassCard v-if="settled.length" as="section" :aria-label="t('debts.settledTitle')">
+          <button
+            type="button"
+            class="flex h-11 w-full items-center justify-between gap-3 text-left"
+            :aria-expanded="showSettled"
+            data-test="debts-settled-toggle"
+            @click="showSettled = !showSettled"
+          >
+            <h2 class="text-lg text-fg">
+              {{ t('debts.settledTitle') }}
+              <span class="text-sm text-fg-subtle tabular-nums">({{ settled.length }})</span>
+            </h2>
+            <span class="text-sm font-semibold text-fg-muted">
+              {{ showSettled ? t('debts.hide') : t('debts.show') }}
+            </span>
+          </button>
+          <ul v-if="showSettled" class="mt-3 flex flex-col gap-2">
+            <li
+              v-for="d in settled"
+              :key="d.id"
+              class="flex items-center gap-3 rounded-inner bg-glass px-3 py-2.5"
+            >
+              <div class="min-w-0 flex-1">
+                <p class="truncate text-sm text-fg">
+                  {{ d.person }}
+                  <span class="text-fg-subtle"
+                    >· {{ d.direction === 'lent' ? t('debts.lent') : t('debts.borrowed') }}</span
+                  >
+                </p>
+                <p v-if="d.note" class="truncate text-xs text-fg-subtle">{{ d.note }}</p>
+              </div>
+              <span class="shrink-0 text-sm text-fg-muted tabular-nums line-through">
+                {{ formatRupiah(d.amount) }}
+              </span>
+              <button
+                type="button"
+                class="grid size-10 shrink-0 place-items-center rounded-full text-fg-muted transition-colors hover:bg-glass-strong hover:text-fg"
+                :aria-label="t('debts.historyAria', { person: d.person })"
+                aria-haspopup="dialog"
+                @click="paying = d"
+              >
+                <HandCoins :size="16" :stroke-width="1.75" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                class="grid size-10 shrink-0 place-items-center rounded-full text-fg-muted transition-colors hover:bg-expense/15 hover:text-expense"
+                :aria-label="t('debts.deleteAria', { person: d.person })"
+                aria-haspopup="dialog"
+                @click="pendingDelete = d"
+              >
+                <Trash2 :size="16" :stroke-width="1.75" aria-hidden="true" />
+              </button>
+            </li>
+          </ul>
+        </GlassCard>
+      </template>
+    </template>
+
+    <DebtFormModal
+      :open="formOpen"
+      :initial="editing ?? undefined"
+      :direction="newDirection"
+      :error="formError"
+      :submitting="save.isPending.value"
+      @submit="onSubmit"
+      @close="formOpen = false"
+    />
+    <DebtPayModal :debt="paying" :gid="gid" @close="paying = null" />
+    <ConfirmDialog
+      :open="pendingDelete != null"
+      :title="t('debts.deleteTitle')"
+      :message="t('debts.deleteMessage')"
+      :loading="remove.isPending.value"
+      @confirm="confirmDelete"
+      @cancel="pendingDelete = null"
+    />
+  </div>
+</template>

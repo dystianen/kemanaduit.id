@@ -1,7 +1,9 @@
 import {
   ArrowLeftRight,
   ChartPie,
+  HandCoins,
   LayoutGrid,
+  PiggyBank,
   Settings,
   Tags,
   Users,
@@ -30,6 +32,8 @@ export const mainNav: NavItem[] = [
   { name: 'wallets', labelKey: 'nav.wallets', icon: WalletCards },
   { name: 'categories', labelKey: 'nav.categories', icon: Tags },
   { name: 'summary', labelKey: 'nav.summary', shortKey: 'nav.short.summary', icon: ChartPie },
+  { name: 'goals', labelKey: 'nav.goals', icon: PiggyBank },
+  { name: 'debts', labelKey: 'nav.debts', icon: HandCoins },
   { name: 'groups', labelKey: 'nav.groups', icon: Users },
 ]
 

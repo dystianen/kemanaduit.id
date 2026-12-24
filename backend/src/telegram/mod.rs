@@ -6,6 +6,7 @@ pub mod handler;
 pub mod keyboards;
 pub mod login;
 pub mod notify;
+pub mod plans;
 pub mod polling;
 pub mod queries;
 pub mod record;

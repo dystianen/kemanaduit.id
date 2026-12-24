@@ -3,7 +3,7 @@ use chrono::{DateTime, Utc};
 use super::{
     callbacks::Callback,
     commands::{self, Command},
-    format, keyboards, notify, queries, record,
+    format, keyboards, notify, plans, queries, record,
     record::app_err,
     types::{CallbackQuery, TgUser, Update},
 };
@@ -12,6 +12,7 @@ use crate::{
         categories, groups,
         period::{today_in, Period},
         sessions, transactions,
+        types::DebtDirection,
         users::{self, TelegramIdentity},
     },
     error::AppError,
@@ -135,6 +136,29 @@ async fn handle_message(
             Some(Command::Pengingat(arg)) => {
                 notify::reminder_command(state, &user, chat_id, arg.as_deref()).await?
             }
+            Some(Command::Target(arg)) => {
+                plans::target(state, &user, chat_id, arg.as_deref()).await?
+            }
+            Some(Command::Nabung(arg)) => {
+                plans::deposit(state, &user, chat_id, arg.as_deref(), 1).await?
+            }
+            Some(Command::Ambil(arg)) => {
+                plans::deposit(state, &user, chat_id, arg.as_deref(), -1).await?
+            }
+            Some(Command::Hutang(arg)) => {
+                plans::debt(
+                    state,
+                    &user,
+                    chat_id,
+                    arg.as_deref(),
+                    DebtDirection::Borrowed,
+                )
+                .await?
+            }
+            Some(Command::Piutang(arg)) => {
+                plans::debt(state, &user, chat_id, arg.as_deref(), DebtDirection::Lent).await?
+            }
+            Some(Command::Bayar(arg)) => plans::pay(state, &user, chat_id, arg.as_deref()).await?,
         }
         return Ok(());
     }

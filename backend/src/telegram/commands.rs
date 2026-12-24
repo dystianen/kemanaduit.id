@@ -19,12 +19,28 @@ pub enum Command {
     Budget(Option<String>),
     /// `/pengingat` / `/reminder` (None = show) or with an argument.
     Pengingat(Option<String>),
+    /// `/target` (list) or `/target <name> <amount>` (create / change target).
+    Target(Option<String>),
+    /// `/nabung <goal> <amount>`: deposit into a goal.
+    Nabung(Option<String>),
+    /// `/ambil <goal> <amount>`: withdraw from a goal.
+    Ambil(Option<String>),
+    /// `/hutang` (list) or `/hutang <person> <amount> [note]`: I owe someone.
+    Hutang(Option<String>),
+    /// `/piutang <person> <amount> [note]`: someone owes me.
+    Piutang(Option<String>),
+    /// `/bayar <person> [amount]`: a payment on open debts with that person.
+    Bayar(Option<String>),
 }
 
 /// Parses `/cmd`, `/cmd@AnyBot`, with arguments for `/hapus` and `/edit`.
 /// Indonesian and English names both work, whatever the user's language
 /// (`/saldo` = `/balance`, `/hari` = `/today`, …).
 /// Unknown commands and missing arguments yield `None`.
+fn opt(args: &str) -> Option<String> {
+    (!args.is_empty()).then(|| args.to_string())
+}
+
 pub fn parse(text: &str) -> Option<Command> {
     let text = text.trim();
     let rest = text.strip_prefix('/')?;
@@ -55,6 +71,12 @@ pub fn parse(text: &str) -> Option<Command> {
         "pengingat" | "reminder" | "reminders" => Some(Command::Pengingat(
             (!args.is_empty()).then(|| args.to_string()),
         )),
+        "target" | "goal" | "goals" => Some(Command::Target(opt(args))),
+        "nabung" | "save" => Some(Command::Nabung(opt(args))),
+        "ambil" | "withdraw" => Some(Command::Ambil(opt(args))),
+        "hutang" | "utang" | "debts" | "owe" => Some(Command::Hutang(opt(args))),
+        "piutang" | "lent" => Some(Command::Piutang(opt(args))),
+        "bayar" | "lunas" | "paid" => Some(Command::Bayar(opt(args))),
         "hapus" | "delete" => {
             let id = args.split_whitespace().next()?;
             Some(Command::Hapus(id.to_string()))

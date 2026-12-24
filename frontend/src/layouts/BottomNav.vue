@@ -16,7 +16,14 @@ const menuOpen = ref(false)
 const byName = (n: string) => mainNav.find((i) => i.name === n) as NavItem
 const left = [byName('overview'), byName('transactions')]
 const right = [byName('summary')]
-const menuItems = [byName('wallets'), byName('categories'), byName('groups'), settingsNav]
+const menuItems = [
+  byName('goals'),
+  byName('debts'),
+  byName('wallets'),
+  byName('categories'),
+  byName('groups'),
+  settingsNav,
+]
 const inMenu = (name: unknown) => menuItems.some((i) => i.name === name)
 
 const composer = useTxComposer()

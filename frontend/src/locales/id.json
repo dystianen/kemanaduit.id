@@ -23,7 +23,8 @@
     "type": "Tipe",
     "category": "Kategori",
     "wallet": "Kantong",
-    "member": "Anggota"
+    "member": "Anggota",
+    "amount": "Nominal"
   },
   "nav": {
     "main": "Navigasi utama",
@@ -50,7 +51,9 @@
       "overview": "Overview",
       "transactions": "Transaksi",
       "summary": "Summary"
-    }
+    },
+    "goals": "Target Tabungan",
+    "debts": "Hutang-Piutang"
   },
   "auth": {
     "title": "Masuk ke Northstar",
@@ -495,5 +498,106 @@
     "server": "Terjadi kesalahan di server. Coba lagi nanti.",
     "requestFailed": "Permintaan gagal.",
     "invalidResponse": "Respons server tidak valid."
+  },
+  "goals": {
+    "intro": "Tentukan tujuan, lalu isi sedikit demi sedikit. Bisa juga lewat bot: /nabung liburan 200rb",
+    "add": "Tambah Target",
+    "edit": "Ubah Target",
+    "saved": "Target disimpan.",
+    "deleted": "Target dihapus.",
+    "loadFailed": "Gagal memuat target",
+    "totalSaved": "Total terkumpul",
+    "separateNote": "Tabungan di sini dicatat terpisah dan tidak mengubah saldo kantong.",
+    "emptyTitle": "Belum ada target",
+    "emptyDesc": "Misalnya dana darurat, liburan, atau gadget baru. Buat target pertamamu.",
+    "done": "Tercapai 🎉",
+    "by": "Sampai {date}",
+    "noDeadline": "Tanpa tenggat",
+    "editAria": "Ubah target {name}",
+    "deleteAria": "Hapus target {name}",
+    "progressAria": "{name}: {pct}% terkumpul",
+    "perMonth": "Sisihkan {amount}/bulan supaya tepat waktu.",
+    "overdue": "Lewat tenggat, kurang {amount}.",
+    "left": "Kurang {amount} lagi.",
+    "progress": "Terkumpul {saved} dari {target}",
+    "reached": "Selamat! Target \"{name}\" tercapai 🎉",
+    "deleteTitle": "Hapus target ini?",
+    "deleteMessage": "Target dan riwayat setorannya akan dihapus. Saldo kantong tidak berubah.",
+    "form": {
+      "icon": "Ikon",
+      "namePlaceholder": "Contoh: Dana darurat",
+      "target": "Target",
+      "deadline": "Tenggat (opsional)",
+      "deadlineHint": "Kami hitung berapa yang perlu disisihkan per bulan.",
+      "nameRequired": "Nama target wajib diisi (maks. 60 karakter).",
+      "targetInvalid": "Target harus lebih dari 0 dan paling besar Rp1 triliun."
+    },
+    "entry": {
+      "open": "Setor / Ambil",
+      "deposit": "Setor",
+      "withdraw": "Ambil",
+      "mode": "Jenis",
+      "note": "Catatan (opsional)",
+      "history": "Riwayat",
+      "undo": "Hapus catatan ini",
+      "saved": "Tersimpan.",
+      "amountRequired": "Isi nominalnya."
+    }
+  },
+  "debts": {
+    "intro": "Catat siapa yang pinjam ke kamu dan ke siapa kamu pinjam. Lewat bot: /piutang andi 100rb",
+    "add": "Catat Hutang/Piutang",
+    "addShort": "Tambah",
+    "edit": "Ubah Catatan",
+    "saved": "Tersimpan.",
+    "deleted": "Catatan dihapus.",
+    "loadFailed": "Gagal memuat hutang-piutang",
+    "owedToYou": "Orang lain ke kamu",
+    "youOwe": "Kamu ke orang lain",
+    "separateNote": "Dicatat terpisah dan tidak mengubah saldo kantong.",
+    "emptyTitle": "Belum ada hutang-piutang",
+    "emptyDesc": "Pinjamkan uang ke teman atau pinjam ke saudara? Catat di sini supaya tidak lupa.",
+    "lent": "Piutang",
+    "borrowed": "Hutang",
+    "sectionLent": "Piutang (orang lain ke kamu)",
+    "sectionBorrowed": "Hutang (kamu ke orang lain)",
+    "sectionEmpty": "Tidak ada yang belum lunas.",
+    "due": "Jatuh tempo {date}",
+    "overdue": "Lewat jatuh tempo {date}",
+    "settledTitle": "Sudah lunas",
+    "show": "Tampilkan",
+    "hide": "Sembunyikan",
+    "editAria": "Ubah catatan {person}",
+    "deleteAria": "Hapus catatan {person}",
+    "historyAria": "Riwayat pembayaran {person}",
+    "deleteTitle": "Hapus catatan ini?",
+    "deleteMessage": "Catatan dan riwayat pembayarannya akan dihapus.",
+    "form": {
+      "direction": "Jenis",
+      "who": {
+        "lent": "Siapa yang pinjam?",
+        "borrowed": "Pinjam ke siapa?"
+      },
+      "personPlaceholder": "Contoh: Andi",
+      "note": "Catatan (opsional)",
+      "notePlaceholder": "Contoh: patungan makan",
+      "due": "Jatuh tempo (opsional)",
+      "personRequired": "Nama wajib diisi (maks. 60 karakter).",
+      "amountInvalid": "Nominal harus lebih dari 0 dan paling besar Rp1 triliun."
+    },
+    "pay": {
+      "open": "Catat pembayaran",
+      "title": "Pembayaran: {person}",
+      "desc": "Sisa {remaining} dari {total}",
+      "amount": "Nominal dibayar",
+      "hint": "Sudah terisi sisa penuh. Ubah kalau baru dicicil.",
+      "submit": "Simpan pembayaran",
+      "history": "Riwayat pembayaran",
+      "undo": "Hapus pembayaran ini",
+      "saved": "Pembayaran dicatat.",
+      "settled": "Lunas! 🎉",
+      "amountRequired": "Isi nominalnya.",
+      "tooMuch": "Paling banyak {amount}."
+    }
   }
 }

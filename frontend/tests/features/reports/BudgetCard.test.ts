@@ -9,14 +9,15 @@ import type { BudgetStatus } from '@/shared/api/types'
 const json = (body: unknown) =>
   new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json' } })
 const fetchMock = vi.fn<typeof fetch>()
+const Stub = defineComponent({ template: '<div />' })
 
 async function mountCard(rows: BudgetStatus[]) {
   fetchMock.mockImplementation(async () => json(rows))
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
-      { path: '/', component: defineComponent({ template: '<div />' }) },
-      { path: '/c', name: 'categories', component: defineComponent({ template: '<div />' }) },
+      { path: '/', component: Stub },
+      { path: '/c', name: 'categories', component: Stub },
     ],
   })
   const w = mount(BudgetCard, {

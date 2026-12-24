@@ -1,5 +1,7 @@
 pub mod budgets;
 pub mod categories;
+pub mod debts;
+pub mod goals;
 pub mod groups;
 pub mod identity_migration;
 pub mod invites;

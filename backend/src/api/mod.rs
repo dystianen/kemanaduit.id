@@ -6,7 +6,9 @@ use crate::state::AppState;
 
 pub mod auth;
 pub mod categories;
+pub mod debts;
 pub mod extract;
+pub mod goals;
 pub mod groups;
 pub mod me;
 pub mod reports;
@@ -77,7 +79,30 @@ pub fn router(dev_login: bool) -> Router<AppState> {
         .route("/groups/{gid}/reports/overview", get(reports::overview))
         .route("/groups/{gid}/reports/summary", get(reports::summary))
         .route("/groups/{gid}/reports/daily", get(reports::daily))
-        .route("/groups/{gid}/reports/budgets", get(reports::budgets));
+        .route("/groups/{gid}/reports/budgets", get(reports::budgets))
+        .route("/groups/{gid}/goals", get(goals::list).post(goals::create))
+        .route(
+            "/groups/{gid}/goals/{id}",
+            patch(goals::update).delete(goals::delete),
+        )
+        .route(
+            "/groups/{gid}/goals/{id}/entries",
+            get(goals::entries).post(goals::add_entry),
+        )
+        .route(
+            "/groups/{gid}/goals/{id}/entries/{entry}",
+            delete(goals::delete_entry),
+        )
+        .route("/groups/{gid}/debts", get(debts::list).post(debts::create))
+        .route(
+            "/groups/{gid}/debts/{id}",
+            patch(debts::update).delete(debts::delete),
+        )
+        .route("/groups/{gid}/debts/{id}/payments", post(debts::pay))
+        .route(
+            "/groups/{gid}/debts/{id}/payments/{payment}",
+            delete(debts::delete_payment),
+        );
     let router = if dev_login {
         router.route("/auth/dev-login", post(auth::dev_login))
     } else {

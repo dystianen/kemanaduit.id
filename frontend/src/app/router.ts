@@ -75,6 +75,18 @@ export const routes: RouteRecordRaw[] = [
         meta: { titleKey: 'nav.summary' },
       },
       {
+        path: 'goals',
+        name: 'goals',
+        component: () => import('@/features/goals/pages/GoalsPage.vue'),
+        meta: { titleKey: 'nav.goals' },
+      },
+      {
+        path: 'debts',
+        name: 'debts',
+        component: () => import('@/features/debts/pages/DebtsPage.vue'),
+        meta: { titleKey: 'nav.debts' },
+      },
+      {
         path: 'groups',
         name: 'groups',
         component: () => import('@/features/groups/pages/GroupsPage.vue'),

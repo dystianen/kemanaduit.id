@@ -103,7 +103,7 @@ fn validate_name(name: &str) -> AppResult<String> {
     Ok(name.to_string())
 }
 
-async fn summary_for(
+pub(crate) async fn summary_for(
     conn: &mut PgConnection,
     group_id: i64,
     user_id: i64,

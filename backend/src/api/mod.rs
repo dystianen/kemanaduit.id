@@ -1,10 +1,13 @@
-use axum::{middleware, routing::get, routing::patch, routing::post, routing::put, Router};
+use axum::{
+    middleware, routing::delete, routing::get, routing::patch, routing::post, routing::put, Router,
+};
 
 use crate::state::AppState;
 
 pub mod auth;
 pub mod categories;
 pub mod extract;
+pub mod groups;
 pub mod me;
 pub mod reports;
 pub mod transactions;
@@ -20,6 +23,20 @@ pub fn router(dev_login: bool) -> Router<AppState> {
         .route("/auth/logout", post(auth::logout))
         .route("/me", get(me::get_me).patch(me::patch_me))
         .route("/me/active-group", put(me::set_active_group))
+        .route("/groups", get(groups::list).post(groups::create))
+        .route("/groups/{gid}", patch(groups::rename))
+        .route("/groups/{gid}/members", get(groups::members))
+        .route("/groups/{gid}/members/{uid}", delete(groups::remove_member))
+        .route(
+            "/groups/{gid}/invites",
+            get(groups::list_invites).post(groups::create_invite),
+        )
+        .route(
+            "/groups/{gid}/invites/{token}",
+            delete(groups::revoke_invite),
+        )
+        .route("/invites/{token}", get(groups::preview_invite))
+        .route("/invites/{token}/accept", post(groups::accept_invite))
         .route(
             "/groups/{gid}/wallets",
             get(wallets::list).post(wallets::create),

@@ -1,6 +1,6 @@
 use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Deserializer, Serialize};
-use sqlx::{FromRow, PgPool, Postgres, QueryBuilder};
+use sqlx::{FromRow, PgConnection, PgPool, Postgres, QueryBuilder};
 
 use super::{
     categories,
@@ -187,8 +187,8 @@ fn clean_note(note: &str) -> AppResult<String> {
 }
 
 /// The category must exist in the group and match `kind`.
-async fn check_category(pool: &PgPool, gid: i64, id: i64, kind: TxKind) -> AppResult<()> {
-    match categories::get(pool, gid, id).await {
+async fn check_category(conn: &mut PgConnection, gid: i64, id: i64, kind: TxKind) -> AppResult<()> {
+    match categories::get_conn(conn, gid, id).await {
         Ok(c) if c.kind == kind => Ok(()),
         Ok(_) | Err(AppError::NotFound) => {
             Err(AppError::Validation("Kategori tidak valid.".into()))
@@ -197,8 +197,8 @@ async fn check_category(pool: &PgPool, gid: i64, id: i64, kind: TxKind) -> AppRe
     }
 }
 
-async fn check_wallet(pool: &PgPool, gid: i64, id: i64) -> AppResult<()> {
-    match wallets::get(pool, gid, id).await {
+async fn check_wallet(conn: &mut PgConnection, gid: i64, id: i64) -> AppResult<()> {
+    match wallets::get_conn(conn, gid, id).await {
         Ok(_) => Ok(()),
         Err(AppError::NotFound) => Err(AppError::Validation("Kantong tidak valid.".into())),
         Err(e) => Err(e),
@@ -214,14 +214,17 @@ fn is_short_id_collision(e: &sqlx::Error) -> bool {
 pub async fn create(pool: &PgPool, gid: i64, new: NewTx) -> AppResult<TxView> {
     validate_amount(new.amount)?;
     let note = clean_note(&new.note)?;
-    if let Some(cid) = new.category_id {
-        check_category(pool, gid, cid, new.kind).await?;
+    {
+        let mut conn = pool.acquire().await?;
+        if let Some(cid) = new.category_id {
+            check_category(&mut conn, gid, cid, new.kind).await?;
+        }
+        if let Some(id) = new.wallet_id {
+            check_wallet(&mut conn, gid, id).await?;
+        }
     }
     let wallet_id = match new.wallet_id {
-        Some(id) => {
-            check_wallet(pool, gid, id).await?;
-            id
-        }
+        Some(id) => id,
         None => wallets::default_id(pool, gid).await?,
     };
     for _ in 0..SHORT_ID_ATTEMPTS {
@@ -392,13 +395,13 @@ pub async fn update(
 
     let category_id = match patch.category_id {
         Some(Some(cid)) => {
-            check_category(pool, gid, cid, kind).await?;
+            check_category(&mut tx, gid, cid, kind).await?;
             Some(cid)
         }
         Some(None) => None,
         // Untouched category survives unless the kind changed and no longer matches.
         None => match cur_cat {
-            Some(cid) if kind != cur_kind => match categories::get(pool, gid, cid).await {
+            Some(cid) if kind != cur_kind => match categories::get_conn(&mut tx, gid, cid).await {
                 Ok(c) if c.kind == kind => Some(cid),
                 Ok(_) | Err(AppError::NotFound) => None,
                 Err(e) => return Err(e),
@@ -407,7 +410,7 @@ pub async fn update(
         },
     };
     if let Some(w) = patch.wallet_id {
-        check_wallet(pool, gid, w).await?;
+        check_wallet(&mut tx, gid, w).await?;
     }
 
     sqlx::query(

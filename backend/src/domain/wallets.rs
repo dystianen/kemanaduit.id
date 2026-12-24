@@ -118,7 +118,7 @@ pub async fn list(pool: &PgPool, gid: i64) -> AppResult<Vec<Wallet>> {
     rows.into_iter().map(WalletRow::into_wallet).collect()
 }
 
-async fn get_conn(conn: &mut PgConnection, gid: i64, id: i64) -> AppResult<Wallet> {
+pub(crate) async fn get_conn(conn: &mut PgConnection, gid: i64, id: i64) -> AppResult<Wallet> {
     let row: WalletRow = sqlx::query_as(&format!("{SELECT} WHERE w.group_id = $1 AND w.id = $2"))
         .bind(gid)
         .bind(id)

@@ -424,3 +424,145 @@ async fn delete_204_then_404(pool: PgPool) {
     let (status, _) = app.request(Method::GET, &path, None, Some(&cookie)).await;
     assert_eq!(status, StatusCode::NOT_FOUND);
 }
+
+#[sqlx::test(migrations = "./migrations")]
+async fn invalid_query_params_422_indonesian(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let (user, cookie) = app.login(1, "Anto").await;
+    for qs in ["kind=foo", "limit=abc", "from=2026-13-01"] {
+        let (status, body) = app
+            .request(
+                Method::GET,
+                &format!("{}?{qs}", txs(user.active_group_id)),
+                None,
+                Some(&cookie),
+            )
+            .await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{qs}");
+        assert_eq!(body["message"], "Parameter tidak valid.", "{qs}");
+    }
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn patch_with_other_group_refs_422(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let (a, cookie_a) = app.login(1, "Anto").await;
+    let (b, cookie_b) = app.login(2, "Budi").await;
+    let gid = a.active_group_id;
+    let (_, tx) = post(
+        &app,
+        gid,
+        &cookie_a,
+        json!({"kind": "expense", "amount": 100}),
+    )
+    .await;
+    let path = format!("{}/{}", txs(gid), tx["id"]);
+    let foreign_cat = category_id(&app, b.active_group_id, &cookie_b, "expense").await;
+    let (status, body) = app
+        .request(
+            Method::PATCH,
+            &path,
+            Some(json!({"category_id": foreign_cat})),
+            Some(&cookie_a),
+        )
+        .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(body["message"], "Kategori tidak valid.");
+    let (_, wallets) = app
+        .request(
+            Method::GET,
+            &format!("/api/groups/{}/wallets", b.active_group_id),
+            None,
+            Some(&cookie_b),
+        )
+        .await;
+    let (status, body) = app
+        .request(
+            Method::PATCH,
+            &path,
+            Some(json!({"wallet_id": wallets[0]["id"]})),
+            Some(&cookie_a),
+        )
+        .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(body["message"], "Kantong tidak valid.");
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn limit_bounds_and_note_length_and_created_by(pool: PgPool) {
+    let app = TestApp::new(pool.clone());
+    let (owner, cookie_o) = app.login(1, "Anto").await;
+    let (member, cookie_m) = app.login(2, "Budi").await;
+    let shared = groups::create_shared(&pool, owner.id, "Rumah")
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO group_members (group_id, user_id, role) VALUES ($1, $2, 'member')")
+        .bind(shared.id)
+        .bind(member.id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let gid = shared.id;
+    for (cookie, day) in [
+        (&cookie_o, 1),
+        (&cookie_o, 2),
+        (&cookie_m, 3),
+        (&cookie_m, 4),
+    ] {
+        post(
+            &app,
+            gid,
+            cookie,
+            json!({"kind": "expense", "amount": 100, "occurred_on": format!("2026-04-{day:02}")}),
+        )
+        .await;
+    }
+    let (_, r) = app
+        .request(
+            Method::GET,
+            &format!("{}?limit=0", txs(gid)),
+            None,
+            Some(&cookie_o),
+        )
+        .await;
+    assert_eq!(r["items"].as_array().unwrap().len(), 1);
+    assert!(r["next_cursor"].is_string());
+    let (_, r) = app
+        .request(
+            Method::GET,
+            &format!("{}?limit=500", txs(gid)),
+            None,
+            Some(&cookie_o),
+        )
+        .await;
+    assert!(r["items"].as_array().unwrap().len() <= 200);
+    let (_, r) = app
+        .request(
+            Method::GET,
+            &format!("{}?created_by={}", txs(gid), member.id),
+            None,
+            Some(&cookie_o),
+        )
+        .await;
+    let items = r["items"].as_array().unwrap();
+    assert_eq!(items.len(), 2);
+    assert!(items.iter().all(|t| t["created_by"]["id"] == member.id));
+    let (_, r) = app
+        .request(
+            Method::GET,
+            &format!("{}?from=2026-04-02&to=2026-04-04", txs(gid)),
+            None,
+            Some(&cookie_o),
+        )
+        .await;
+    assert_eq!(r["items"].as_array().unwrap().len(), 3);
+    let (status, body) = post(
+        &app,
+        gid,
+        &cookie_o,
+        json!({"kind": "expense", "amount": 100, "note": "x".repeat(201)}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(body["message"], "Catatan maksimal 200 karakter.");
+}

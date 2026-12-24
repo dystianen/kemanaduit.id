@@ -167,7 +167,7 @@ pub async fn list(pool: &PgPool, gid: i64) -> AppResult<Vec<Category>> {
     rows.into_iter().map(CategoryRow::into_category).collect()
 }
 
-async fn get_conn(conn: &mut PgConnection, gid: i64, id: i64) -> AppResult<Category> {
+pub(crate) async fn get_conn(conn: &mut PgConnection, gid: i64, id: i64) -> AppResult<Category> {
     let row: CategoryRow = sqlx::query_as(&format!("{SELECT} WHERE group_id = $1 AND id = $2"))
         .bind(gid)
         .bind(id)

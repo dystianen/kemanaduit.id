@@ -1,5 +1,5 @@
 use axum::{
-    extract::{FromRequest, FromRequestParts, Request},
+    extract::{FromRequest, FromRequestParts, Query, Request},
     http::{header, request::Parts, HeaderMap, Method},
     middleware::Next,
     response::Response,
@@ -86,6 +86,24 @@ where
                 }
                 _ => Err(AppError::Validation("Isi permintaan tidak valid.".into())),
             },
+        }
+    }
+}
+
+/// Query-string extractor whose rejections use the API error format (422).
+pub struct ApiQuery<T>(pub T);
+
+impl<T, S> FromRequestParts<S> for ApiQuery<T>
+where
+    T: DeserializeOwned,
+    S: Send + Sync,
+{
+    type Rejection = AppError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> AppResult<Self> {
+        match Query::<T>::from_request_parts(parts, state).await {
+            Ok(Query(v)) => Ok(ApiQuery(v)),
+            Err(_) => Err(AppError::Validation("Parameter tidak valid.".into())),
         }
     }
 }

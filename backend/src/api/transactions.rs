@@ -1,19 +1,19 @@
 use axum::{
-    extract::{rejection::QueryRejection, Path, Query, State},
+    extract::{Path, State},
     http::StatusCode,
     Json,
 };
 use chrono::{NaiveDate, Utc};
 use serde::Deserialize;
 
-use super::extract::{ApiJson, CurrentUser};
+use super::extract::{ApiJson, ApiQuery, CurrentUser};
 use crate::{
     domain::{
         groups, period,
         transactions::{self, NewTx, TxFilter, TxPage, TxPatch, TxView},
         types::{Source, TxKind},
     },
-    error::{AppError, AppResult},
+    error::AppResult,
     state::AppState,
 };
 
@@ -32,10 +32,9 @@ pub async fn list(
     State(state): State<AppState>,
     cu: CurrentUser,
     Path(gid): Path<i64>,
-    query: Result<Query<TxFilter>, QueryRejection>,
+    ApiQuery(filter): ApiQuery<TxFilter>,
 ) -> AppResult<Json<TxPage>> {
     groups::require_member(&state.pool, gid, cu.user.id).await?;
-    let Query(filter) = query.map_err(|e| AppError::Validation(e.body_text()))?;
     Ok(Json(transactions::list(&state.pool, gid, &filter).await?))
 }
 

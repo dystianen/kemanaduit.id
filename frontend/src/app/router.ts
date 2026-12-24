@@ -104,6 +104,13 @@ export function createAppRouter(history: RouterHistory = createWebHistory()): Ro
     scrollBehavior: (_to, _from, saved) => saved ?? { top: 0 },
   })
 
+  // Dashboard pages scroll inside #app-scroll (see DashboardLayout), which scrollBehavior
+  // does not reach: reset it on real navigations, but not on query-only changes (filters).
+  router.afterEach((to, from) => {
+    if (to.path === from.path) return
+    document.getElementById('app-scroll')?.scrollTo({ top: 0 })
+  })
+
   router.beforeEach(async (to) => {
     const session = useSessionStore()
     const needsAuth = to.matched.some((r) => r.meta.requiresAuth)

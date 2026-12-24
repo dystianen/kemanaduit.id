@@ -54,8 +54,15 @@ async function logout() {
   <template v-else>
     <AppBackground />
     <SidebarRail @logout="logout" />
+    <!--
+      The dashboard scrolls inside this container, not the document. Mobile browsers slide
+      their toolbars away while the document scrolls, which drags every fixed layer (the photo
+      backdrop) along with them; with the document never scrolling, the toolbars stay put and
+      the backdrop stays still.
+    -->
     <div
-      class="px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] md:pr-6 md:pb-10 md:pl-[104px] lg:pr-8 lg:pl-[112px]"
+      id="app-scroll"
+      class="fixed inset-0 overflow-y-auto overscroll-y-contain px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] md:pr-6 md:pb-10 md:pl-[104px] lg:pr-8 lg:pl-[112px]"
     >
       <div class="mx-auto w-full max-w-[1440px]">
         <TopBar />

@@ -81,7 +81,7 @@ mod tests {
     #[test]
     fn url_button_only_for_public_https() {
         assert!(url_button_allowed(
-            "https://northstar.example.com/auth/magic?token=x"
+            "https://kemanaduit.example.com/auth/magic?token=x"
         ));
         assert!(!url_button_allowed(
             "http://localhost:5173/auth/magic?token=x"

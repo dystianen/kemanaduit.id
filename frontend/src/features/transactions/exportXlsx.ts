@@ -16,7 +16,7 @@ export const EXPORT_PERIODS: { value: ExportPeriod; labelKey: string }[] = [
   { value: 'all', labelKey: 'transactions.exportModal.periods.all' },
 ]
 
-export const FALLBACK_FILENAME = 'northstar-transaksi.xlsx'
+export const FALLBACK_FILENAME = 'kemanaduit-transaksi.xlsx'
 
 export interface ExportRange {
   from: string | null

@@ -65,7 +65,7 @@ const shortDate = (iso: string, lang = currentLocale()) =>
 
 /** 1 px vertical line at the active x (this chart only). */
 const crosshair: Plugin<'line'> = {
-  id: 'northstarCrosshair',
+  id: 'kemanaduitCrosshair',
   beforeDatasetsDraw(chart) {
     const active = chart.tooltip?.getActiveElements() ?? []
     if (!active.length) return

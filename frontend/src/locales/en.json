@@ -42,7 +42,7 @@
     "recordNew": "Add a new transaction",
     "recordViaTelegram": "Log via Telegram",
     "account": "Account: {name}",
-    "logoHome": "Northstar — Overview",
+    "logoHome": "Kemanaduit — Overview",
     "loadFailed": "Couldn't load your data",
     "serverUnreachable": "Can't reach the server.",
     "refreshing": "Refreshing data",
@@ -57,7 +57,7 @@
     "recurring": "Recurring"
   },
   "auth": {
-    "title": "Log in to Northstar",
+    "title": "Log in to Kemanaduit",
     "tagline": "Log your spending in a Telegram chat and keep track of it all here.",
     "orType": "Or type {command} in the Telegram bot to get a login link",
     "language": "Language",
@@ -444,7 +444,7 @@
       "urlAria": "Invite link {label}",
       "copy": "Copy",
       "share": "Share on Telegram",
-      "shareText": "Join our Northstar group",
+      "shareText": "Join our Kemanaduit group",
       "revoke": "Revoke",
       "copied": "Link copied.",
       "copyManual": "Press Ctrl+C / ⌘C to copy the link.",
@@ -470,7 +470,7 @@
     "loadFailed": "Couldn't load the invite",
     "eyebrow": "Group invite",
     "headline": "{inviter} invited you to the group {group}",
-    "tagline": "Track and manage money together in Northstar.",
+    "tagline": "Track and manage money together in Kemanaduit.",
     "join": "Join",
     "signedInAs": "Logged in as {name}",
     "loginFirst": "Log in first to join.",
@@ -527,26 +527,26 @@
     }
   },
   "pwa": {
-    "updateAvailable": "A new version of Northstar is available",
+    "updateAvailable": "A new version of Kemanaduit is available",
     "reload": "Reload",
     "card": {
       "title": "Install the app",
-      "installing": "Installing Northstar.",
+      "installing": "Installing Kemanaduit.",
       "installFailed": "Couldn't open the install dialog. Please try again.",
-      "installed": "Northstar is installed on this device.",
-      "promptDesc": "Add Northstar to your home screen to open it like an app, without the browser.",
-      "button": "Install Northstar",
-      "iosDesc": "Add Northstar to your home screen to open it like an app.",
+      "installed": "Kemanaduit is installed on this device.",
+      "promptDesc": "Add Kemanaduit to your home screen to open it like an app, without the browser.",
+      "button": "Install Kemanaduit",
+      "iosDesc": "Add Kemanaduit to your home screen to open it like an app.",
       "iosStep1": "Tap the Share button (the box with an arrow pointing up) in Safari",
       "iosStep2": "Choose 'Add to Home Screen'",
       "iosStep3": "Tap 'Add'",
-      "insecure": "Install only works over HTTPS. Open Northstar from an https domain or localhost.",
-      "unsupported": "This browser doesn't offer install yet. Open Northstar in Chrome or Edge, or use the browser menu → \"Install app\" / \"Add to Home screen\"."
+      "insecure": "Install only works over HTTPS. Open Kemanaduit from an https domain or localhost.",
+      "unsupported": "This browser doesn't offer install yet. Open Kemanaduit in Chrome or Edge, or use the browser menu → \"Install app\" / \"Add to Home screen\"."
     },
     "hint": {
-      "text": "Add Northstar to your home screen.",
+      "text": "Add Kemanaduit to your home screen.",
       "install": "Install",
-      "aria": "Install Northstar",
+      "aria": "Install Kemanaduit",
       "dismiss": "Hide install suggestion"
     }
   },

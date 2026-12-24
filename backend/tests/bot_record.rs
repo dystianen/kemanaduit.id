@@ -22,7 +22,7 @@ async fn start_creates_account_with_dashboard_button(pool: PgPool) {
     assert_eq!(sent.len(), 1);
     assert!(sent[0]
         .text
-        .starts_with("Halo, Tester! 👋\nSelamat datang di Northstar."));
+        .starts_with("Halo, Tester! 👋\nSelamat datang di Kemanaduit."));
     // Local PUBLIC_URL: Telegram rejects localhost URL buttons, so the link is in the text.
     assert!(sent[0].kb.is_none());
     assert!(sent[0]
@@ -36,7 +36,7 @@ async fn start_creates_account_with_dashboard_button(pool: PgPool) {
 #[sqlx::test(migrations = "./migrations")]
 async fn start_with_public_https_url_uses_button(pool: PgPool) {
     let mut config = cash_tracker::config::Config::for_tests("postgres://unused");
-    config.public_url = "https://northstar.example.com/".into();
+    config.public_url = "https://kemanaduit.example.com/".into();
     let app = TestApp::with_config(pool, config).await;
     app.send_update(tg_text(1, TG, "/start")).await;
     let sent = app.bot.take();
@@ -44,7 +44,7 @@ async fn start_with_public_https_url_uses_button(pool: PgPool) {
     match &kb[0][0] {
         InlineButton::Url { text, url } => {
             assert_eq!(text, "Buka dashboard");
-            assert!(url.starts_with("https://northstar.example.com/auth/magic?token="));
+            assert!(url.starts_with("https://kemanaduit.example.com/auth/magic?token="));
         }
         other => panic!("unexpected button {other:?}"),
     }

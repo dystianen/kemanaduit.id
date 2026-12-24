@@ -12,7 +12,7 @@ const { t } = useI18n()
 // Follows both navigation and language switches.
 watchEffect(() => {
   const key = route.meta.titleKey
-  document.title = key ? `${t(key)} · Northstar` : 'Northstar'
+  document.title = key ? `${t(key)} · Kemanaduit` : 'Kemanaduit'
 })
 </script>
 

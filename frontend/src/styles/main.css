@@ -7,7 +7,7 @@
 @import '@fontsource/plus-jakarta-sans/latin-600.css';
 
 /*
- * Design System "Northstar" (dark): neutral graphite frosted glass over a softly lit charcoal
+ * Design System "Kemanaduit" (dark): neutral graphite frosted glass over a softly lit charcoal
  * backdrop, with solid lime and cyan highlight surfaces carrying dark text.
  * Tailwind's default palette is removed on purpose: components may only use these tokens
  * (bg-glass, text-fg-muted, rounded-card, ...).

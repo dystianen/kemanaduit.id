@@ -89,7 +89,7 @@ const ID: Labels = Labels {
     income: "Pemasukan",
     expense: "Pengeluaran",
     no_category: "Tanpa kategori",
-    summary_title: "Ringkasan Northstar",
+    summary_title: "Ringkasan Kemanaduit",
     period: "Periode",
     active_filters: "Filter aktif",
     generated: "Dibuat",
@@ -109,7 +109,7 @@ const ID: Labels = Labels {
     since: "Sejak",
     until: "Sampai",
     all_time: "Semua waktu",
-    file_prefix: "northstar-transaksi",
+    file_prefix: "kemanaduit-transaksi",
     file_all: "semua",
     file_start: "awal",
     file_end: "akhir",
@@ -150,7 +150,7 @@ const EN: Labels = Labels {
     income: "Income",
     expense: "Expense",
     no_category: "Uncategorized",
-    summary_title: "Northstar Summary",
+    summary_title: "Kemanaduit Summary",
     period: "Period",
     active_filters: "Active filters",
     generated: "Generated",
@@ -170,7 +170,7 @@ const EN: Labels = Labels {
     since: "Since",
     until: "Until",
     all_time: "All time",
-    file_prefix: "northstar-transactions",
+    file_prefix: "kemanaduit-transactions",
     file_all: "all",
     file_start: "start",
     file_end: "end",
@@ -435,15 +435,15 @@ mod tests {
     fn filenames_and_timestamp() {
         assert_eq!(
             filename(Lang::Id, None, None),
-            "northstar-transaksi-semua.xlsx"
+            "kemanaduit-transaksi-semua.xlsx"
         );
         assert_eq!(
             filename(Lang::Id, Some(d(2026, 12, 1)), Some(d(2026, 12, 31))),
-            "northstar-transaksi-2026-12-01_2026-12-31.xlsx"
+            "kemanaduit-transaksi-2026-12-01_2026-12-31.xlsx"
         );
         assert_eq!(
             filename(Lang::Id, None, Some(d(2026, 12, 31))),
-            "northstar-transaksi-awal_2026-12-31.xlsx"
+            "kemanaduit-transaksi-awal_2026-12-31.xlsx"
         );
         let at = DateTime::parse_from_rfc3339("2026-12-24T07:05:00Z")
             .unwrap()
@@ -485,10 +485,10 @@ mod tests {
             "Type: Income; Wallet: Cash; Recorded by: Rina; Search: salary"
         );
         assert_eq!(thousands(en, 10_000), "10,000");
-        assert_eq!(filename(en, None, None), "northstar-transactions-all.xlsx");
+        assert_eq!(filename(en, None, None), "kemanaduit-transactions-all.xlsx");
         assert_eq!(
             filename(en, Some(d(2026, 12, 1)), None),
-            "northstar-transactions-2026-12-01_end.xlsx"
+            "kemanaduit-transactions-2026-12-01_end.xlsx"
         );
     }
 }

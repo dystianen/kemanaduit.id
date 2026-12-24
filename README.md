@@ -1,6 +1,6 @@
-# Northstar ✦
+# Kemanaduit
 
-Northstar adalah aplikasi pencatat keuangan multi-user. Bot Telegram: [@northstar_money_bot](https://t.me/northstar_money_bot). Catat transaksi lewat bot Telegram dengan bahasa natural (mis. `kopi 18rb, parkir 5rb`), lalu lihat dan kelola datanya di dashboard web, termasuk grup bersama (keluarga/pasangan). Spesifikasi lengkap ada di [PRD.md](PRD.md).
+Kemanaduit adalah aplikasi pencatat keuangan multi-user. Bot Telegram: [@northstar_money_bot](https://t.me/northstar_money_bot). Catat transaksi lewat bot Telegram dengan bahasa natural (mis. `kopi 18rb, parkir 5rb`), lalu lihat dan kelola datanya di dashboard web, termasuk grup bersama (keluarga/pasangan). Spesifikasi lengkap ada di [PRD.md](PRD.md).
 
 ## Arsitektur
 
@@ -188,7 +188,7 @@ Tambahkan `#namagrup` di pesan untuk mencatat ke grup lain tanpa pindah grup akt
 - **Web**: tombol "Scan struk" di form tambah transaksi. Hasilnya hanya mengisi form, jadi masih bisa dicek dulu sebelum disimpan.
 - Butuh `GEMINI_API_KEY` (Google AI Studio). Model bisa diganti lewat `GEMINI_MODEL` (default `gemini-3.5-flash-lite`). Tanpa key, fitur ini otomatis mati.
 - Batas 30 scan per pengguna per 24 jam. Ukuran gambar maksimal 8 MB (web mengecilkan foto dulu sebelum upload).
-- Privasi: gambar dikirim ke Google Gemini untuk dibaca dan **tidak disimpan** oleh Northstar. Catatan: di tier gratis Gemini, Google dapat memakai data untuk meningkatkan produknya. Pakai tier berbayar kalau itu jadi masalah.
+- Privasi: gambar dikirim ke Google Gemini untuk dibaca dan **tidak disimpan** oleh Kemanaduit. Catatan: di tier gratis Gemini, Google dapat memakai data untuk meningkatkan produknya. Pakai tier berbayar kalau itu jadi masalah.
 
 ## Bahasa / Language
 
@@ -198,11 +198,11 @@ Bot, pesan error API, dan ekspor Excel tersedia dalam Bahasa Indonesia (default)
 
 Dashboard bisa dipasang ke layar utama/desktop dan dibuka seperti aplikasi (tanpa bar browser). Syaratnya **HTTPS** (atau `http://localhost`): service worker dan install tidak jalan di alamat `http://` biasa, termasuk IP LAN seperti `http://192.168.x.x:5173`. Di produksi Caddy sudah memberi HTTPS.
 
-- **Android (Chrome):** buka dashboard → menu ⋮ → **Install app** / **Tambahkan ke layar utama**. Bisa juga lewat **Pengaturan → Install Aplikasi → Install Northstar** (atau kartu kecil di Overview).
+- **Android (Chrome):** buka dashboard → menu ⋮ → **Install app** / **Tambahkan ke layar utama**. Bisa juga lewat **Pengaturan → Install Aplikasi → Install Kemanaduit** (atau kartu kecil di Overview).
 - **iOS/iPadOS (Safari):** tap tombol **Share** (kotak dengan panah ke atas) → **Add to Home Screen** → **Add**. iOS tidak punya tombol install otomatis.
 - **Desktop (Chrome/Edge):** klik ikon install di address bar, atau **Pengaturan → Install Aplikasi**.
 
-Saat ada deploy baru, aplikasi yang terbuka menampilkan "Versi baru Northstar tersedia" dengan tombol **Muat ulang** (cek otomatis tiap jam). Data `/api/*` tidak pernah di-cache oleh service worker, hanya kerangka aplikasinya (JS, CSS, font, ikon).
+Saat ada deploy baru, aplikasi yang terbuka menampilkan "Versi baru Kemanaduit tersedia" dengan tombol **Muat ulang** (cek otomatis tiap jam). Data `/api/*` tidak pernah di-cache oleh service worker, hanya kerangka aplikasinya (JS, CSS, font, ikon).
 
 Ikon PWA dibuat dari `frontend/public/pwa-icon.svg` dan `pwa-maskable.svg`; setelah mengubahnya jalankan `npm run generate-pwa-assets` lalu commit PNG-nya.
 

@@ -42,7 +42,7 @@
     "recordNew": "Catat transaksi baru",
     "recordViaTelegram": "Catat via Telegram",
     "account": "Akun: {name}",
-    "logoHome": "Northstar — Overview",
+    "logoHome": "Kemanaduit — Overview",
     "loadFailed": "Tidak dapat memuat data",
     "serverUnreachable": "Server tidak dapat dihubungi.",
     "refreshing": "Memperbarui data",
@@ -57,7 +57,7 @@
     "recurring": "Rutin"
   },
   "auth": {
-    "title": "Masuk ke Northstar",
+    "title": "Masuk ke Kemanaduit",
     "tagline": "Catat pengeluaran lewat chat Telegram, pantau semuanya di sini.",
     "orType": "Atau ketik {command} di bot Telegram untuk link login",
     "language": "Bahasa",
@@ -444,7 +444,7 @@
       "urlAria": "Link undangan {label}",
       "copy": "Salin",
       "share": "Bagikan ke Telegram",
-      "shareText": "Gabung ke grup Northstar kita",
+      "shareText": "Gabung ke grup Kemanaduit kita",
       "revoke": "Cabut",
       "copied": "Link disalin.",
       "copyManual": "Tekan Ctrl+C / ⌘C untuk menyalin link.",
@@ -470,7 +470,7 @@
     "loadFailed": "Gagal memuat undangan",
     "eyebrow": "Undangan Grup",
     "headline": "{inviter} mengundangmu ke grup {group}",
-    "tagline": "Catat dan pantau keuangan bersama di Northstar.",
+    "tagline": "Catat dan pantau keuangan bersama di Kemanaduit.",
     "join": "Gabung",
     "signedInAs": "Masuk sebagai {name}",
     "loginFirst": "Masuk dulu untuk bergabung.",
@@ -527,26 +527,26 @@
     }
   },
   "pwa": {
-    "updateAvailable": "Versi baru Northstar tersedia",
+    "updateAvailable": "Versi baru Kemanaduit tersedia",
     "reload": "Muat ulang",
     "card": {
       "title": "Install Aplikasi",
-      "installing": "Northstar sedang dipasang.",
+      "installing": "Kemanaduit sedang dipasang.",
       "installFailed": "Gagal membuka dialog install. Coba lagi.",
-      "installed": "Northstar sudah terpasang di perangkat ini.",
-      "promptDesc": "Pasang Northstar di layar utama supaya bisa dibuka seperti aplikasi, tanpa browser.",
-      "button": "Install Northstar",
-      "iosDesc": "Pasang Northstar di layar utama supaya bisa dibuka seperti aplikasi.",
+      "installed": "Kemanaduit sudah terpasang di perangkat ini.",
+      "promptDesc": "Pasang Kemanaduit di layar utama supaya bisa dibuka seperti aplikasi, tanpa browser.",
+      "button": "Install Kemanaduit",
+      "iosDesc": "Pasang Kemanaduit di layar utama supaya bisa dibuka seperti aplikasi.",
       "iosStep1": "Tap tombol Share (kotak dengan panah ke atas) di Safari",
       "iosStep2": "Pilih 'Add to Home Screen'",
       "iosStep3": "Tap 'Add'",
-      "insecure": "Install hanya tersedia lewat alamat HTTPS. Buka Northstar dari domain https atau localhost.",
-      "unsupported": "Browser ini belum menawarkan install. Buka Northstar di Chrome atau Edge, atau pakai menu browser → \"Install app\" / \"Add to Home screen\"."
+      "insecure": "Install hanya tersedia lewat alamat HTTPS. Buka Kemanaduit dari domain https atau localhost.",
+      "unsupported": "Browser ini belum menawarkan install. Buka Kemanaduit di Chrome atau Edge, atau pakai menu browser → \"Install app\" / \"Add to Home screen\"."
     },
     "hint": {
-      "text": "Pasang Northstar di layar utama.",
+      "text": "Pasang Kemanaduit di layar utama.",
       "install": "Install",
-      "aria": "Install Northstar",
+      "aria": "Install Kemanaduit",
       "dismiss": "Sembunyikan saran install"
     }
   },

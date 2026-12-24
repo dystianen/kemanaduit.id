@@ -49,10 +49,10 @@ describe('InstallAppCard', () => {
     const w = mount(InstallAppCard)
     expect(w.text()).toContain('Install Aplikasi')
     expect(w.find('[data-test="install-prompt"]').text()).toContain(
-      'Pasang Northstar di layar utama supaya bisa dibuka seperti aplikasi, tanpa browser.',
+      'Pasang Kemanaduit di layar utama supaya bisa dibuka seperti aplikasi, tanpa browser.',
     )
     const button = w.find('[data-test="install-button"]')
-    expect(button.text()).toContain('Install Northstar')
+    expect(button.text()).toContain('Install Kemanaduit')
     await button.trigger('click')
     await flushPromises()
     expect(state.install).toHaveBeenCalledOnce()
@@ -64,7 +64,7 @@ describe('InstallAppCard', () => {
     state.deferred.value = true
     const w = mount(InstallAppCard)
     expect(w.find('[data-test="install-installed"]').text()).toBe(
-      'Northstar sudah terpasang di perangkat ini.',
+      'Kemanaduit sudah terpasang di perangkat ini.',
     )
     expect(has(w, 'install-button')).toBe(false)
   })
@@ -83,7 +83,7 @@ describe('InstallAppCard', () => {
     state.isSecure = false
     const w = mount(InstallAppCard)
     expect(w.find('[data-test="install-insecure"]').text()).toBe(
-      'Install hanya tersedia lewat alamat HTTPS. Buka Northstar dari domain https atau localhost.',
+      'Install hanya tersedia lewat alamat HTTPS. Buka Kemanaduit dari domain https atau localhost.',
     )
   })
 

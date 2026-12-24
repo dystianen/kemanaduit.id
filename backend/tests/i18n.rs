@@ -294,7 +294,7 @@ async fn telegram_start_with_english_client(pool: PgPool) {
     assert!(
         sent[0]
             .text
-            .starts_with("Hi, Sam! 👋\nWelcome to Northstar."),
+            .starts_with("Hi, Sam! 👋\nWelcome to Kemanaduit."),
         "{}",
         sent[0].text
     );
@@ -463,7 +463,7 @@ async fn export_in_english(pool: PgPool) {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(
         headers[header::CONTENT_DISPOSITION],
-        "attachment; filename=\"northstar-transactions-all.xlsx\""
+        "attachment; filename=\"kemanaduit-transactions-all.xlsx\""
     );
     let mut wb: Xlsx<_> = open_workbook_from_rs(Cursor::new(bytes)).unwrap();
     assert_eq!(wb.sheet_names(), vec!["Transactions", "Summary"]);

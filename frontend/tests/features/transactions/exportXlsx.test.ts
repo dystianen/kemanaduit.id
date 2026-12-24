@@ -67,11 +67,11 @@ describe('filenameFromDisposition', () => {
   it('reads quoted, bare and RFC 5987 filenames', () => {
     expect(
       filenameFromDisposition(
-        'attachment; filename="northstar-transaksi-2026-12-01_2026-12-31.xlsx"',
+        'attachment; filename="kemanaduit-transaksi-2026-12-01_2026-12-31.xlsx"',
       ),
-    ).toBe('northstar-transaksi-2026-12-01_2026-12-31.xlsx')
-    expect(filenameFromDisposition('attachment; filename=northstar-transaksi-semua.xlsx')).toBe(
-      'northstar-transaksi-semua.xlsx',
+    ).toBe('kemanaduit-transaksi-2026-12-01_2026-12-31.xlsx')
+    expect(filenameFromDisposition('attachment; filename=kemanaduit-transaksi-semua.xlsx')).toBe(
+      'kemanaduit-transaksi-semua.xlsx',
     )
     expect(
       filenameFromDisposition(
@@ -81,9 +81,9 @@ describe('filenameFromDisposition', () => {
   })
 
   it('falls back on missing or unsafe names', () => {
-    expect(filenameFromDisposition(null)).toBe('northstar-transaksi.xlsx')
-    expect(filenameFromDisposition('attachment')).toBe('northstar-transaksi.xlsx')
-    expect(filenameFromDisposition('attachment; filename=".."')).toBe('northstar-transaksi.xlsx')
+    expect(filenameFromDisposition(null)).toBe('kemanaduit-transaksi.xlsx')
+    expect(filenameFromDisposition('attachment')).toBe('kemanaduit-transaksi.xlsx')
+    expect(filenameFromDisposition('attachment; filename=".."')).toBe('kemanaduit-transaksi.xlsx')
     expect(filenameFromDisposition('attachment; filename="../../etc/x.xlsx"')).toBe('....etcx.xlsx')
   })
 })
@@ -121,21 +121,21 @@ describe('downloadXlsx', () => {
       new Response(new Blob(['PK']), {
         status: 200,
         headers: {
-          'Content-Disposition': 'attachment; filename="northstar-transaksi-semua.xlsx"',
+          'Content-Disposition': 'attachment; filename="kemanaduit-transaksi-semua.xlsx"',
         },
       }),
     )
 
     const name = await downloadXlsx(7, { kind: 'expense', q: 'kopi' })
 
-    expect(name).toBe('northstar-transaksi-semua.xlsx')
+    expect(name).toBe('kemanaduit-transaksi-semua.xlsx')
     const [url, init] = fetchMock.mock.calls[0]
     expect(url).toBe('/api/groups/7/transactions/export?kind=expense&q=kopi')
     expect(init?.credentials).toBe('include')
     expect(init?.method).toBe('GET')
     expect(click).toHaveBeenCalledOnce()
     const a = click.mock.contexts[0] as HTMLAnchorElement
-    expect(a.download).toBe('northstar-transaksi-semua.xlsx')
+    expect(a.download).toBe('kemanaduit-transaksi-semua.xlsx')
     expect(a.isConnected).toBe(false)
     vi.runAllTimers()
     expect(revoke).toHaveBeenCalledWith('blob:x')

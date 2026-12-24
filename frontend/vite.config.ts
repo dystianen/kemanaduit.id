@@ -30,8 +30,8 @@ export default defineConfig({
       includeAssets: ['favicon.svg', 'apple-touch-icon-180x180.png'],
       manifest: {
         id: '/',
-        name: 'Northstar',
-        short_name: 'Northstar',
+        name: 'Kemanaduit',
+        short_name: 'Kemanaduit',
         description: 'Catat keuangan cukup lewat chat Telegram.',
         lang: 'id',
         start_url: '/dashboard',

@@ -139,7 +139,7 @@ describe('GroupsPage', () => {
       a.textContent?.includes('Bagikan ke Telegram'),
     )
     expect(share?.getAttribute('href')).toBe(
-      'https://t.me/share/url?url=http%3A%2F%2Flocalhost%3A5173%2Fundangan%2Fabc&text=Gabung%20ke%20grup%20Northstar%20kita',
+      'https://t.me/share/url?url=http%3A%2F%2Flocalhost%3A5173%2Fundangan%2Fabc&text=Gabung%20ke%20grup%20Kemanaduit%20kita',
     )
   })
 

@@ -87,7 +87,7 @@ Send a name and an amount, for example:\n\
                 "Hi! Type /start first to create your account.",
             ),
             Text::WelcomeTail => (
-                "Selamat datang di Northstar. Di sini kamu cukup chat untuk mencatat keuangan.\n\
+                "Selamat datang di Kemanaduit. Di sini kamu cukup chat untuk mencatat keuangan.\n\
 \n\
 Coba kirim:\n\
 • kopi 18rb\n\
@@ -95,7 +95,7 @@ Coba kirim:\n\
 • +5jt gaji\n\
 \n\
 Ketik /help untuk melihat semua perintah.",
-                "Welcome to Northstar. Just chat with me to keep track of your money.\n\
+                "Welcome to Kemanaduit. Just chat with me to keep track of your money.\n\
 \n\
 Try sending:\n\
 • coffee 18k\n\
@@ -243,7 +243,7 @@ Try a closer, brighter photo with the TOTAL visible. Or type it: groceries 48k",
     }
 }
 
-const HELP_ID: &str = "✦ Northstar, asisten pencatat keuanganmu\n\
+const HELP_ID: &str = "✦ Kemanaduit, asisten pencatat keuanganmu\n\
 \n\
 Cara mencatat\n\
 Kirim nama dan nominalnya, contohnya:\n\
@@ -279,7 +279,7 @@ Lainnya\n\
 /bahasa: ganti bahasa (Indonesia / English)\n\
 /dashboard: buka dashboard";
 
-const HELP_EN: &str = "✦ Northstar, your money-tracking assistant\n\
+const HELP_EN: &str = "✦ Kemanaduit, your money-tracking assistant\n\
 \n\
 How to record\n\
 Send a name and an amount, for example:\n\

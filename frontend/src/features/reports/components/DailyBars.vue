@@ -34,7 +34,7 @@ let hovered = -1
 
 /** Re-resolves bar colours when the hovered bar changes (including leaving the canvas). */
 const hoverDim: Plugin<'bar'> = {
-  id: 'northstarHoverDim',
+  id: 'kemanaduitHoverDim',
   afterEvent(chart, args) {
     const next = args.event.type === 'mouseout' ? -1 : (chart.getActiveElements()[0]?.index ?? -1)
     if (next === hovered) return

@@ -92,7 +92,7 @@ async fn export_ok_with_headers(pool: PgPool) {
     );
     assert_eq!(
         headers[header::CONTENT_DISPOSITION],
-        "attachment; filename=\"northstar-transaksi-semua.xlsx\""
+        "attachment; filename=\"kemanaduit-transaksi-semua.xlsx\""
     );
     assert_eq!(headers[header::CACHE_CONTROL], "no-store");
 
@@ -133,7 +133,7 @@ async fn export_applies_filters_and_range(pool: PgPool) {
     assert_eq!(st, StatusCode::OK);
     assert_eq!(
         headers[header::CONTENT_DISPOSITION],
-        "attachment; filename=\"northstar-transaksi-2026-12-01_2026-12-31.xlsx\""
+        "attachment; filename=\"kemanaduit-transaksi-2026-12-01_2026-12-31.xlsx\""
     );
     assert_eq!(data_rows(&sheet(bytes.clone(), "Transaksi")), 2);
     let s = sheet(bytes, "Ringkasan");

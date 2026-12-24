@@ -55,6 +55,16 @@ export function periodRange(p: Period, today: Date, startDay: number): DateRange
   }
 }
 
+/** The device's IANA timezone, or null when the browser does not report a usable one. */
+export function deviceTimezone(): string | null {
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone
+    return tz && tz.includes('/') ? tz : null
+  } catch {
+    return null
+  }
+}
+
 /** Today's calendar date in an IANA timezone (invalid zone → Asia/Jakarta), as a local Date. */
 export function todayInTimezone(tz: string, now: Date = new Date()): Date {
   let fmt: Intl.DateTimeFormat

@@ -438,6 +438,8 @@
     "zoneHint": "Nama zona IANA, mis. Asia/Singapore atau Europe/Amsterdam.",
     "nameRequired": "Nama tampilan wajib diisi.",
     "nameMax": "Maksimal 64 karakter.",
+    "zoneAuto": "Otomatis (perangkat) — {zone}",
+    "zoneAutoHint": "Ikut zona waktu HP/laptop, berubah sendiri saat kamu bepergian.",
     "zoneRequired": "Isi zona waktu, mis. Asia/Singapore.",
     "saved": "Pengaturan disimpan.",
     "cycle": {

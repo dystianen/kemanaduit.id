@@ -22,6 +22,7 @@ pub async fn build_me(pool: &PgPool, user: &User) -> AppResult<Value> {
         "display_name": user.display_name,
         "telegram_username": user.telegram_username,
         "timezone": user.timezone,
+        "timezone_auto": user.timezone_auto,
         "period_start_day": user.period_start_day,
         "active_group_id": user.active_group_id,
         "language": user.language,
@@ -40,6 +41,7 @@ pub async fn get_me(State(state): State<AppState>, cu: CurrentUser) -> AppResult
 pub struct PatchMe {
     display_name: Option<String>,
     timezone: Option<String>,
+    timezone_auto: Option<bool>,
     period_start_day: Option<i16>,
     /// `"id"` or `"en"`; anything else → 422.
     language: Option<String>,
@@ -65,6 +67,7 @@ pub async fn patch_me(
         ProfilePatch {
             display_name: body.display_name,
             timezone: body.timezone,
+            timezone_auto: body.timezone_auto,
             period_start_day: body.period_start_day,
             language,
             reminder_enabled: body.reminder_enabled,

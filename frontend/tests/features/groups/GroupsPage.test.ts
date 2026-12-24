@@ -66,6 +66,7 @@ function setup(meId: number, role: 'owner' | 'member', activeGroupId = 5) {
     display_name: meId === 7 ? 'Ani' : 'Budi',
     telegram_username: null,
     timezone: 'Asia/Jakarta',
+    timezone_auto: false,
     period_start_day: 1,
     language: 'id',
     reminder_enabled: true,

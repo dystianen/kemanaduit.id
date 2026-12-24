@@ -18,6 +18,7 @@ const me: Me = {
   display_name: 'Budi',
   telegram_username: 'budi_tg',
   timezone: 'Asia/Jakarta',
+  timezone_auto: false,
   period_start_day: 1,
   language: 'id',
   reminder_enabled: true,
@@ -100,8 +101,29 @@ describe('SettingsPage', () => {
     expect(JSON.parse(String(init?.body))).toEqual({
       display_name: 'Budi',
       timezone: 'Asia/Singapore',
+      timezone_auto: false,
     })
     expect(useSessionStore().me?.timezone).toBe('Asia/Singapore')
+  })
+
+  it('automatic timezone follows the device and saves as auto', async () => {
+    const spy = vi
+      .spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions')
+      .mockReturnValue({ timeZone: 'Asia/Makassar' } as Intl.ResolvedDateTimeFormatOptions)
+    fetchMock.mockImplementation(async (_u, init) =>
+      json({ ...me, ...(JSON.parse(String(init?.body)) as object) }),
+    )
+    await mountPage()
+    const select = el<HTMLSelectElement>('[data-test="settings-zone"]')
+    expect(select.querySelector('option[value="__auto__"]')?.textContent).toContain('WITA')
+    await set('[data-test="settings-zone"]', '__auto__')
+    await submit()
+    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toEqual({
+      display_name: 'Budi',
+      timezone: 'Asia/Makassar',
+      timezone_auto: true,
+    })
+    spy.mockRestore()
   })
 
   it('a server 422 on the profile is shown inline', async () => {

@@ -95,6 +95,7 @@ describe('WalletsPage', () => {
       display_name: 'Budi',
       telegram_username: null,
       timezone: 'Asia/Jakarta',
+      timezone_auto: false,
       period_start_day: 1,
       language: 'id',
       reminder_enabled: true,

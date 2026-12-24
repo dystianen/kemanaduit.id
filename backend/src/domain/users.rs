@@ -15,6 +15,8 @@ pub struct User {
     pub telegram_id: Option<i64>,
     pub telegram_username: Option<String>,
     pub timezone: String,
+    /// True: the web app follows the device's timezone; false: the user picked one.
+    pub timezone_auto: bool,
     pub period_start_day: i16,
     pub active_group_id: i64,
     pub language: Lang,
@@ -39,6 +41,7 @@ pub struct TelegramIdentity {
 pub struct ProfilePatch {
     pub display_name: Option<String>,
     pub timezone: Option<String>,
+    pub timezone_auto: Option<bool>,
     pub period_start_day: Option<i16>,
     pub language: Option<Lang>,
     pub reminder_enabled: Option<bool>,
@@ -53,6 +56,7 @@ struct UserRow {
     telegram_id_enc: Option<Vec<u8>>,
     telegram_username_enc: Option<Vec<u8>>,
     timezone: String,
+    timezone_auto: bool,
     period_start_day: i16,
     active_group_id: Option<i64>,
     language: String,
@@ -92,6 +96,7 @@ impl UserRow {
                 .decrypt_opt(self.telegram_username_enc.as_deref())
                 .map_err(decrypt_err)?,
             timezone: self.timezone,
+            timezone_auto: self.timezone_auto,
             period_start_day: self.period_start_day,
             active_group_id,
             language: self.language.parse().unwrap_or_default(),
@@ -103,7 +108,7 @@ impl UserRow {
 }
 
 const USER_COLS: &str = "id, display_name_enc, telegram_id_enc, telegram_username_enc, timezone, \
-                         period_start_day, active_group_id, language, reminder_enabled, \
+                         timezone_auto, period_start_day, active_group_id, language, reminder_enabled, \
                          reminder_hour, weekly_summary";
 
 const TELEGRAM_ID_DOMAIN: &str = "telegram_id";
@@ -261,7 +266,8 @@ pub async fn update_profile(
          language = COALESCE($5, language), \
          reminder_enabled = COALESCE($6, reminder_enabled), \
          reminder_hour = COALESCE($7, reminder_hour), \
-         weekly_summary = COALESCE($8, weekly_summary) \
+         weekly_summary = COALESCE($8, weekly_summary), \
+         timezone_auto = COALESCE($9, timezone_auto) \
          WHERE id = $1 RETURNING {USER_COLS}"
     ))
     .bind(id)
@@ -272,6 +278,7 @@ pub async fn update_profile(
     .bind(patch.reminder_enabled)
     .bind(patch.reminder_hour)
     .bind(patch.weekly_summary)
+    .bind(patch.timezone_auto)
     .fetch_one(pool)
     .await?;
     row.into_user(crypto)

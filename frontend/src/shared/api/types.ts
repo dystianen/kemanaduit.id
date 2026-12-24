@@ -27,6 +27,8 @@ export interface Me {
   display_name: string
   telegram_username: string | null
   timezone: string
+  /** True: the web app keeps `timezone` in sync with the device; false: picked by hand. */
+  timezone_auto: boolean
   period_start_day: number
   /** UI, bot and export language. */
   language: Language
@@ -43,6 +45,7 @@ export interface Me {
 export interface MePatch {
   display_name?: string
   timezone?: string
+  timezone_auto?: boolean
   period_start_day?: number
   language?: Language
   reminder_enabled?: boolean

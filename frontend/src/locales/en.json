@@ -438,6 +438,8 @@
     "zoneHint": "An IANA zone name, e.g. Asia/Singapore or Europe/Amsterdam.",
     "nameRequired": "Enter a display name.",
     "nameMax": "64 characters max.",
+    "zoneAuto": "Automatic (device) — {zone}",
+    "zoneAutoHint": "Follows your phone/laptop time zone and updates when you travel.",
     "zoneRequired": "Enter a time zone, e.g. Asia/Singapore.",
     "saved": "Settings saved.",
     "cycle": {

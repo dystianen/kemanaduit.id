@@ -9,6 +9,7 @@ import { ApiError } from '@/shared/api/client'
 import type { Language, Me, MePatch } from '@/shared/api/types'
 import {
   addDays,
+  deviceTimezone,
   formatShortDate,
   periodLabel,
   periodRange,
@@ -29,13 +30,17 @@ const toast = useToast()
 const { t } = useI18n()
 
 const OTHER = '__other__'
+const AUTO = '__auto__'
+const device = deviceTimezone()
 const ZONES = ['Asia/Jakarta', 'Asia/Makassar', 'Asia/Jayapura']
 const ZONE_OPTIONS = [
   { value: 'Asia/Jakarta', label: 'WIB — Asia/Jakarta' },
   { value: 'Asia/Makassar', label: 'WITA — Asia/Makassar' },
   { value: 'Asia/Jayapura', label: 'WIT — Asia/Jayapura' },
 ]
+const zoneLabel = (tz: string) => ZONE_OPTIONS.find((o) => o.value === tz)?.label ?? tz
 const zoneOptions = computed(() => [
+  ...(device ? [{ value: AUTO, label: t('settings.zoneAuto', { zone: zoneLabel(device) }) }] : []),
   ...ZONE_OPTIONS,
   { value: OTHER, label: t('common.otherEllipsis') },
 ])
@@ -52,7 +57,7 @@ let filled = false
 
 function reset(m: Me) {
   name.value = m.display_name
-  zone.value = ZONES.includes(m.timezone) ? m.timezone : OTHER
+  zone.value = m.timezone_auto && device ? AUTO : ZONES.includes(m.timezone) ? m.timezone : OTHER
   otherZone.value = ZONES.includes(m.timezone) ? '' : m.timezone
 }
 // Filled once from the session; later session updates (refresh, group switch) must not
@@ -70,7 +75,9 @@ watch(
 watch(name, () => (nameError.value = null))
 watch([zone, otherZone], () => (zoneError.value = null))
 
-const timezone = computed(() => (zone.value === OTHER ? otherZone.value.trim() : zone.value))
+const timezone = computed(() =>
+  zone.value === AUTO ? (device ?? '') : zone.value === OTHER ? otherZone.value.trim() : zone.value,
+)
 
 function validate(): MePatch | null {
   const n = name.value.trim()
@@ -78,7 +85,7 @@ function validate(): MePatch | null {
   nameError.value = len === 0 ? t('settings.nameRequired') : len > 64 ? t('settings.nameMax') : null
   zoneError.value = timezone.value ? null : t('settings.zoneRequired')
   if (nameError.value || zoneError.value) return null
-  return { display_name: n, timezone: timezone.value }
+  return { display_name: n, timezone: timezone.value, timezone_auto: zone.value === AUTO }
 }
 
 async function save() {
@@ -246,6 +253,7 @@ async function logout() {
             :label="t('settings.timezone')"
             data-test="settings-zone"
             :options="zoneOptions"
+            :hint="zone === AUTO ? t('settings.zoneAutoHint') : undefined"
           />
           <AppInput
             v-if="zone === OTHER"

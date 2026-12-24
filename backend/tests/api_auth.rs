@@ -85,6 +85,7 @@ async fn telegram_login_creates_user_and_sets_cookie(pool: PgPool) {
     assert_eq!(body["display_name"], "Dys");
     assert_eq!(body["telegram_username"], "dys");
     assert_eq!(body["timezone"], "Asia/Jakarta");
+    assert_eq!(body["timezone_auto"], true);
     assert_eq!(body["period_start_day"], 1);
     assert_eq!(body["active_group_id"], body["groups"][0]["id"]);
 
@@ -420,6 +421,35 @@ async fn mutation_requires_json_415(pool: PgPool) {
         .request(Method::GET, "/api/me", None, Some(&cookie))
         .await;
     assert_eq!(status, StatusCode::OK);
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn patch_me_timezone_auto_flag(pool: PgPool) {
+    let app = TestApp::new(pool).await;
+    let (_, cookie) = app.login(1, "Ani").await;
+    // A device sync changes the zone but keeps it automatic.
+    let (status, body) = app
+        .request(
+            Method::PATCH,
+            "/api/me",
+            Some(json!({"timezone": "Asia/Makassar"})),
+            Some(&cookie),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["timezone"], "Asia/Makassar");
+    assert_eq!(body["timezone_auto"], true);
+    // Picking a zone by hand turns it off.
+    let (_, body) = app
+        .request(
+            Method::PATCH,
+            "/api/me",
+            Some(json!({"timezone": "Asia/Jayapura", "timezone_auto": false})),
+            Some(&cookie),
+        )
+        .await;
+    assert_eq!(body["timezone"], "Asia/Jayapura");
+    assert_eq!(body["timezone_auto"], false);
 }
 
 #[sqlx::test(migrations = "./migrations")]

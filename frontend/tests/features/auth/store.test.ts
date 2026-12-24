@@ -10,6 +10,7 @@ const me: Me = {
   display_name: 'Budi',
   telegram_username: null,
   timezone: 'Asia/Jakarta',
+  timezone_auto: false,
   period_start_day: 1,
   language: 'id',
   reminder_enabled: true,
@@ -60,5 +61,49 @@ describe('session store language', () => {
     expect(invalidate).not.toHaveBeenCalled()
     session.setMe({ ...me, language: 'en' })
     expect(invalidate).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('session store timezone sync', () => {
+  const tz = (zone: string) =>
+    vi
+      .spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions')
+      .mockReturnValue({ timeZone: zone } as Intl.ResolvedDateTimeFormatOptions)
+  const fetchMock = vi.fn<typeof fetch>()
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    vi.stubGlobal('fetch', fetchMock)
+  })
+  afterEach(() => {
+    fetchMock.mockReset()
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+    queryClient.clear()
+  })
+
+  it('follows the device when the timezone is automatic', async () => {
+    tz('Asia/Jayapura')
+    fetchMock.mockImplementation(
+      async (_u, init) =>
+        new Response(
+          JSON.stringify({ ...me, timezone_auto: true, ...JSON.parse(String(init?.body)) }),
+          {
+            headers: { 'Content-Type': 'application/json' },
+          },
+        ),
+    )
+    const session = useSessionStore()
+    session.setMe({ ...me, timezone_auto: true })
+    await vi.waitFor(() => expect(session.me?.timezone).toBe('Asia/Jayapura'))
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toEqual({
+      timezone: 'Asia/Jayapura',
+    })
+  })
+
+  it('leaves a hand-picked timezone alone', () => {
+    tz('Asia/Jayapura')
+    useSessionStore().setMe(me)
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 })

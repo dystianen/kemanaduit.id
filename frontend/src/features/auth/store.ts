@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { ApiError } from '@/shared/api/client'
 import { queryClient } from '@/shared/api/queryClient'
 import type { GroupSummary, Me, TelegramAuthPayload } from '@/shared/api/types'
+import { deviceTimezone } from '@/shared/lib/period'
 import { currentLocale, loginLanguage, normalizeLocale, setLocale, t } from '@/shared/i18n'
 import { authApi } from './api'
 
@@ -71,6 +72,25 @@ export const useSessionStore = defineStore('session', () => {
     me.value = m
     const changed = setLocale(normalizeLocale(m.language) ?? currentLocale(), { persist: true })
     if (changed && sameUser) void queryClient.invalidateQueries()
+    syncTimezone(m)
+  }
+
+  let syncing = false
+  /** With an automatic timezone, quietly follows the device (e.g. after travelling), so
+   *  "today", reminders and bot dates match where the user is. Failures are ignored. */
+  function syncTimezone(m: Me) {
+    const tz = deviceTimezone()
+    if (!m.timezone_auto || !tz || tz === m.timezone || syncing) return
+    syncing = true
+    authApi
+      .patchMe({ timezone: tz })
+      .then((updated) => {
+        if (me.value?.id === updated.id) setMe(updated)
+      })
+      .catch(() => {})
+      .finally(() => {
+        syncing = false
+      })
   }
 
   async function loginTelegram(payload: TelegramAuthPayload) {

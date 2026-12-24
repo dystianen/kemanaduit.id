@@ -10,7 +10,7 @@
  * Design System "Warm Glass" (dark). Tailwind's default palette is removed on purpose:
  * components may only use these tokens (bg-glass, text-fg-muted, rounded-card, ...).
  */
-@theme {
+@theme static {
   --color-*: initial;
   --color-white: #ffffff;
   --color-black: #000000;

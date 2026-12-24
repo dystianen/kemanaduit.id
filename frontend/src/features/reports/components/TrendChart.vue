@@ -1,0 +1,134 @@
+<script setup lang="ts">
+import {
+  CategoryScale,
+  Chart as ChartJS,
+  Filler,
+  LinearScale,
+  LineElement,
+  PointElement,
+  Tooltip,
+  type ChartData,
+  type ChartOptions,
+  type ScriptableContext,
+} from 'chart.js'
+import { computed } from 'vue'
+import { Line } from 'vue-chartjs'
+import type { DailyTotal } from '@/shared/api/types'
+import { formatDate, formatRupiah } from '@/shared/lib/format'
+import { token, tooltipTheme, withAlpha } from './chartTheme'
+
+ChartJS.register(LineElement, PointElement, LinearScale, CategoryScale, Filler, Tooltip)
+
+export interface TrendSeries {
+  label: string
+  points: DailyTotal[]
+  /** Design token of the line colour. */
+  tone: 'chart-1' | 'chart-2'
+}
+
+/** All series are aligned by index on the first series' dates. */
+const props = defineProps<{ series: TrendSeries[]; label: string }>()
+
+const shortDate = (iso: string) => formatDate(iso).replace(/ \d{4}$/, '')
+
+const data = computed<ChartData<'line'>>(() => {
+  const labels = props.series[0]?.points.map((p) => p.date) ?? []
+  return {
+    labels,
+    datasets: props.series.map((s, i) => {
+      const color = token(`color-${s.tone}`)
+      const primary = i === 0
+      return {
+        label: s.label,
+        data: s.points.map((p) => p.total),
+        borderColor: color,
+        borderWidth: primary ? 2.5 : 1.75,
+        borderDash: primary ? [] : [5, 5],
+        tension: 0.4,
+        cubicInterpolationMode: 'monotone',
+        pointRadius: 0,
+        pointHoverRadius: 5,
+        pointHoverBackgroundColor: color,
+        pointHoverBorderColor: token('color-bg'),
+        pointHoverBorderWidth: 2,
+        fill: primary ? 'origin' : false,
+        backgroundColor: (ctx: ScriptableContext<'line'>) => {
+          const area = ctx.chart.chartArea
+          if (!area) return withAlpha(color, 0.12)
+          const g = ctx.chart.ctx.createLinearGradient(0, area.top, 0, area.bottom)
+          g.addColorStop(0, withAlpha(color, 0.28))
+          g.addColorStop(1, withAlpha(color, 0))
+          return g
+        },
+        order: primary ? 0 : 1,
+      }
+    }),
+  }
+})
+
+const options = computed<ChartOptions<'line'>>(() => {
+  const subtle = token('color-fg-subtle')
+  const font = { family: token('font-sans'), size: 11 }
+  const labels = props.series[0]?.points.map((p) => p.date) ?? []
+  return {
+    responsive: true,
+    maintainAspectRatio: false,
+    animation: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+      ? false
+      : { duration: 400 },
+    interaction: { mode: 'index', intersect: false },
+    layout: { padding: { top: 8 } },
+    scales: {
+      x: {
+        grid: { display: false },
+        border: { display: false },
+        ticks: {
+          color: subtle,
+          font,
+          maxRotation: 0,
+          autoSkip: true,
+          maxTicksLimit: 5,
+          callback: (_v, i) => shortDate(labels[i] ?? ''),
+        },
+      },
+      y: {
+        beginAtZero: true,
+        // An all-zero range would otherwise get 0…1 ticks.
+        suggestedMax: 100_000,
+        grid: { color: token('color-glass-border') },
+        border: { display: false },
+        ticks: {
+          color: subtle,
+          font,
+          maxTicksLimit: 4,
+          callback: (v) => compact(Number(v)),
+        },
+      },
+    },
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        ...tooltipTheme(),
+        callbacks: {
+          title: (items) => formatDate(labels[items[0]?.dataIndex ?? 0] ?? ''),
+          label: (item) => `${item.dataset.label}: ${formatRupiah(Number(item.raw))}`,
+        },
+      },
+    },
+  }
+})
+
+/** Axis ticks: `0`, `50rb`, `1,2jt`. */
+function compact(n: number): string {
+  if (n >= 1_000_000)
+    return `${(n / 1_000_000).toLocaleString('id-ID', { maximumFractionDigits: 1 })}jt`
+  if (n >= 1_000) return `${Math.round(n / 1_000)}rb`
+  return String(n)
+}
+</script>
+
+<template>
+  <div class="relative h-full w-full" role="img" :aria-label="label">
+    <Line :data="data" :options="options" />
+  </div>
+</template>

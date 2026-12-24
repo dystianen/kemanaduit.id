@@ -1,15 +1,334 @@
 <script setup lang="ts">
-import { LayoutGrid } from 'lucide-vue-next'
+import {
+  ArrowRight,
+  Banknote,
+  CircleDashed,
+  CloudOff,
+  Landmark,
+  MessageSquarePlus,
+  Plus,
+  Send,
+  Smartphone,
+} from 'lucide-vue-next'
+import { computed } from 'vue'
+import { RouterLink } from 'vue-router'
+import { useAppConfig } from '@/features/auth/api'
+import { useSessionStore } from '@/features/auth/store'
+import TxList from '@/features/transactions/components/TxList.vue'
+import { telegramUrl } from '@/layouts/nav'
+import { ApiError } from '@/shared/api/client'
+import type { WalletKind } from '@/shared/api/types'
+import { formatRupiah } from '@/shared/lib/format'
+import { addDays, periodLabel, periodRange, todayInTimezone, toIsoDate } from '@/shared/lib/period'
+import AppButton from '@/shared/ui/AppButton.vue'
 import EmptyState from '@/shared/ui/EmptyState.vue'
+import GlassCard from '@/shared/ui/GlassCard.vue'
+import Skeleton from '@/shared/ui/Skeleton.vue'
+import StatCard from '@/shared/ui/StatCard.vue'
+import { useDaily, useOverview } from '../api'
+import TrendChart, { type TrendSeries } from '../components/TrendChart.vue'
+
+const session = useSessionStore()
+const config = useAppConfig()
+const gid = computed(() => session.activeGroup?.id)
+
+const today = computed(() => toIsoDate(todayInTimezone(session.me?.timezone ?? 'Asia/Jakarta')))
+const month = computed(() =>
+  periodRange(
+    'month',
+    todayInTimezone(session.me?.timezone ?? 'Asia/Jakarta'),
+    session.me?.period_start_day ?? 1,
+  ),
+)
+const monthLabel = computed(() => periodLabel('month', month.value))
+
+const overview = useOverview(gid, month)
+const last30 = useDaily(gid, () => ({
+  kind: 'expense' as const,
+  from: addDays(today.value, -29),
+  to: today.value,
+}))
+const prev30 = useDaily(gid, () => ({
+  kind: 'expense' as const,
+  from: addDays(today.value, -59),
+  to: addDays(today.value, -30),
+}))
+
+const firstName = computed(() => (session.me?.display_name ?? '').trim().split(/\s+/)[0] || 'kamu')
+const botUrl = computed(() =>
+  config.data.value?.bot_username ? telegramUrl(config.data.value.bot_username) : null,
+)
+
+const o = computed(() => overview.data.value)
+const loading = computed(() => overview.isPending.value)
+const net = computed(() => o.value?.net ?? 0)
+const money = (n: number | undefined) => formatRupiah(n ?? 0)
+const errorMessage = (e: unknown) =>
+  e instanceof ApiError ? e.message : 'Periksa koneksi lalu coba lagi.'
+
+const series = computed<TrendSeries[]>(() =>
+  last30.data.value
+    ? [
+        { label: '30 hari terakhir', points: last30.data.value, tone: 'chart-1' },
+        ...(prev30.data.value
+          ? [{ label: '30 hari sebelumnya', points: prev30.data.value, tone: 'chart-2' as const }]
+          : []),
+      ]
+    : [],
+)
+const total30 = computed(() => (last30.data.value ?? []).reduce((s, d) => s + d.total, 0))
+const totalPrev30 = computed(() => (prev30.data.value ?? []).reduce((s, d) => s + d.total, 0))
+const trendDelta = computed(() => {
+  if (!prev30.data.value || totalPrev30.value === 0) return null
+  const pct = Math.round(((total30.value - totalPrev30.value) / totalPrev30.value) * 100)
+  return { pct, up: pct > 0 }
+})
+
+const walletIcons: Record<WalletKind, typeof Banknote> = {
+  cash: Banknote,
+  bank: Landmark,
+  ewallet: Smartphone,
+  other: CircleDashed,
+}
+const walletKinds: Record<WalletKind, string> = {
+  cash: 'Tunai',
+  bank: 'Bank',
+  ewallet: 'E-wallet',
+  other: 'Lainnya',
+}
 </script>
 
 <template>
-  <div class="dash-grid">
-    <EmptyState
-      class="col-span-full"
-      title="Overview"
-      description="Ringkasan keuangan grup akan tampil di sini."
-      :icon="LayoutGrid"
-    />
+  <EmptyState
+    v-if="overview.isError.value"
+    title="Gagal memuat overview"
+    :description="errorMessage(overview.error.value)"
+    :icon="CloudOff"
+  >
+    <AppButton :loading="overview.isFetching.value" @click="overview.refetch()"
+      >Coba lagi</AppButton
+    >
+  </EmptyState>
+
+  <div v-else class="grid grid-cols-1 gap-5 md:grid-cols-6 lg:grid-cols-12">
+    <!-- Left column (lg): hero + recent. Below lg the wrappers dissolve so cards can be reordered. -->
+    <div class="contents lg:col-span-8 lg:flex lg:flex-col lg:gap-5">
+      <GlassCard
+        as="section"
+        padding="none"
+        strong
+        class="relative order-1 overflow-hidden p-5 md:col-span-6 md:p-8 lg:order-none"
+        aria-labelledby="hero-title"
+      >
+        <div
+          class="pointer-events-none absolute -top-24 -right-16 size-72 rounded-full bg-accent/25 blur-3xl"
+          aria-hidden="true"
+        />
+        <div class="relative flex flex-col gap-6">
+          <div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-5">
+            <div class="min-w-0">
+              <p id="hero-title" class="text-[15px] text-fg-muted">
+                Halo, <span class="font-semibold text-fg">{{ firstName }}</span> 👋
+              </p>
+              <p class="mt-4 text-sm text-fg-muted">Selisih bulan ini · {{ monthLabel }}</p>
+              <Skeleton v-if="loading" class="mt-2 h-14 w-64 max-w-full" />
+              <p
+                v-else
+                data-test="hero-net"
+                :class="[
+                  'mt-1 font-display text-[clamp(2.5rem,1.6rem+3.6vw,4rem)] leading-none font-semibold tracking-tight tabular-nums [overflow-wrap:anywhere]',
+                  net >= 0 ? 'text-income' : 'text-expense',
+                ]"
+              >
+                {{ money(net) }}
+              </p>
+            </div>
+            <AppButton v-if="botUrl" :href="botUrl" variant="primary" size="lg">
+              <Send :size="18" :stroke-width="1.75" aria-hidden="true" />
+              Catat via Telegram
+            </AppButton>
+            <AppButton
+              v-else
+              :to="{ name: 'transactions', query: { new: '1' } }"
+              variant="primary"
+              size="lg"
+            >
+              <Plus :size="20" :stroke-width="1.75" aria-hidden="true" />
+              Catat transaksi
+            </AppButton>
+          </div>
+          <div class="@container">
+            <div
+              class="grid grid-cols-2 gap-2 rounded-card border border-glass-border bg-glass p-1.5 md:p-2 @[46rem]:grid-cols-4"
+            >
+              <StatCard
+                label="Pemasukan"
+                :value="money(o?.income)"
+                tone="income"
+                :loading="loading"
+              />
+              <StatCard
+                label="Pengeluaran"
+                :value="money(o?.expense)"
+                tone="expense"
+                :loading="loading"
+              />
+              <StatCard label="Selisih" :value="money(o?.net)" tone="chart" :loading="loading" />
+              <StatCard
+                label="Total saldo"
+                :value="money(o?.total_balance)"
+                tone="accent"
+                :loading="loading"
+              />
+            </div>
+          </div>
+        </div>
+      </GlassCard>
+
+      <EmptyState
+        v-if="!loading && o && o.recent.length === 0"
+        class="order-4 md:col-span-6 lg:order-none"
+        title="Belum ada transaksi."
+        description="Coba ketik “kopi 18rb” di bot Telegram."
+        :icon="MessageSquarePlus"
+      >
+        <AppButton v-if="botUrl" :href="botUrl" variant="accent">
+          <Send :size="18" :stroke-width="1.75" aria-hidden="true" />
+          Buka bot Telegram
+        </AppButton>
+      </EmptyState>
+      <GlassCard
+        v-else
+        as="section"
+        class="order-4 md:col-span-6 lg:order-none"
+        aria-labelledby="recent-title"
+      >
+        <div class="mb-4 flex items-center justify-between gap-3">
+          <h2 id="recent-title" class="text-lg text-fg">Transaksi Terbaru</h2>
+          <RouterLink
+            :to="{ name: 'transactions' }"
+            class="-mr-2 inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-fg-muted transition-colors hover:bg-glass-strong hover:text-fg"
+          >
+            Lihat semua
+            <ArrowRight :size="16" :stroke-width="1.75" aria-hidden="true" />
+          </RouterLink>
+        </div>
+        <div v-if="loading" class="flex flex-col gap-2">
+          <Skeleton v-for="i in 4" :key="i" rounded="inner" class="h-[70px]" />
+        </div>
+        <TxList v-else :items="o?.recent ?? []" compact />
+      </GlassCard>
+    </div>
+
+    <!-- Right column (lg): trend + wallet balances. -->
+    <div class="contents lg:col-span-4 lg:flex lg:flex-col lg:gap-5">
+      <GlassCard
+        as="section"
+        class="order-3 flex flex-col md:col-span-3 lg:order-none"
+        aria-labelledby="trend-title"
+      >
+        <div class="flex items-start justify-between gap-3">
+          <div class="min-w-0">
+            <h2 id="trend-title" class="text-lg text-fg">Pengeluaran 30 hari</h2>
+            <Skeleton v-if="last30.isPending.value" class="mt-2 h-7 w-32" />
+            <p v-else class="mt-1 font-display text-2xl font-semibold text-fg tabular-nums">
+              {{ money(total30) }}
+            </p>
+          </div>
+          <span
+            v-if="trendDelta"
+            :class="[
+              'mt-1 shrink-0 rounded-full bg-glass-strong px-2.5 py-1 text-xs font-semibold tabular-nums',
+              trendDelta.up ? 'text-expense' : 'text-income',
+            ]"
+          >
+            {{ trendDelta.up ? '+' : '' }}{{ trendDelta.pct }}%
+          </span>
+        </div>
+        <div class="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-fg-muted">
+          <span class="inline-flex items-center gap-1.5">
+            <span class="h-0.5 w-4 rounded-full bg-chart-1" aria-hidden="true" />30 hari terakhir
+          </span>
+          <span class="inline-flex items-center gap-1.5">
+            <span class="h-0 w-4 border-t-2 border-dashed border-chart-2" aria-hidden="true" />30
+            hari sebelumnya
+          </span>
+        </div>
+        <div class="mt-4 h-48 lg:h-64">
+          <Skeleton v-if="last30.isPending.value" rounded="inner" class="h-full" />
+          <div
+            v-else-if="last30.isError.value"
+            class="grid h-full place-items-center content-center gap-3 text-center text-sm text-fg-muted"
+          >
+            <p>Grafik gagal dimuat.</p>
+            <AppButton variant="ghost" size="sm" @click="last30.refetch()">Coba lagi</AppButton>
+          </div>
+          <TrendChart
+            v-else
+            :series="series"
+            :label="`Grafik pengeluaran harian 30 hari terakhir, total ${money(total30)}`"
+          />
+        </div>
+      </GlassCard>
+
+      <GlassCard
+        as="section"
+        class="order-2 md:col-span-3 lg:order-none"
+        aria-labelledby="wallets-title"
+      >
+        <div class="flex items-start justify-between gap-3">
+          <div class="min-w-0">
+            <h2 id="wallets-title" class="text-lg text-fg">Saldo per Kantong</h2>
+            <p class="mt-1 text-sm text-fg-muted">Total saldo</p>
+            <Skeleton v-if="loading" class="mt-1 h-8 w-40" />
+            <p
+              v-else
+              :class="[
+                'font-display text-[28px] leading-tight font-semibold tabular-nums',
+                (o?.total_balance ?? 0) < 0 ? 'text-expense' : 'text-fg',
+              ]"
+            >
+              {{ money(o?.total_balance) }}
+            </p>
+          </div>
+          <RouterLink
+            :to="{ name: 'wallets' }"
+            class="grid size-11 shrink-0 place-items-center rounded-full bg-glass-strong text-fg transition-colors hover:bg-fg hover:text-bg"
+            aria-label="Kelola kantong"
+          >
+            <ArrowRight :size="18" :stroke-width="1.75" />
+          </RouterLink>
+        </div>
+        <ul v-if="loading" class="mt-4 flex flex-col gap-2">
+          <Skeleton v-for="i in 3" :key="i" rounded="inner" class="h-14" />
+        </ul>
+        <ul v-else class="mt-4 flex flex-col gap-2">
+          <li
+            v-for="w in o?.wallets ?? []"
+            :key="w.id"
+            class="flex min-w-0 items-center gap-3 rounded-inner bg-glass px-3 py-2.5"
+          >
+            <span
+              class="grid size-10 shrink-0 place-items-center rounded-control bg-glass-strong text-fg-muted"
+              aria-hidden="true"
+            >
+              <component :is="walletIcons[w.kind]" :size="18" :stroke-width="1.75" />
+            </span>
+            <div class="min-w-0 flex-1">
+              <p class="truncate text-sm font-semibold text-fg">{{ w.name }}</p>
+              <p class="text-xs text-fg-subtle">{{ walletKinds[w.kind] }}</p>
+            </div>
+            <span
+              :class="[
+                'shrink-0 text-sm font-semibold tabular-nums',
+                w.balance < 0 ? 'text-expense' : 'text-fg',
+              ]"
+            >
+              {{ money(w.balance) }}
+            </span>
+          </li>
+        </ul>
+      </GlassCard>
+    </div>
   </div>
 </template>

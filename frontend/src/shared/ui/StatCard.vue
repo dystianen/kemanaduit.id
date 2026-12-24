@@ -28,13 +28,13 @@ const deltas = { up: 'text-income', down: 'text-expense', neutral: 'text-fg-subt
 
 <template>
   <div
-    class="relative flex min-w-0 flex-col gap-2 overflow-hidden rounded-inner bg-glass p-4 md:p-5"
+    class="@container relative flex min-w-0 flex-col gap-2 overflow-hidden rounded-inner bg-glass p-3.5 md:p-5"
   >
     <span class="truncate text-[13px] font-medium text-fg-muted">{{ label }}</span>
     <Skeleton v-if="loading" class="h-8 w-3/4" />
     <span
       v-else
-      class="font-display text-[clamp(1.25rem,1rem+1.2vw,1.75rem)] leading-tight font-semibold tracking-tight text-fg tabular-nums [overflow-wrap:anywhere]"
+      class="font-display text-[clamp(0.875rem,10cqi,1.75rem)] leading-tight font-semibold tracking-tight text-fg tabular-nums [overflow-wrap:anywhere]"
     >
       {{ value }}
     </span>

@@ -55,3 +55,70 @@ export function todayInTimezone(tz: string, now: Date = new Date()): Date {
   const [y, m, d] = fmt.format(now).split('-').map(Number)
   return new Date(y, m - 1, d)
 }
+
+const MONTHS_LONG = [
+  'Januari',
+  'Februari',
+  'Maret',
+  'April',
+  'Mei',
+  'Juni',
+  'Juli',
+  'Agustus',
+  'September',
+  'Oktober',
+  'November',
+  'Desember',
+]
+const MONTHS_SHORT = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'Mei',
+  'Jun',
+  'Jul',
+  'Agu',
+  'Sep',
+  'Okt',
+  'Nov',
+  'Des',
+]
+
+/** `YYYY-MM-DD` → local Date (midnight). */
+export function fromIsoDate(iso: string): Date {
+  const [y, m, d] = iso.split('-').map(Number)
+  return new Date(y, m - 1, d)
+}
+
+export function addDays(iso: string, n: number): string {
+  const d = fromIsoDate(iso)
+  return toIsoDate(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n))
+}
+
+/** Anchor date inside the period before (`-1`) or after (`1`) the one containing `anchor`. */
+export function shiftPeriod(p: Period, anchor: string, dir: -1 | 1, startDay: number): string {
+  const r = periodRange(p, fromIsoDate(anchor), startDay)
+  return dir < 0 ? addDays(r.from, -1) : addDays(r.to, 1)
+}
+
+/** Indonesian label: `Desember 2026`, `25 Nov – 24 Des 2026`, `24 Desember 2026`, `2026`. */
+export function periodLabel(p: Period, r: DateRange): string {
+  const a = fromIsoDate(r.from)
+  const b = fromIsoDate(r.to)
+  if (p === 'year') return String(a.getFullYear())
+  if (p === 'day') return `${a.getDate()} ${MONTHS_LONG[a.getMonth()]} ${a.getFullYear()}`
+  const lastDay = new Date(b.getFullYear(), b.getMonth() + 1, 0).getDate()
+  if (
+    p === 'month' &&
+    a.getDate() === 1 &&
+    b.getDate() === lastDay &&
+    a.getMonth() === b.getMonth()
+  )
+    return `${MONTHS_LONG[a.getMonth()]} ${a.getFullYear()}`
+  const end = `${b.getDate()} ${MONTHS_SHORT[b.getMonth()]} ${b.getFullYear()}`
+  if (a.getFullYear() !== b.getFullYear())
+    return `${a.getDate()} ${MONTHS_SHORT[a.getMonth()]} ${a.getFullYear()} – ${end}`
+  if (a.getMonth() !== b.getMonth()) return `${a.getDate()} ${MONTHS_SHORT[a.getMonth()]} – ${end}`
+  return `${a.getDate()} – ${end}`
+}

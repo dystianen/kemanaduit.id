@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { periodRange, todayInTimezone } from '@/shared/lib/period'
+import {
+  addDays,
+  periodLabel,
+  periodRange,
+  shiftPeriod,
+  todayInTimezone,
+} from '@/shared/lib/period'
 
 const d = (y: number, m: number, day: number) => new Date(y, m - 1, day)
 
@@ -72,5 +78,33 @@ describe('todayInTimezone', () => {
   it('falls back to Asia/Jakarta for an invalid zone', () => {
     const t = todayInTimezone('Nope/Nowhere', new Date('2026-12-24T17:30:00Z'))
     expect(t.getDate()).toBe(25)
+  })
+})
+
+describe('period navigation', () => {
+  it('addDays crosses month and year boundaries', () => {
+    expect(addDays('2026-12-31', 1)).toBe('2027-01-01')
+    expect(addDays('2026-03-01', -1)).toBe('2026-02-28')
+  })
+
+  it('shiftPeriod moves the anchor into the previous/next period', () => {
+    expect(shiftPeriod('month', '2026-12-24', -1, 25)).toBe('2026-11-24')
+    expect(shiftPeriod('month', '2026-12-24', 1, 25)).toBe('2026-12-25')
+    expect(shiftPeriod('week', '2026-12-24', 1, 1)).toBe('2026-12-28')
+    expect(shiftPeriod('year', '2026-12-24', -1, 1)).toBe('2025-12-31')
+    expect(shiftPeriod('day', '2026-12-24', -1, 1)).toBe('2026-12-23')
+  })
+
+  it('periodLabel uses Indonesian month names', () => {
+    expect(periodLabel('month', { from: '2026-12-01', to: '2026-12-31' })).toBe('Desember 2026')
+    expect(periodLabel('month', { from: '2026-11-25', to: '2026-12-24' })).toBe(
+      '25 Nov – 24 Des 2026',
+    )
+    expect(periodLabel('week', { from: '2026-12-21', to: '2026-12-27' })).toBe('21 – 27 Des 2026')
+    expect(periodLabel('week', { from: '2026-12-28', to: '2027-01-03' })).toBe(
+      '28 Des 2026 – 3 Jan 2027',
+    )
+    expect(periodLabel('day', { from: '2026-12-24', to: '2026-12-24' })).toBe('24 Desember 2026')
+    expect(periodLabel('year', { from: '2026-01-01', to: '2026-12-31' })).toBe('2026')
   })
 })

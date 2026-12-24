@@ -1,3 +1,4 @@
+/* eslint-disable vue/one-component-per-file -- test hosts are tiny inline components */
 import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
 import { defineComponent, h, nextTick, ref } from 'vue'

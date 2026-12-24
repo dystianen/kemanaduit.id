@@ -4,3 +4,4 @@ pub mod seed;
 pub mod sessions;
 pub mod types;
 pub mod users;
+pub mod wallets;

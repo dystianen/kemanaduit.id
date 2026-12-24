@@ -1,10 +1,11 @@
-use axum::{middleware, routing::get, routing::post, routing::put, Router};
+use axum::{middleware, routing::get, routing::patch, routing::post, routing::put, Router};
 
 use crate::state::AppState;
 
 pub mod auth;
 pub mod extract;
 pub mod me;
+pub mod wallets;
 
 /// `/auth/dev-login` is only registered when `dev_login` is true, so a disabled
 /// instance answers 404 for every request shape.
@@ -15,7 +16,15 @@ pub fn router(dev_login: bool) -> Router<AppState> {
         .route("/auth/magic", post(auth::magic))
         .route("/auth/logout", post(auth::logout))
         .route("/me", get(me::get_me).patch(me::patch_me))
-        .route("/me/active-group", put(me::set_active_group));
+        .route("/me/active-group", put(me::set_active_group))
+        .route(
+            "/groups/{gid}/wallets",
+            get(wallets::list).post(wallets::create),
+        )
+        .route(
+            "/groups/{gid}/wallets/{id}",
+            patch(wallets::update).delete(wallets::delete),
+        );
     let router = if dev_login {
         router.route("/auth/dev-login", post(auth::dev_login))
     } else {

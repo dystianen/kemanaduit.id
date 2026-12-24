@@ -67,6 +67,7 @@ pub enum Msg {
     NoteTooLong,
     InvalidCategory,
     InvalidWallet,
+    TransferSameWallet,
     InvalidCursor,
     InvalidDateRange,
     FromAfterTo,
@@ -274,6 +275,10 @@ impl Msg {
             ),
             Msg::InvalidCategory => ("Kategori tidak valid.", "Invalid category."),
             Msg::InvalidWallet => ("Kantong tidak valid.", "Invalid wallet."),
+            Msg::TransferSameWallet => (
+                "Kantong asal dan tujuan harus berbeda.",
+                "Pick two different wallets.",
+            ),
             Msg::InvalidCursor => ("Cursor tidak valid.", "Invalid cursor."),
             Msg::InvalidDateRange => ("Rentang tanggal tidak valid.", "Invalid date range."),
             Msg::FromAfterTo => (

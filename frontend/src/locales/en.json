@@ -606,5 +606,36 @@
       "amountRequired": "Enter an amount.",
       "tooMuch": "At most {amount}."
     }
+  },
+  "transfers": {
+    "button": "Transfer",
+    "add": "Transfer between wallets",
+    "edit": "Edit transfer",
+    "historyTitle": "Transfer history",
+    "historyEmpty": "No transfers yet. Move money between wallets without it counting as income or expense.",
+    "loadFailed": "Couldn't load transfers",
+    "fee": "fee {amount}",
+    "editAria": "Edit transfer {from} to {to}",
+    "deleteAria": "Delete transfer {from} to {to}",
+    "saved": "Transfer saved",
+    "saveFailed": "Couldn't save the transfer",
+    "deleted": "Transfer deleted",
+    "deleteFailed": "Couldn't delete the transfer",
+    "deleteTitle": "Delete transfer?",
+    "deleteMessage": "Both wallets go back to their balance before the transfer. Its fee is deleted too.",
+    "needTwo": "You need at least two wallets to transfer.",
+    "form": {
+      "from": "From wallet",
+      "to": "To wallet",
+      "swap": "Swap source and destination",
+      "fee": "Fee (optional)",
+      "feeHint": "Recorded as an expense from the source wallet",
+      "date": "Date",
+      "note": "Note (optional)",
+      "notePlaceholder": "e.g. top up, cash withdrawal",
+      "walletRequired": "Pick a source and a destination wallet",
+      "sameWallet": "Pick two different wallets",
+      "amountInvalid": "Enter a valid amount"
+    }
   }
 }

@@ -10,5 +10,6 @@ pub mod plans;
 pub mod polling;
 pub mod queries;
 pub mod record;
+pub mod transfers;
 pub mod types;
 pub mod webhook;

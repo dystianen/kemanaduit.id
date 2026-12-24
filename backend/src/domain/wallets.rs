@@ -63,14 +63,23 @@ impl WalletRow {
     }
 }
 
-/// Saldo = initial + Σincome − Σexpense, dijumlahkan per kantong di subquery
-/// supaya baris tidak terhitung ganda.
+/// Saldo = initial + Σincome − Σexpense + Σtransfer masuk − Σtransfer keluar,
+/// dijumlahkan per kantong di subquery supaya baris tidak terhitung ganda.
 const SELECT: &str = "SELECT w.id, w.group_id, w.name, w.kind, w.initial_balance, w.aliases, \
-     w.is_default, w.initial_balance + COALESCE(t.net, 0)::BIGINT AS balance \
+     w.is_default, (w.initial_balance + COALESCE(t.net, 0) + COALESCE(ti.total, 0) \
+       - COALESCE(tf.total, 0))::BIGINT AS balance \
      FROM wallets w LEFT JOIN ( \
        SELECT wallet_id, SUM(CASE kind WHEN 'income' THEN amount ELSE -amount END) AS net \
        FROM transactions WHERE group_id = $1 GROUP BY wallet_id \
-     ) t ON t.wallet_id = w.id";
+     ) t ON t.wallet_id = w.id \
+     LEFT JOIN ( \
+       SELECT to_wallet_id, SUM(amount) AS total FROM transfers \
+       WHERE group_id = $1 GROUP BY to_wallet_id \
+     ) ti ON ti.to_wallet_id = w.id \
+     LEFT JOIN ( \
+       SELECT from_wallet_id, SUM(amount) AS total FROM transfers \
+       WHERE group_id = $1 GROUP BY from_wallet_id \
+     ) tf ON tf.from_wallet_id = w.id";
 
 struct Clean {
     name: String,
@@ -228,6 +237,30 @@ pub async fn delete(pool: &PgPool, gid: i64, id: i64) -> AppResult<()> {
     .bind(id)
     .execute(&mut *tx)
     .await?;
+    // Transfers move to the default wallet too; ones that would then go from the
+    // default wallet to itself mean nothing any more and are removed.
+    sqlx::query(
+        "DELETE FROM transfers WHERE group_id = $1 \
+         AND ((from_wallet_id = $2 AND to_wallet_id = \
+               (SELECT id FROM wallets WHERE group_id = $1 AND is_default)) \
+           OR (to_wallet_id = $2 AND from_wallet_id = \
+               (SELECT id FROM wallets WHERE group_id = $1 AND is_default)))",
+    )
+    .bind(gid)
+    .bind(id)
+    .execute(&mut *tx)
+    .await?;
+    for col in ["from_wallet_id", "to_wallet_id"] {
+        sqlx::query(&format!(
+            "UPDATE transfers SET {col} = \
+             (SELECT id FROM wallets WHERE group_id = $1 AND is_default) \
+             WHERE group_id = $1 AND {col} = $2"
+        ))
+        .bind(gid)
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+    }
     sqlx::query("DELETE FROM wallets WHERE group_id = $1 AND id = $2")
         .bind(gid)
         .bind(id)

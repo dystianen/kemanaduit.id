@@ -1,11 +1,20 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import { CloudOff, Pencil, Plus, Star, Trash2, WalletCards } from 'lucide-vue-next'
+import {
+  ArrowLeftRight,
+  ArrowRight,
+  CloudOff,
+  Pencil,
+  Plus,
+  Star,
+  Trash2,
+  WalletCards,
+} from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 import { useSessionStore } from '@/features/auth/store'
 import { ApiError } from '@/shared/api/client'
-import type { Wallet, WalletInput } from '@/shared/api/types'
-import { formatRupiah } from '@/shared/lib/format'
+import type { Transfer, TransferInput, Wallet, WalletInput } from '@/shared/api/types'
+import { formatDate, formatRupiah } from '@/shared/lib/format'
 import AnimatedAmount from '@/shared/ui/AnimatedAmount.vue'
 import AppButton from '@/shared/ui/AppButton.vue'
 import ConfirmDialog from '@/shared/ui/ConfirmDialog.vue'
@@ -13,7 +22,17 @@ import EmptyState from '@/shared/ui/EmptyState.vue'
 import GlassCard from '@/shared/ui/GlassCard.vue'
 import Skeleton from '@/shared/ui/Skeleton.vue'
 import { useToast } from '@/shared/ui/useToast'
-import { useCreateWallet, useDeleteWallet, useUpdateWallet, useWallets } from '../api'
+import {
+  useCreateTransfer,
+  useCreateWallet,
+  useDeleteTransfer,
+  useDeleteWallet,
+  useTransfers,
+  useUpdateTransfer,
+  useUpdateWallet,
+  useWallets,
+} from '../api'
+import TransferFormModal from '../components/TransferFormModal.vue'
 import WalletFormModal from '../components/WalletFormModal.vue'
 import { walletIcons, walletKindKey } from '../kinds'
 
@@ -71,11 +90,59 @@ async function confirmDelete() {
   }
 }
 
-// The open form and pending delete refer to the old group's wallets.
+// ---- Transfers -------------------------------------------------------------------------------
+const transfers = useTransfers(gid)
+const createTransfer = useCreateTransfer(gid)
+const updateTransfer = useUpdateTransfer(gid)
+const removeTransfer = useDeleteTransfer(gid)
+const transferOpen = ref(false)
+const editingTransfer = ref<Transfer | null>(null)
+const transferError = ref<string | null>(null)
+const pendingTransferDelete = ref<Transfer | null>(null)
+const canTransfer = computed(() => wallets.value.length >= 2)
+const transferSubmitting = computed(
+  () => createTransfer.isPending.value || updateTransfer.isPending.value,
+)
+
+function openTransfer(tr: Transfer | null) {
+  editingTransfer.value = tr
+  transferError.value = null
+  transferOpen.value = true
+}
+
+async function onTransferSubmit(input: TransferInput) {
+  transferError.value = null
+  try {
+    if (editingTransfer.value)
+      await updateTransfer.mutateAsync({ id: editingTransfer.value.id, input })
+    else await createTransfer.mutateAsync(input)
+    transferOpen.value = false
+    toast.success(t('transfers.saved'))
+  } catch (e) {
+    transferError.value = e instanceof ApiError ? e.message : t('transfers.saveFailed')
+    if (!(e instanceof ApiError && e.status === 422)) toast.error(transferError.value)
+  }
+}
+
+async function confirmTransferDelete() {
+  const tr = pendingTransferDelete.value
+  if (!tr) return
+  try {
+    await removeTransfer.mutateAsync(tr.id)
+    pendingTransferDelete.value = null
+    toast.success(t('transfers.deleted'))
+  } catch (e) {
+    toast.error(e instanceof ApiError ? e.message : t('transfers.deleteFailed'))
+  }
+}
+
+// The open forms and pending deletes refer to the old group's wallets.
 watch(gid, (now, before) => {
   if (now === before) return
   formOpen.value = false
   pendingDelete.value = null
+  transferOpen.value = false
+  pendingTransferDelete.value = null
 })
 
 const money = formatRupiah
@@ -89,10 +156,23 @@ const errorMessage = (e: unknown) =>
       <p class="max-w-xl text-[15px] text-fg-muted">
         {{ t('wallets.intro') }}
       </p>
-      <AppButton variant="accent" aria-haspopup="dialog" @click="openForm(null)">
-        <Plus :size="20" :stroke-width="1.75" aria-hidden="true" />
-        {{ t('wallets.add') }}
-      </AppButton>
+      <div class="flex flex-wrap gap-2">
+        <AppButton
+          variant="ghost"
+          aria-haspopup="dialog"
+          data-test="transfer-open"
+          :disabled="!canTransfer"
+          :title="canTransfer ? undefined : t('transfers.needTwo')"
+          @click="openTransfer(null)"
+        >
+          <ArrowLeftRight :size="20" :stroke-width="1.75" aria-hidden="true" />
+          {{ t('transfers.button') }}
+        </AppButton>
+        <AppButton variant="accent" aria-haspopup="dialog" @click="openForm(null)">
+          <Plus :size="20" :stroke-width="1.75" aria-hidden="true" />
+          {{ t('wallets.add') }}
+        </AppButton>
+      </div>
     </div>
 
     <EmptyState
@@ -243,7 +323,114 @@ const errorMessage = (e: unknown) =>
           </GlassCard>
         </li>
       </ul>
+
+      <GlassCard
+        v-if="!list.isPending.value && wallets.length > 0"
+        as="section"
+        padding="none"
+        class="p-4 md:p-5"
+        aria-labelledby="transfer-history-title"
+      >
+        <h2
+          id="transfer-history-title"
+          class="mb-3 font-sans text-base font-semibold tracking-normal text-fg"
+        >
+          {{ t('transfers.historyTitle') }}
+        </h2>
+        <Skeleton v-if="transfers.isPending.value" class="h-16 w-full" />
+        <p v-else-if="transfers.isError.value" class="text-sm text-expense">
+          {{ t('transfers.loadFailed') }}
+        </p>
+        <p
+          v-else-if="(transfers.data.value ?? []).length === 0"
+          class="text-sm text-fg-muted"
+          data-test="transfer-empty"
+        >
+          {{ t('transfers.historyEmpty') }}
+        </p>
+        <ul v-else class="-mx-1 flex flex-col divide-y divide-glass-border">
+          <li
+            v-for="tr in transfers.data.value"
+            :key="tr.id"
+            data-test="transfer-row"
+            class="flex items-center gap-3 px-1 py-3"
+          >
+            <span
+              class="grid size-10 shrink-0 place-items-center rounded-control bg-glass-strong text-fg-muted"
+              aria-hidden="true"
+            >
+              <ArrowLeftRight :size="18" :stroke-width="1.75" />
+            </span>
+            <div class="min-w-0 flex-1">
+              <p class="flex flex-wrap items-center gap-x-1.5 text-[15px] font-medium text-fg">
+                <span class="[overflow-wrap:anywhere]">{{ tr.from_wallet.name }}</span>
+                <ArrowRight
+                  :size="14"
+                  :stroke-width="2"
+                  class="shrink-0 text-fg-subtle"
+                  aria-hidden="true"
+                />
+                <span class="[overflow-wrap:anywhere]">{{ tr.to_wallet.name }}</span>
+              </p>
+              <p class="font-semibold text-fg tabular-nums sm:hidden">{{ money(tr.amount) }}</p>
+              <p class="text-xs text-fg-subtle [overflow-wrap:anywhere]">
+                {{ formatDate(tr.occurred_on) }}
+                <template v-if="tr.fee > 0">
+                  · {{ t('transfers.fee', { amount: money(tr.fee) }) }}</template
+                >
+                <template v-if="tr.note"> · {{ tr.note }}</template>
+              </p>
+            </div>
+            <p class="hidden shrink-0 font-semibold text-fg tabular-nums sm:block">
+              {{ money(tr.amount) }}
+            </p>
+            <div class="-mr-1.5 flex shrink-0">
+              <button
+                type="button"
+                class="grid size-11 place-items-center rounded-full text-fg-muted transition-colors hover:bg-glass-strong hover:text-fg"
+                :aria-label="
+                  t('transfers.editAria', { from: tr.from_wallet.name, to: tr.to_wallet.name })
+                "
+                aria-haspopup="dialog"
+                @click="openTransfer(tr)"
+              >
+                <Pencil :size="18" :stroke-width="1.75" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                class="grid size-11 place-items-center rounded-full text-fg-muted transition-colors hover:bg-expense/15 hover:text-expense"
+                :aria-label="
+                  t('transfers.deleteAria', { from: tr.from_wallet.name, to: tr.to_wallet.name })
+                "
+                aria-haspopup="dialog"
+                @click="pendingTransferDelete = tr"
+              >
+                <Trash2 :size="18" :stroke-width="1.75" aria-hidden="true" />
+              </button>
+            </div>
+          </li>
+        </ul>
+      </GlassCard>
     </template>
+
+    <TransferFormModal
+      :open="transferOpen"
+      :wallets="wallets"
+      :initial="editingTransfer ?? undefined"
+      :error="transferError"
+      :submitting="transferSubmitting"
+      @submit="onTransferSubmit"
+      @close="transferOpen = false"
+    />
+
+    <ConfirmDialog
+      :open="pendingTransferDelete != null"
+      :title="t('transfers.deleteTitle')"
+      :message="t('transfers.deleteMessage')"
+      :loading="removeTransfer.isPending.value"
+      @confirm="confirmTransferDelete"
+      @cancel="pendingTransferDelete = null"
+    />
 
     <WalletFormModal
       :open="formOpen"

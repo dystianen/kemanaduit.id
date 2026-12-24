@@ -19,7 +19,7 @@ use super::{
     ExportSummary, MAX_ROWS,
 };
 use crate::{
-    domain::{transactions::TxView, types::TxKind},
+    domain::{transactions::TxView, transfers::Transfer, types::TxKind},
     i18n::Lang,
 };
 
@@ -94,8 +94,10 @@ fn excel_date(d: chrono::NaiveDate) -> Result<ExcelDateTime> {
     )?)
 }
 
+/// `transfers` gets its own sheet, only when there are any.
 pub fn build_workbook(
     txs: &[TxView],
+    transfers: &[Transfer],
     summary: &ExportSummary,
     opts: &ExportOptions,
 ) -> Result<Vec<u8>> {
@@ -111,7 +113,52 @@ pub fn build_workbook(
     ws.set_name(l.sheet_summary)?;
     write_summary(ws, summary, opts, &f)?;
 
+    if !transfers.is_empty() {
+        let ws = wb.add_worksheet();
+        ws.set_name(l.sheet_transfers)?;
+        write_transfers(ws, transfers, opts, &f)?;
+    }
+
     Ok(wb.save_to_buffer()?)
+}
+
+fn write_transfers(
+    ws: &mut Worksheet,
+    transfers: &[Transfer],
+    opts: &ExportOptions,
+    f: &Formats,
+) -> Result<()> {
+    let l = labels(opts.lang);
+    let mut headers: Vec<(&str, f64)> = vec![
+        (l.col_date, 13.0),
+        (l.col_from, 16.0),
+        (l.col_to, 16.0),
+        (l.amount, 16.0),
+        (l.col_fee, 14.0),
+        (l.col_note, 40.0),
+    ];
+    if opts.shared {
+        headers.push((l.col_recorded_by, 18.0));
+    }
+    for (i, (name, width)) in headers.iter().enumerate() {
+        let col = i as ColNum;
+        ws.write_string_with_format(0, col, *name, &f.header)?;
+        ws.set_column_width(col, *width)?;
+    }
+    for (i, t) in transfers.iter().enumerate() {
+        let row = (i + 1) as RowNum;
+        ws.write_datetime_with_format(row, 0, excel_date(t.occurred_on)?, &f.date)?;
+        write_text(ws, row, 1, &t.from_wallet.name, f)?;
+        write_text(ws, row, 2, &t.to_wallet.name, f)?;
+        ws.write_number_with_format(row, 3, t.amount as f64, &f.money)?;
+        ws.write_number_with_format(row, 4, t.fee as f64, &f.money)?;
+        write_text(ws, row, 5, &t.note, f)?;
+        if opts.shared {
+            write_text(ws, row, 6, &t.created_by.display_name, f)?;
+        }
+    }
+    ws.set_freeze_panes(1, 0)?;
+    Ok(())
 }
 
 fn write_transactions(
@@ -386,7 +433,7 @@ mod tests {
     fn transactions_sheet_shared() {
         let txs = sample();
         let summary = ExportSummary::from_rows(&txs, Lang::Id);
-        let mut wb = open(build_workbook(&txs, &summary, &opts(true)).unwrap());
+        let mut wb = open(build_workbook(&txs, &[], &summary, &opts(true)).unwrap());
         assert_eq!(wb.sheet_names(), vec!["Transaksi", "Ringkasan"]);
         let r = wb.worksheet_range("Transaksi").unwrap();
         let headers: Vec<String> = (0..9).map(|c| s(r.get((0, c)).unwrap())).collect();
@@ -435,7 +482,7 @@ mod tests {
     fn personal_group_has_no_recorder_column() {
         let txs = sample();
         let summary = ExportSummary::from_rows(&txs, Lang::Id);
-        let mut wb = open(build_workbook(&txs, &summary, &opts(false)).unwrap());
+        let mut wb = open(build_workbook(&txs, &[], &summary, &opts(false)).unwrap());
         let r = wb.worksheet_range("Transaksi").unwrap();
         let headers: Vec<String> = (0..8).map(|c| s(r.get((0, c)).unwrap())).collect();
         assert!(!headers.iter().any(|h| h == "Dicatat oleh"));
@@ -452,7 +499,7 @@ mod tests {
     fn formula_injection_stays_literal() {
         let txs = sample();
         let summary = ExportSummary::from_rows(&txs, Lang::Id);
-        let bytes = build_workbook(&txs, &summary, &opts(true)).unwrap();
+        let bytes = build_workbook(&txs, &[], &summary, &opts(true)).unwrap();
         let mut wb = open(bytes);
         let r = wb.worksheet_range("Transaksi").unwrap();
         assert_eq!(
@@ -480,7 +527,7 @@ mod tests {
         let mut o = opts(true);
         o.truncated = true;
         o.filters = "Jenis: Pengeluaran; Cari: =cmd".into();
-        let mut wb = open(build_workbook(&txs, &summary, &o).unwrap());
+        let mut wb = open(build_workbook(&txs, &[], &summary, &o).unwrap());
         let r = wb.worksheet_range("Ringkasan").unwrap();
         let find = |label: &str| -> usize {
             (0..r.height())
@@ -527,7 +574,7 @@ mod tests {
         let mut o = opts(false);
         o.from = None;
         o.to = None;
-        let mut wb = open(build_workbook(&[], &summary, &o).unwrap());
+        let mut wb = open(build_workbook(&[], &[], &summary, &o).unwrap());
         let r = wb.worksheet_range("Transaksi").unwrap();
         assert_eq!(s(r.get((1, 0)).unwrap()), "Total");
         let r = wb.worksheet_range("Ringkasan").unwrap();
@@ -541,7 +588,7 @@ mod tests {
         let mut o = opts(true);
         o.lang = Lang::En;
         o.truncated = true;
-        let mut wb = open(build_workbook(&txs, &summary, &o).unwrap());
+        let mut wb = open(build_workbook(&txs, &[], &summary, &o).unwrap());
         assert_eq!(wb.sheet_names(), vec!["Transactions", "Summary"]);
         let r = wb.worksheet_range("Transactions").unwrap();
         let headers: Vec<String> = (0..9).map(|c| s(r.get((0, c)).unwrap())).collect();

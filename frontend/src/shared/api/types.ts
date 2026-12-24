@@ -92,6 +92,31 @@ export interface Wallet {
   balance: number
 }
 
+/** Money moved between two wallets; not income or expense. */
+export interface Transfer {
+  id: number
+  from_wallet: { id: number; name: string }
+  to_wallet: { id: number; name: string }
+  amount: number
+  /** Amount of the linked fee expense; 0 when there is none. */
+  fee: number
+  fee_tx_id: number | null
+  note: string
+  occurred_on: string
+  source: 'telegram' | 'web'
+  created_by: { id: number; display_name: string }
+  created_at: string
+}
+
+export interface TransferInput {
+  from_wallet_id: number
+  to_wallet_id: number
+  amount: number
+  fee: number
+  note: string
+  occurred_on: string
+}
+
 export interface WalletInput {
   name: string
   kind: WalletKind

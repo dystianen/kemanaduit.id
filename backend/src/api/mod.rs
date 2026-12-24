@@ -15,6 +15,7 @@ pub mod me;
 pub mod receipts;
 pub mod reports;
 pub mod transactions;
+pub mod transfers;
 pub mod wallets;
 
 /// `/auth/dev-login` is only registered when `dev_login` is true, so a disabled
@@ -82,6 +83,14 @@ pub fn router(dev_login: bool) -> Router<AppState> {
         .route("/groups/{gid}/reports/summary", get(reports::summary))
         .route("/groups/{gid}/reports/daily", get(reports::daily))
         .route("/groups/{gid}/reports/budgets", get(reports::budgets))
+        .route(
+            "/groups/{gid}/transfers",
+            get(transfers::list).post(transfers::create),
+        )
+        .route(
+            "/groups/{gid}/transfers/{id}",
+            patch(transfers::update).delete(transfers::delete),
+        )
         .route("/groups/{gid}/goals", get(goals::list).post(goals::create))
         .route(
             "/groups/{gid}/goals/{id}",

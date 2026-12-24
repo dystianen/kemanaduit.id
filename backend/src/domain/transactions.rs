@@ -174,7 +174,7 @@ const SELECT: &str = "SELECT t.id, t.short_id, t.kind, t.amount, t.note, t.occur
 /// Largest amount of a single transaction (Rp1 triliun).
 pub const MAX_AMOUNT: i64 = 1_000_000_000_000;
 
-fn validate_amount(amount: i64) -> AppResult<()> {
+pub(crate) fn validate_amount(amount: i64) -> AppResult<()> {
     if amount <= 0 {
         return Err(AppError::Validation(Msg::AmountNotPositive));
     }
@@ -184,7 +184,7 @@ fn validate_amount(amount: i64) -> AppResult<()> {
     Ok(())
 }
 
-fn clean_note(note: &str) -> AppResult<String> {
+pub(crate) fn clean_note(note: &str) -> AppResult<String> {
     let note = note.trim();
     if note.chars().count() > NOTE_MAX_CHARS {
         return Err(AppError::Validation(Msg::NoteTooLong));
@@ -201,7 +201,7 @@ async fn check_category(conn: &mut PgConnection, gid: i64, id: i64, kind: TxKind
     }
 }
 
-async fn check_wallet(conn: &mut PgConnection, gid: i64, id: i64) -> AppResult<()> {
+pub(crate) async fn check_wallet(conn: &mut PgConnection, gid: i64, id: i64) -> AppResult<()> {
     match wallets::get_conn(conn, gid, id).await {
         Ok(_) => Ok(()),
         Err(AppError::NotFound) => Err(AppError::Validation(Msg::InvalidWallet)),

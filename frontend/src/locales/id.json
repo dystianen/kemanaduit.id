@@ -606,5 +606,36 @@
       "amountRequired": "Isi nominalnya.",
       "tooMuch": "Paling banyak {amount}."
     }
+  },
+  "transfers": {
+    "button": "Transfer",
+    "add": "Transfer antar kantong",
+    "edit": "Ubah transfer",
+    "historyTitle": "Riwayat transfer",
+    "historyEmpty": "Belum ada transfer. Pindahkan saldo antar kantong tanpa tercatat sebagai pemasukan atau pengeluaran.",
+    "loadFailed": "Gagal memuat riwayat transfer",
+    "fee": "biaya admin {amount}",
+    "editAria": "Ubah transfer {from} ke {to}",
+    "deleteAria": "Hapus transfer {from} ke {to}",
+    "saved": "Transfer disimpan",
+    "saveFailed": "Gagal menyimpan transfer",
+    "deleted": "Transfer dihapus",
+    "deleteFailed": "Gagal menghapus transfer",
+    "deleteTitle": "Hapus transfer?",
+    "deleteMessage": "Saldo kedua kantong kembali seperti sebelum transfer. Biaya adminnya juga ikut dihapus.",
+    "needTwo": "Butuh minimal dua kantong untuk transfer.",
+    "form": {
+      "from": "Dari kantong",
+      "to": "Ke kantong",
+      "swap": "Tukar kantong asal dan tujuan",
+      "fee": "Biaya admin (opsional)",
+      "feeHint": "Dicatat sebagai pengeluaran dari kantong asal",
+      "date": "Tanggal",
+      "note": "Catatan (opsional)",
+      "notePlaceholder": "mis. isi saldo, tarik tunai",
+      "walletRequired": "Pilih kantong asal dan tujuan",
+      "sameWallet": "Kantong asal dan tujuan harus berbeda",
+      "amountInvalid": "Masukkan nominal yang valid"
+    }
   }
 }

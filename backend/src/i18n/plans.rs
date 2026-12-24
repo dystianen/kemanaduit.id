@@ -278,3 +278,58 @@ pub fn settled(lang: Lang, person: &str, amount: &str) -> String {
         format!("🎉 Settled! Payment of {amount} with {person} recorded."),
     )
 }
+
+// ---- Transfers between wallets ----------------------------------------------------------
+
+/// Note of the expense recorded for a transfer's admin fee.
+pub fn fee_note(lang: Lang) -> String {
+    pick(lang, "Biaya admin transfer".into(), "Transfer fee".into())
+}
+
+pub fn transfer_usage(lang: Lang) -> String {
+    pick(
+        lang,
+        "Format: /transfer NOMINAL dari KANTONG ke KANTONG [admin BIAYA]\n\
+Contoh:\n\
+/transfer 500rb dari bca ke gopay\n\
+/transfer 1jt bca ke mandiri admin 2500\n\
+tarik tunai 300rb bca"
+            .into(),
+        "Format: /transfer AMOUNT from WALLET to WALLET [fee AMOUNT]\n\
+Examples:\n\
+/transfer 500k from bca to gopay\n\
+/transfer 1m bca to mandiri fee 2500"
+            .into(),
+    )
+}
+
+/// `🔁 Transfer tercatat\nBCA → GoPay: Rp500.000` plus fee and balances.
+pub fn transfer_recorded(
+    lang: Lang,
+    from: &str,
+    to: &str,
+    amount: &str,
+    fee: Option<&str>,
+    balances: &str,
+) -> String {
+    let fee_line = |label: &str| fee.map(|f| format!("\n{label}: {f}")).unwrap_or_default();
+    pick(
+        lang,
+        format!(
+            "🔁 Transfer tercatat\n{from} → {to}: {amount}{}\n\n{balances}\n\nSalah? Hapus di menu Kantong pada dashboard.",
+            fee_line("Biaya admin")
+        ),
+        format!(
+            "🔁 Transfer recorded\n{from} → {to}: {amount}{}\n\n{balances}\n\nWrong? Delete it under Wallets on the dashboard.",
+            fee_line("Fee")
+        ),
+    )
+}
+
+pub fn balance_line(lang: Lang, wallet: &str, balance: &str) -> String {
+    pick(
+        lang,
+        format!("Saldo {wallet}: {balance}"),
+        format!("{wallet} balance: {balance}"),
+    )
+}

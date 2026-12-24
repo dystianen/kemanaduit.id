@@ -269,6 +269,7 @@ Lainnya\n\
 /budget: lihat atau atur budget per kategori\n\
 /target, /nabung: target tabungan\n\
 /hutang, /piutang, /bayar: catat hutang-piutang\n\
+/transfer 500rb dari bca ke gopay: pindah saldo antar kantong\n\
 /pengingat: atur pengingat harian & ringkasan mingguan\n\
 /bahasa: ganti bahasa (Indonesia / English)\n\
 /dashboard: buka dashboard";
@@ -299,6 +300,7 @@ More\n\
 /budget: view or set category budgets\n\
 /goal, /save: savings goals\n\
 /owe, /lent, /paid: track debts\n\
+/transfer 500k from bca to gopay: move money between wallets\n\
 /reminder: daily reminder & weekly summary\n\
 /language: change language (English / Indonesia)\n\
 /dashboard: open the dashboard";

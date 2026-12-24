@@ -95,8 +95,8 @@ export default defineConfig({
   preview: {
     port: 4173,
     proxy,
-    // Phone testing over `cloudflared tunnel --url http://localhost:4173` (see README).
-    allowedHosts: ['.trycloudflare.com'],
+    // Phone testing over a cloudflared tunnel (quick tunnel or kemanaduit.id, see README).
+    allowedHosts: ['.trycloudflare.com', 'kemanaduit.id', '.kemanaduit.id'],
   },
   test: {
     environment: 'jsdom',

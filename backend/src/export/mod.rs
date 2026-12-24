@@ -24,6 +24,10 @@ pub const CONTENT_TYPE: &str = "application/vnd.openxmlformats-officedocument.sp
 pub struct Labels {
     pub sheet_transactions: &'static str,
     pub sheet_summary: &'static str,
+    pub sheet_transfers: &'static str,
+    pub col_from: &'static str,
+    pub col_to: &'static str,
+    pub col_fee: &'static str,
     pub col_date: &'static str,
     pub col_kind: &'static str,
     pub col_category: &'static str,
@@ -68,6 +72,10 @@ pub struct Labels {
 const ID: Labels = Labels {
     sheet_transactions: "Transaksi",
     sheet_summary: "Ringkasan",
+    sheet_transfers: "Transfer",
+    col_from: "Dari",
+    col_to: "Ke",
+    col_fee: "Biaya admin",
     col_date: "Tanggal",
     col_kind: "Jenis",
     col_category: "Kategori",
@@ -125,6 +133,10 @@ const ID: Labels = Labels {
 const EN: Labels = Labels {
     sheet_transactions: "Transactions",
     sheet_summary: "Summary",
+    sheet_transfers: "Transfers",
+    col_from: "From",
+    col_to: "To",
+    col_fee: "Fee",
     col_date: "Date",
     col_kind: "Type",
     col_category: "Category",

@@ -120,6 +120,15 @@ curl -k https://localhost:8443/healthz
 - **Hutang-piutang** (menu Hutang-Piutang): piutang (orang lain ke kamu) dan hutang (kamu ke orang lain), dengan jatuh tempo opsional dan pembayaran bertahap. Bot: `/piutang andi 100rb makan`, `/hutang budi 50rb`, `/bayar andi 50rb` (tanpa nominal = lunasi semua), `/hutang` untuk melihat daftar (English: `/lent`, `/owe`, `/paid`, `/debts`).
 - Keduanya dicatat **terpisah dari kantong**, jadi tidak mengubah saldo.
 
+## Transfer antar kantong
+
+- Pindah saldo antar kantong (mis. BCA → GoPay, tarik tunai) **tanpa** tercatat sebagai pemasukan atau pengeluaran. Laporan dan budget tetap bersih.
+- **Biaya admin** opsional dicatat sebagai pengeluaran biasa dari kantong asal (kategori Tagihan), jadi tetap terhitung di laporan.
+- **Web**: tombol "Transfer" dan riwayat transfer di halaman Kantong (bisa diubah dan dihapus).
+- **Bot**: `/transfer 500rb dari bca ke gopay admin 2500`, atau teks biasa yang diawali `transfer`/`tf`/`pindah`/`topup`/`tarik`: `tf 1jt bca ke jago`, `topup gopay 100rb dari bca`, `tarik tunai 300rb bca` (tujuan otomatis kantong tunai). Teks yang tidak menyebut dua kantong tetap dicatat seperti biasa ("transfer masuk 500rb" = pemasukan).
+- Export Excel menambah sheet **Transfer** bila export tidak difilter per jenis, kategori, atau kata kunci.
+- Menghapus kantong memindahkan transfernya ke kantong utama.
+
 ## Scan struk
 
 - **Bot**: kirim foto struk (boleh pakai caption kantong, mis. "pakai gopay"). Bot membaca total, toko, tanggal, dan kategori lalu langsung mencatat pengeluaran.

@@ -31,6 +31,8 @@ pub enum Command {
     Piutang(Option<String>),
     /// `/bayar <person> [amount]`: a payment on open debts with that person.
     Bayar(Option<String>),
+    /// `/transfer <amount> dari <wallet> ke <wallet> [admin <fee>]`.
+    Transfer(Option<String>),
 }
 
 /// Parses `/cmd`, `/cmd@AnyBot`, with arguments for `/hapus` and `/edit`.
@@ -77,6 +79,7 @@ pub fn parse(text: &str) -> Option<Command> {
         "hutang" | "utang" | "debts" | "owe" => Some(Command::Hutang(opt(args))),
         "piutang" | "lent" => Some(Command::Piutang(opt(args))),
         "bayar" | "lunas" | "paid" => Some(Command::Bayar(opt(args))),
+        "transfer" | "tf" | "pindah" => Some(Command::Transfer(opt(args))),
         "hapus" | "delete" => {
             let id = args.split_whitespace().next()?;
             Some(Command::Hapus(id.to_string()))

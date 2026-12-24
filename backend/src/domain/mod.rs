@@ -16,6 +16,7 @@ pub mod seed;
 pub mod sessions;
 pub mod tg_updates;
 pub mod transactions;
+pub mod transfers;
 pub mod types;
 pub mod users;
 pub mod wallets;

@@ -101,6 +101,7 @@ pub const DEFAULT_CATEGORIES: &[SeedCategory] = &[
             "bpjs",
             "cicilan",
             "kartu kredit",
+            "biaya admin",
         ],
         name_en: "Bills",
         keywords_en: &["electricity", "water", "phone"],

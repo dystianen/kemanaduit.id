@@ -2,6 +2,7 @@
 
 pub mod amount;
 pub mod matcher;
+pub mod transfer;
 
 use serde::{Deserialize, Serialize};
 

@@ -12,6 +12,7 @@ use crate::{
     domain::{
         categories, groups, period,
         transactions::{self, NewTx, TxFilter, TxPage, TxPatch, TxView},
+        transfers::{self, TransferFilter},
         types::{Source, TxKind},
         wallets,
     },
@@ -172,6 +173,35 @@ pub async fn export(
     let truncated = txs.len() > export::MAX_ROWS;
     txs.truncate(export::MAX_ROWS);
 
+    // Transfers are neither income nor expense: they only join an export that
+    // is not narrowed to a kind, category or search term.
+    let transfer_rows = if filter.kind.is_none()
+        && filter.category_id.is_none()
+        && filter.q.as_deref().is_none_or(|q| q.trim().is_empty())
+    {
+        let all = transfers::list(
+            &state.pool,
+            &state.crypto,
+            gid,
+            &TransferFilter {
+                from: filter.from,
+                to: filter.to,
+                limit: Some(export::MAX_ROWS as i64),
+            },
+        )
+        .await?;
+        all.into_iter()
+            .filter(|t| {
+                filter
+                    .wallet_id
+                    .is_none_or(|w| t.from_wallet.id == w || t.to_wallet.id == w)
+                    && filter.created_by.is_none_or(|u| t.created_by.id == u)
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
+
     let opts = ExportOptions {
         shared,
         truncated,
@@ -184,7 +214,7 @@ pub async fn export(
     };
     let bytes = tokio::task::spawn_blocking(move || {
         let summary = ExportSummary::from_rows(&txs, lang);
-        xlsx::build_workbook(&txs, &summary, &opts)
+        xlsx::build_workbook(&txs, &transfer_rows, &summary, &opts)
     })
     .await
     .map_err(|e| AppError::Internal(anyhow::anyhow!("export task failed: {e}")))??;

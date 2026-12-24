@@ -5,6 +5,7 @@ use super::{
     commands::{self, Command},
     format, keyboards, notify, plans, queries, record,
     record::app_err,
+    transfers,
     types::{CallbackQuery, Message, TgUser, Update},
 };
 use crate::{
@@ -212,11 +213,18 @@ async fn handle_message(
                 plans::debt(state, &user, chat_id, arg.as_deref(), DebtDirection::Lent).await?
             }
             Some(Command::Bayar(arg)) => plans::pay(state, &user, chat_id, arg.as_deref()).await?,
+            Some(Command::Transfer(arg)) => {
+                let today = today_in(&user.timezone, sent_at);
+                transfers::command(state, &user, chat_id, arg.as_deref(), today).await?
+            }
         }
         return Ok(());
     }
 
     let occurred_on = today_in(&user.timezone, sent_at);
+    if transfers::try_text(state, &user, chat_id, text, occurred_on).await? {
+        return Ok(());
+    }
     record::handle_text(state, &user, chat_id, text, now, occurred_on).await
 }
 

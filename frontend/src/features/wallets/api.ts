@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, toValue, type MaybeRefOrGetter } from 'vue'
 import { api } from '@/shared/api/client'
-import type { Wallet, WalletInput } from '@/shared/api/types'
+import type { Transfer, TransferInput, Wallet, WalletInput } from '@/shared/api/types'
 
 type Gid = MaybeRefOrGetter<number | null | undefined>
 
@@ -49,6 +49,56 @@ export function useDeleteWallet(gid: Gid) {
   const invalidate = useInvalidate(gid)
   return useMutation({
     mutationFn: (id: number) => api<void>('DELETE', `/groups/${toValue(gid)}/wallets/${id}`),
+    onSuccess: invalidate,
+  })
+}
+
+// ---- Transfers between wallets -------------------------------------------------------------
+
+export function useTransfers(gid: Gid) {
+  const id = computed(() => toValue(gid))
+  return useQuery({
+    queryKey: ['transfers', id],
+    queryFn: () => api<Transfer[]>('GET', `/groups/${id.value}/transfers`),
+    enabled: computed(() => id.value != null),
+  })
+}
+
+/** Transfers move balances; their fee is an expense (transactions, reports, budgets). */
+function useInvalidateTransfers(gid: Gid) {
+  const qc = useQueryClient()
+  return () => {
+    const id = toValue(gid)
+    return Promise.all(
+      ['transfers', 'wallets', 'overview', 'transactions', 'summary', 'daily', 'budgets'].map((k) =>
+        qc.invalidateQueries({ queryKey: [k, id] }),
+      ),
+    )
+  }
+}
+
+export function useCreateTransfer(gid: Gid) {
+  const invalidate = useInvalidateTransfers(gid)
+  return useMutation({
+    mutationFn: (input: TransferInput) =>
+      api<Transfer>('POST', `/groups/${toValue(gid)}/transfers`, input),
+    onSuccess: invalidate,
+  })
+}
+
+export function useUpdateTransfer(gid: Gid) {
+  const invalidate = useInvalidateTransfers(gid)
+  return useMutation({
+    mutationFn: ({ id, input }: { id: number; input: TransferInput }) =>
+      api<Transfer>('PATCH', `/groups/${toValue(gid)}/transfers/${id}`, input),
+    onSuccess: invalidate,
+  })
+}
+
+export function useDeleteTransfer(gid: Gid) {
+  const invalidate = useInvalidateTransfers(gid)
+  return useMutation({
+    mutationFn: (id: number) => api<void>('DELETE', `/groups/${toValue(gid)}/transfers/${id}`),
     onSuccess: invalidate,
   })
 }

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { useSessionStore } from '@/features/auth/store'
 import WalletsPage from '@/features/wallets/pages/WalletsPage.vue'
-import type { Wallet } from '@/shared/api/types'
+import type { Transfer, Wallet } from '@/shared/api/types'
 
 const wallets: Wallet[] = [
   {
@@ -28,8 +28,28 @@ const wallets: Wallet[] = [
   },
 ]
 
+const transfers: Transfer[] = [
+  {
+    id: 5,
+    from_wallet: { id: 11, name: 'BCA' },
+    to_wallet: { id: 10, name: 'Tunai' },
+    amount: 300000,
+    fee: 2500,
+    fee_tx_id: 99,
+    note: 'tarik tunai',
+    occurred_on: '2026-12-20',
+    source: 'telegram',
+    created_by: { id: 7, display_name: 'Budi' },
+    created_at: '2026-12-20T03:00:00Z',
+  },
+]
+
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+
+/** GET answers: transfers on their own URL, wallets everywhere else. */
+const list = (url: unknown, items: Transfer[] = transfers) =>
+  String(url).includes('/transfers') ? json(items) : json(wallets)
 
 const fetchMock = vi.fn<typeof fetch>()
 let w: VueWrapper | null = null
@@ -90,7 +110,7 @@ describe('WalletsPage', () => {
   })
 
   it('shows the total balance, the Utama badge and hides delete for the default wallet', async () => {
-    fetchMock.mockImplementation(async () => json(wallets))
+    fetchMock.mockImplementation(async (u) => list(u))
     await mountPage()
     expect(document.body.querySelector('[data-test="wallet-total"]')?.textContent).toContain(
       'Rp2.650.000',
@@ -102,8 +122,8 @@ describe('WalletsPage', () => {
   })
 
   it('edit sends the full input with formatted balance and comma-separated aliases', async () => {
-    fetchMock.mockImplementation(async (_u, init) =>
-      init?.method === 'PATCH' ? json(wallets[1]) : json(wallets),
+    fetchMock.mockImplementation(async (u, init) =>
+      init?.method === 'PATCH' ? json(wallets[1]) : list(u),
     )
     await mountPage()
     card('BCA')?.querySelector<HTMLButtonElement>('[aria-label="Ubah kantong BCA"]')?.click()
@@ -136,7 +156,7 @@ describe('WalletsPage', () => {
     fetchMock.mockImplementation(async (_u, init) =>
       init?.method === 'POST'
         ? json({ error: 'validation', message: 'Nama kantong sudah dipakai.' }, 422)
-        : json(wallets),
+        : list(_u),
     )
     await mountPage()
     Array.from(document.body.querySelectorAll('button'))
@@ -162,7 +182,7 @@ describe('WalletsPage', () => {
   })
 
   it('the default checkbox is locked on for the current default wallet', async () => {
-    fetchMock.mockImplementation(async () => json(wallets))
+    fetchMock.mockImplementation(async (u) => list(u))
     await mountPage()
     card('Tunai')?.querySelector<HTMLButtonElement>('[aria-label="Ubah kantong Tunai"]')?.click()
     await nextTick()
@@ -170,5 +190,95 @@ describe('WalletsPage', () => {
     const box = document.body.querySelector<HTMLInputElement>('[data-test="wallet-default"]')
     expect(box?.checked).toBe(true)
     expect(box?.disabled).toBe(true)
+  })
+
+  it('lists transfers with their fee and note', async () => {
+    fetchMock.mockImplementation(async (u) => list(u))
+    await mountPage()
+    const rows = document.body.querySelectorAll('[data-test="transfer-row"]')
+    expect(rows).toHaveLength(1)
+    const text = rows[0]?.textContent ?? ''
+    expect(text).toContain('BCA')
+    expect(text).toContain('Tunai')
+    expect(text).toContain('Rp300.000')
+    expect(text).toContain('biaya admin Rp2.500')
+    expect(text).toContain('tarik tunai')
+  })
+
+  it('shows the empty state when there are no transfers', async () => {
+    fetchMock.mockImplementation(async (u) => list(u, []))
+    await mountPage()
+    expect(document.body.querySelector('[data-test="transfer-empty"]')).not.toBeNull()
+  })
+
+  it('creates a transfer from the default wallet with an optional fee', async () => {
+    fetchMock.mockImplementation(async (u, init) =>
+      init?.method === 'POST' ? json(transfers[0], 201) : list(u),
+    )
+    await mountPage()
+    document.body.querySelector<HTMLButtonElement>('[data-test="transfer-open"]')?.click()
+    await nextTick()
+    await nextTick()
+    const from = document.body.querySelector<HTMLSelectElement>('[data-test="transfer-from"]')
+    const to = document.body.querySelector<HTMLSelectElement>('[data-test="transfer-to"]')
+    expect(from?.value).toBe('10')
+    expect(to?.value).toBe('11')
+    document.body.querySelector<HTMLButtonElement>('[data-test="transfer-swap"]')?.click()
+    await nextTick()
+    await setInput('[data-test="transfer-amount"]', '500000')
+    await setInput('[data-test="transfer-fee"]', '2500')
+    await setInput('[data-test="transfer-note"]', ' isi dompet ')
+    document.body
+      .querySelector<HTMLFormElement>('form[data-test="transfer-form"]')
+      ?.dispatchEvent(new Event('submit', { cancelable: true }))
+    await flushPromises()
+    const post = requests().find((r) => r.method === 'POST')
+    expect(post?.url).toBe('/api/groups/1/transfers')
+    expect(post?.body).toMatchObject({
+      from_wallet_id: 11,
+      to_wallet_id: 10,
+      amount: 500000,
+      fee: 2500,
+      note: 'isi dompet',
+    })
+    expect(post?.body?.occurred_on).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+  })
+
+  it('refuses the same wallet on both sides without calling the server', async () => {
+    fetchMock.mockImplementation(async (u) => list(u))
+    await mountPage()
+    document.body.querySelector<HTMLButtonElement>('[data-test="transfer-open"]')?.click()
+    await nextTick()
+    await nextTick()
+    const to = document.body.querySelector<HTMLSelectElement>('[data-test="transfer-to"]')
+    if (!to) throw new Error('missing select')
+    to.value = '10'
+    to.dispatchEvent(new Event('change'))
+    await setInput('[data-test="transfer-amount"]', '1000')
+    document.body
+      .querySelector<HTMLFormElement>('form[data-test="transfer-form"]')
+      ?.dispatchEvent(new Event('submit', { cancelable: true }))
+    await flushPromises()
+    expect(requests().some((r) => r.method === 'POST')).toBe(false)
+    expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain(
+      'Kantong asal dan tujuan harus berbeda',
+    )
+  })
+
+  it('deletes a transfer after confirming', async () => {
+    fetchMock.mockImplementation(async (u, init) =>
+      init?.method === 'DELETE' ? new Response(null, { status: 204 }) : list(u),
+    )
+    await mountPage()
+    document.body
+      .querySelector<HTMLButtonElement>('[aria-label="Hapus transfer BCA ke Tunai"]')
+      ?.click()
+    await nextTick()
+    await nextTick()
+    Array.from(document.body.querySelectorAll<HTMLButtonElement>('[role="dialog"] button'))
+      .find((b) => b.textContent?.trim() === 'Hapus')
+      ?.click()
+    await flushPromises()
+    expect(requests().find((r) => r.method === 'DELETE')?.url).toBe('/api/groups/1/transfers/5')
   })
 })

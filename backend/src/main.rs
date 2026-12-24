@@ -69,11 +69,20 @@ async fn main() -> anyhow::Result<()> {
         Arc::new(HttpBotApi::new(&config.bot_token))
     };
     let polling_api = (mode == TelegramMode::Polling).then(|| HttpBotApi::new(&config.bot_token));
+    let receipts: Option<Arc<dyn cash_tracker::ai::ReceiptReader>> =
+        config.gemini_api_key.clone().map(|key| {
+            Arc::new(cash_tracker::ai::gemini::GeminiReader::new(
+                key,
+                &config.gemini_model,
+            )) as Arc<dyn cash_tracker::ai::ReceiptReader>
+        });
+    tracing::info!(enabled = receipts.is_some(), "receipt scanning");
     let state = AppState {
         pool,
         config: Arc::new(config),
         crypto,
         bot,
+        receipts,
         clock: Arc::new(chrono::Utc::now),
     };
     if mode != TelegramMode::Off {

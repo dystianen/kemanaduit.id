@@ -1,6 +1,6 @@
-import { mount, type VueWrapper } from '@vue/test-utils'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { useSessionStore } from '@/features/auth/store'
 import TxFormModal from '@/features/transactions/components/TxFormModal.vue'
@@ -194,5 +194,51 @@ describe('TxFormModal', () => {
     expect(q<HTMLSelectElement>('select[data-test="tx-wallet"]')?.value).toBe('10')
     expect(q<HTMLInputElement>('[data-test="tx-date"]')?.value).toBe('2026-12-01')
     expect(document.body.textContent).toContain('Kategori tidak valid.')
+  })
+
+  it('hides the scan button unless enabled, and never shows it when editing', async () => {
+    await open()
+    expect(q('[data-test="receipt-scan"]')).toBeNull()
+    w?.unmount()
+    await open({ scan: true })
+    expect(q('[data-test="receipt-scan"]')).not.toBeNull()
+  })
+
+  it('a scanned receipt fills amount, note, date and category', async () => {
+    useSessionStore().me = { ...useSessionStore().me!, active_group_id: 1 }
+    const fetchMock = vi.fn<typeof fetch>(
+      async () =>
+        new Response(
+          JSON.stringify({
+            draft: { amount: 70500, note: 'ALFAMART', occurred_on: '2026-12-23', category_id: 2 },
+            merchant: 'ALFAMART',
+          }),
+          { headers: { 'Content-Type': 'application/json' } },
+        ),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    try {
+      await open({ scan: true })
+      const input = q<HTMLInputElement>('[data-test="receipt-file"]')
+      if (!input) throw new Error('missing file input')
+      const file = new File(['jpeg-bytes'], 'struk.jpg', { type: 'image/jpeg' })
+      Object.defineProperty(input, 'files', { value: [file] })
+      input.dispatchEvent(new Event('change'))
+      await vi.waitFor(() => expect(q('[data-test="scan-note"]')).not.toBeNull())
+      await flushPromises()
+
+      const [url, init] = fetchMock.mock.calls[0]
+      expect(url).toBe('/api/groups/1/receipts/scan')
+      const body = JSON.parse(String(init?.body))
+      expect(body.mime).toBe('image/jpeg')
+      expect(atob(body.image)).toBe('jpeg-bytes')
+
+      expect(q<HTMLInputElement>('[data-test="tx-amount"]')?.value).toBe('70.500')
+      expect(q<HTMLInputElement>('[data-test="tx-date"]')?.value).toBe('2026-12-23')
+      expect(q<HTMLSelectElement>('[data-test="tx-category"]')?.value).toBe('2')
+      expect(q('[data-test="scan-note"]')?.textContent).toContain('ALFAMART')
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 })

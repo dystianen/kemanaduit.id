@@ -5,7 +5,7 @@ use super::{
     commands::{self, Command},
     format, keyboards, notify, plans, queries, record,
     record::app_err,
-    types::{CallbackQuery, TgUser, Update},
+    types::{CallbackQuery, Message, TgUser, Update},
 };
 use crate::{
     domain::{
@@ -49,12 +49,65 @@ pub async fn handle_update(state: &AppState, update: Update) -> anyhow::Result<(
         return handle_callback(state, cb).await;
     }
     if let Some(msg) = update.message {
-        let (Some(from), Some(text)) = (msg.from.as_ref(), msg.text.as_deref()) else {
+        let Some(from) = msg.from.as_ref() else {
+            return Ok(());
+        };
+        if let Some(img) = receipt_image(&msg) {
+            return handle_photo(state, from, msg.chat.id, img, msg.date).await;
+        }
+        let Some(text) = msg.text.as_deref() else {
             return Ok(());
         };
         return handle_message(state, from, msg.chat.id, text, msg.date).await;
     }
     Ok(())
+}
+
+/// The receipt image in a message: the largest photo size, or an image file.
+fn receipt_image(msg: &Message) -> Option<record::ReceiptImage<'_>> {
+    let caption = msg.caption.as_deref();
+    if let Some(p) = msg.photo.as_ref().and_then(|sizes| sizes.last()) {
+        return Some(record::ReceiptImage {
+            file_id: &p.file_id,
+            mime: "image/jpeg",
+            size: p.file_size,
+            caption,
+        });
+    }
+    let d = msg.document.as_ref()?;
+    let mime = d.mime_type.as_deref()?;
+    crate::ai::supported_mime(mime).then_some(record::ReceiptImage {
+        file_id: &d.file_id,
+        mime,
+        size: d.file_size,
+        caption,
+    })
+}
+
+async fn handle_photo(
+    state: &AppState,
+    from: &TgUser,
+    chat_id: i64,
+    img: record::ReceiptImage<'_>,
+    sent_unix: i64,
+) -> anyhow::Result<()> {
+    let now = (state.clock)();
+    let sent_at = (sent_unix > 0)
+        .then(|| DateTime::<Utc>::from_timestamp(sent_unix, 0))
+        .flatten()
+        .unwrap_or(now);
+    let Some(user) = users::find_by_telegram_id(&state.pool, &state.crypto, from.id)
+        .await
+        .map_err(app_err)?
+    else {
+        state
+            .bot
+            .send_message(chat_id, Text::NeedStart.get(guest_lang(from)), None)
+            .await?;
+        return Ok(());
+    };
+    let sent_on = today_in(&user.timezone, sent_at);
+    record::handle_receipt(state, &user, chat_id, img, now, sent_on).await
 }
 
 async fn handle_message(

@@ -204,6 +204,19 @@ pub fn parse_message(text: &str, ctx: &ParseContext) -> Vec<ParseOutcome> {
 }
 
 /// Kata kunci yang layak dipelajari dari catatan, atau `None` kalau kosong.
+/// Wallet named anywhere in `text` (name or alias), e.g. a photo caption.
+pub fn wallet_in(text: &str, wallets: &[WalletRef]) -> Option<i64> {
+    match_wallet(&tokenize(text), wallets).map(|(id, _)| id)
+}
+
+/// Expense category whose keyword appears in `text` (e.g. a merchant name).
+pub fn category_in(text: &str, cats: &[CategoryRef]) -> Option<i64> {
+    match match_category(&tokenize(text), cats, false) {
+        Some((id, TxKind::Expense)) => Some(id),
+        _ => None,
+    }
+}
+
 pub fn learnable_keyword(note: &str, ctx: &ParseContext) -> Option<String> {
     let wallet_tokens: Vec<String> = ctx
         .wallets

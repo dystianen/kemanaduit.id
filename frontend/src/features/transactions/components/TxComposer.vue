@@ -2,6 +2,7 @@
 import { useI18n } from 'vue-i18n'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useAppConfig } from '@/features/auth/api'
 import { useSessionStore } from '@/features/auth/store'
 import { useCategories } from '@/features/categories/api'
 import { useWallets } from '@/features/wallets/api'
@@ -76,6 +77,7 @@ async function onSubmit(payload: TxFormPayload) {
     if (!(e instanceof ApiError && e.status === 422)) toast.error(error.value)
   }
 }
+const config = useAppConfig()
 </script>
 
 <template>
@@ -86,6 +88,7 @@ async function onSubmit(payload: TxFormPayload) {
     :wallets="wallets.data.value ?? []"
     :error="error"
     :submitting="submitting"
+    :scan="config.data.value?.receipt_scan === true"
     @submit="onSubmit"
     @close="composer.close()"
   />

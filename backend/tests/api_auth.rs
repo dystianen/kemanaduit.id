@@ -371,7 +371,10 @@ async fn config_endpoint_is_public(pool: PgPool) {
     let app = TestApp::new(pool).await;
     let (status, body) = app.request(Method::GET, "/api/config", None, None).await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(body, json!({"bot_username": "test_bot", "dev_login": true}));
+    assert_eq!(
+        body,
+        json!({"bot_username": "test_bot", "dev_login": true, "receipt_scan": true})
+    );
 }
 
 #[sqlx::test(migrations = "./migrations")]

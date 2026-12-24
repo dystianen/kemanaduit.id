@@ -24,6 +24,29 @@ pub struct Config {
     pub data_encryption_key: SecretKey,
     /// `DATA_INDEX_KEY`: HMAC key for blind indexes.
     pub data_index_key: SecretKey,
+    /// `GEMINI_API_KEY`: enables receipt scanning. `None` = feature off.
+    pub gemini_api_key: Option<ApiKey>,
+    /// `GEMINI_MODEL` (default `gemini-3.5-flash-lite`).
+    pub gemini_model: String,
+}
+
+/// A third-party API key; never printed by `Debug`.
+#[derive(Clone, PartialEq, Eq)]
+pub struct ApiKey(String);
+
+impl ApiKey {
+    pub fn new(v: impl Into<String>) -> ApiKey {
+        ApiKey(v.into())
+    }
+    pub fn expose(&self) -> &str {
+        &self.0
+    }
+}
+
+impl std::fmt::Debug for ApiKey {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("ApiKey([redacted])")
+    }
 }
 
 fn env_or(key: &str, default: &str) -> String {
@@ -96,6 +119,12 @@ impl Config {
             dev_login: env_bool("DEV_LOGIN", false)?,
             data_encryption_key,
             data_index_key,
+            gemini_api_key: std::env::var("GEMINI_API_KEY")
+                .ok()
+                .map(|k| k.trim().to_string())
+                .filter(|k| !k.is_empty())
+                .map(ApiKey),
+            gemini_model: env_or("GEMINI_MODEL", "gemini-3.5-flash-lite"),
         };
         if config.telegram_mode != TelegramMode::Off && config.bot_token.is_empty() {
             bail!("TELEGRAM_BOT_TOKEN is required unless TELEGRAM_MODE=off");
@@ -120,6 +149,8 @@ impl Config {
             dev_login: true,
             data_encryption_key: crypto::test_encryption_key(),
             data_index_key: crypto::test_index_key(),
+            gemini_api_key: None,
+            gemini_model: "test-model".to_string(),
         }
     }
 }

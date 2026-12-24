@@ -31,6 +31,8 @@ pub trait BotApi: Send + Sync {
         kb: Option<Keyboard>,
     ) -> anyhow::Result<()>;
     async fn answer_callback(&self, callback_id: &str, text: Option<&str>) -> anyhow::Result<()>;
+    /// Downloads a file the user sent (photo, document) by its `file_id`.
+    async fn download_file(&self, file_id: &str) -> anyhow::Result<Vec<u8>>;
 }
 
 /// Bot implementation that does nothing; used for `TELEGRAM_MODE=off`.
@@ -52,6 +54,9 @@ impl BotApi for NoopBotApi {
     }
     async fn answer_callback(&self, _: &str, _: Option<&str>) -> anyhow::Result<()> {
         Ok(())
+    }
+    async fn download_file(&self, _: &str) -> anyhow::Result<Vec<u8>> {
+        Err(anyhow!("telegram is off"))
     }
 }
 
@@ -75,6 +80,8 @@ fn reply_markup(kb: &Keyboard) -> Value {
 pub struct HttpBotApi {
     http: reqwest::Client,
     base: String,
+    /// `{server}/file/bot{token}`: where `getFile` paths are downloaded from.
+    file_base: String,
 }
 
 impl HttpBotApi {
@@ -84,9 +91,11 @@ impl HttpBotApi {
 
     /// Like `new`, but against another server (tests).
     pub fn with_base_url(token: &str, base_url: &str) -> Self {
+        let root = base_url.trim_end_matches('/');
         Self {
             http: reqwest::Client::new(),
-            base: format!("{}/bot{token}", base_url.trim_end_matches('/')),
+            base: format!("{root}/bot{token}"),
+            file_base: format!("{root}/file/bot{token}"),
         }
     }
 
@@ -182,6 +191,34 @@ impl BotApi for HttpBotApi {
             .await
             .map(|_| ())
     }
+
+    async fn download_file(&self, file_id: &str) -> anyhow::Result<Vec<u8>> {
+        let file: Value = self
+            .call("getFile", json!({"file_id": file_id}), SHORT)
+            .await?;
+        let path = file
+            .get("file_path")
+            .and_then(Value::as_str)
+            .ok_or_else(|| anyhow!("getFile result has no file_path"))?;
+        // The URL carries the bot token: strip it from any error.
+        let resp = self
+            .http
+            .get(format!("{}/{path}", self.file_base))
+            .timeout(Duration::from_secs(30))
+            .send()
+            .await
+            .map_err(reqwest::Error::without_url)
+            .context("telegram file download")?
+            .error_for_status()
+            .map_err(reqwest::Error::without_url)
+            .context("telegram file download")?;
+        let bytes = resp
+            .bytes()
+            .await
+            .map_err(reqwest::Error::without_url)
+            .context("telegram file body")?;
+        Ok(bytes.to_vec())
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -267,5 +304,11 @@ impl BotApi for RecordingBotApi {
             kb: None,
         });
         Ok(())
+    }
+
+    /// Returns fake image bytes; a `file_id` of `"missing"` fails.
+    async fn download_file(&self, file_id: &str) -> anyhow::Result<Vec<u8>> {
+        anyhow::ensure!(file_id != "missing", "file not found");
+        Ok(b"fake-image".to_vec())
     }
 }

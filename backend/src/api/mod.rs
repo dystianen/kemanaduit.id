@@ -1,5 +1,6 @@
 use axum::{
-    middleware, routing::delete, routing::get, routing::patch, routing::post, routing::put, Router,
+    extract::DefaultBodyLimit, middleware, routing::delete, routing::get, routing::patch,
+    routing::post, routing::put, Router,
 };
 
 use crate::state::AppState;
@@ -11,6 +12,7 @@ pub mod extract;
 pub mod goals;
 pub mod groups;
 pub mod me;
+pub mod receipts;
 pub mod reports;
 pub mod transactions;
 pub mod wallets;
@@ -99,6 +101,11 @@ pub fn router(dev_login: bool) -> Router<AppState> {
             patch(debts::update).delete(debts::delete),
         )
         .route("/groups/{gid}/debts/{id}/payments", post(debts::pay))
+        .route(
+            "/groups/{gid}/receipts/scan",
+            // Base64 of an image up to 8 MB.
+            post(receipts::scan).layer(DefaultBodyLimit::max(12 * 1024 * 1024)),
+        )
         .route(
             "/groups/{gid}/debts/{id}/payments/{payment}",
             delete(debts::delete_payment),

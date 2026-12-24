@@ -39,6 +39,24 @@ impl TestApp {
 
     /// Also brings the schema to its production shape (see [`identity_schema`]).
     pub async fn with_config(pool: PgPool, config: Config) -> TestApp {
+        let reader: Arc<dyn cash_tracker::ai::ReceiptReader> =
+            Arc::new(cash_tracker::ai::FakeReceiptReader(Some(fake_receipt())));
+        Self::build(pool, config, Some(reader)).await
+    }
+
+    /// Receipt scanning with the given reader (`None` = not configured).
+    pub async fn with_reader(
+        pool: PgPool,
+        reader: Option<Arc<dyn cash_tracker::ai::ReceiptReader>>,
+    ) -> TestApp {
+        Self::build(pool, Config::for_tests("postgres://unused"), reader).await
+    }
+
+    async fn build(
+        pool: PgPool,
+        config: Config,
+        reader: Option<Arc<dyn cash_tracker::ai::ReceiptReader>>,
+    ) -> TestApp {
         identity_schema(&pool).await;
         let bot = Arc::new(RecordingBotApi::default());
         let now = Arc::new(Mutex::new(Utc::now()));
@@ -52,6 +70,7 @@ impl TestApp {
             config: Arc::new(config),
             crypto,
             bot: bot.clone(),
+            receipts: reader,
             clock: Arc::new(move || *clock_now.lock().unwrap_or_else(|e| e.into_inner())),
         };
         TestApp {
@@ -252,6 +271,35 @@ pub fn tg_callback(update_id: i64, tg_user_id: i64, data: &str, message_id: i64)
                 "date": 1_800_000_000
             },
             "data": data
+        }
+    })
+}
+
+/// What the fake receipt reader returns in tests.
+pub fn fake_receipt() -> cash_tracker::ai::ReceiptDraft {
+    cash_tracker::ai::ReceiptDraft {
+        is_receipt: true,
+        merchant: Some("Indomaret Fatmawati".into()),
+        total: Some(48_500),
+        date: chrono::NaiveDate::from_ymd_opt(2026, 12, 23),
+        category: Some("Belanja".into()),
+    }
+}
+
+/// A photo message (two sizes; the bot must pick the last, largest one).
+pub fn tg_photo(update_id: i64, tg_user_id: i64, caption: Option<&str>) -> Value {
+    json!({
+        "update_id": update_id,
+        "message": {
+            "message_id": update_id,
+            "from": {"id": tg_user_id, "first_name": "Tester"},
+            "chat": {"id": tg_user_id, "type": "private"},
+            "photo": [
+                {"file_id": "small", "width": 90, "height": 160, "file_size": 2000},
+                {"file_id": "large", "width": 720, "height": 1280, "file_size": 90000}
+            ],
+            "caption": caption,
+            "date": 0
         }
     })
 }

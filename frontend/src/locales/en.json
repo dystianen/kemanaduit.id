@@ -206,6 +206,13 @@
       "selected": "selected",
       "selectedMember": "selected member",
       "search": "Search “{q}”"
+    },
+    "scan": {
+      "button": "Scan a receipt",
+      "reading": "Reading the receipt…",
+      "filled": "Filled from the {merchant} receipt. Check it before saving.",
+      "unreadable": "Couldn't read the total. Try a closer, brighter photo.",
+      "failed": "Couldn't read the receipt. Please try again."
     }
   },
   "wallets": {

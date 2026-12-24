@@ -49,6 +49,11 @@ pub enum Msg {
     PersonLength,
     DebtAmount,
     PaymentTooMuch,
+    // Receipts
+    ReceiptOff,
+    ReceiptImage,
+    ReceiptLimit,
+    ReceiptFailed,
     BudgetIncomeCategory,
     ColorFormat,
     IconTooLong,
@@ -217,6 +222,22 @@ impl Msg {
             Msg::PaymentTooMuch => (
                 "Pembayaran melebihi sisa hutang.",
                 "That payment is more than what's left.",
+            ),
+            Msg::ReceiptOff => (
+                "Scan struk belum aktif di server ini.",
+                "Receipt scanning isn't enabled on this server.",
+            ),
+            Msg::ReceiptImage => (
+                "Gambar tidak valid. Pakai JPG, PNG, atau WebP maksimal 8 MB.",
+                "Invalid image. Use a JPG, PNG or WebP up to 8 MB.",
+            ),
+            Msg::ReceiptLimit => (
+                "Batas scan struk hari ini sudah tercapai (30 per hari).",
+                "You've reached today's receipt scan limit (30 a day).",
+            ),
+            Msg::ReceiptFailed => (
+                "Struk gagal dibaca. Coba lagi sebentar lagi.",
+                "Couldn't read the receipt. Please try again in a moment.",
             ),
             Msg::BudgetAmount => (
                 "Budget harus lebih dari 0 dan paling besar Rp1 triliun.",

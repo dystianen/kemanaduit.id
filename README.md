@@ -120,6 +120,14 @@ curl -k https://localhost:8443/healthz
 - **Hutang-piutang** (menu Hutang-Piutang): piutang (orang lain ke kamu) dan hutang (kamu ke orang lain), dengan jatuh tempo opsional dan pembayaran bertahap. Bot: `/piutang andi 100rb makan`, `/hutang budi 50rb`, `/bayar andi 50rb` (tanpa nominal = lunasi semua), `/hutang` untuk melihat daftar (English: `/lent`, `/owe`, `/paid`, `/debts`).
 - Keduanya dicatat **terpisah dari kantong**, jadi tidak mengubah saldo.
 
+## Scan struk
+
+- **Bot**: kirim foto struk (boleh pakai caption kantong, mis. "pakai gopay"). Bot membaca total, toko, tanggal, dan kategori lalu langsung mencatat pengeluaran.
+- **Web**: tombol "Scan struk" di form tambah transaksi. Hasilnya hanya mengisi form, jadi masih bisa dicek dulu sebelum disimpan.
+- Butuh `GEMINI_API_KEY` (Google AI Studio). Model bisa diganti lewat `GEMINI_MODEL` (default `gemini-3.5-flash-lite`). Tanpa key, fitur ini otomatis mati.
+- Batas 30 scan per pengguna per 24 jam. Ukuran gambar maksimal 8 MB (web mengecilkan foto dulu sebelum upload).
+- Privasi: gambar dikirim ke Google Gemini untuk dibaca dan **tidak disimpan** oleh Northstar. Catatan: di tier gratis Gemini, Google dapat memakai data untuk meningkatkan produknya. Pakai tier berbayar kalau itu jadi masalah.
+
 ## Bahasa / Language
 
 Bot, pesan error API, dan ekspor Excel tersedia dalam Bahasa Indonesia (default) dan English. Akun baru mengikuti bahasa klien Telegram (`en`/`en-*` → English) atau bahasa browser saat login web; setelah itu ganti lewat `/bahasa` (alias `/language`) di bot atau `PATCH /api/me {"language": "en"}`. Semua perintah bot menerima nama Indonesia maupun Inggris (`/saldo` = `/balance`, `/hapus` = `/delete`, …), dan parser memahami `25k`, `5m`, `45 thousand` selain `25rb`/`5jt`.

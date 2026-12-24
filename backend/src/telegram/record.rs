@@ -11,15 +11,15 @@ use crate::{
         categories, groups,
         period::today_in,
         prompts::{self, PromptKind},
-        reports,
+        receipts, reports,
         transactions::{self, NewTx},
-        types::Source,
+        types::{Source, TxKind},
         users::User,
         wallets,
     },
     error::AppError,
     i18n::{bot::Text, Lang},
-    parser::{learnable_keyword, parse_message, ParseContext, ParseOutcome, ParsedTx},
+    parser::{learnable_keyword, parse_message, wallet_in, ParseContext, ParseOutcome, ParsedTx},
     state::AppState,
 };
 
@@ -60,20 +60,52 @@ pub async fn handle_text(
         wallets: &wals,
     };
 
-    let mut saved = Vec::new();
+    let mut items = Vec::new();
     let mut skipped = Vec::new();
-    let mut prompts_to_send = Vec::new();
     for outcome in parse_message(text, &ctx) {
-        let p = match outcome {
-            ParseOutcome::Parsed(p) => p,
+        match outcome {
+            ParseOutcome::Parsed(p) => items.push(p),
             ParseOutcome::NoAmount { raw } => {
                 let raw = raw.trim();
                 if !raw.is_empty() {
                     skipped.push(raw.to_string());
                 }
-                continue;
             }
-        };
+        }
+    }
+    if items.is_empty() {
+        state
+            .bot
+            .send_message(chat_id, Text::NoAmount.get(user.language), None)
+            .await?;
+        return Ok(());
+    }
+    for (text, kb) in record_items(state, user, now, occurred_on, items, &skipped).await? {
+        state.bot.send_message(chat_id, &text, kb).await?;
+    }
+    Ok(())
+}
+
+/// A bot reply: text plus optional inline keyboard.
+pub type Reply = (String, Option<Keyboard>);
+
+/// Saves parsed items in the user's active group. Items without a category
+/// become category prompts. Returns the replies to send, in order: the
+/// confirmation (with today's totals and budget alerts) first, then one
+/// prompt per uncategorised item.
+pub async fn record_items(
+    state: &AppState,
+    user: &User,
+    now: DateTime<Utc>,
+    occurred_on: NaiveDate,
+    items: Vec<ParsedTx>,
+    skipped: &[String],
+) -> anyhow::Result<Vec<Reply>> {
+    let gid = user.active_group_id;
+    let lang = user.language;
+    let mut saved = Vec::new();
+    let mut prompts_to_send = Vec::new();
+    for p in items {
         if p.category_id.is_none() {
             let payload = serde_json::to_value(CategoryPayload {
                 tx: p.clone(),
@@ -113,20 +145,13 @@ pub async fn handle_text(
         saved.push(tx);
     }
 
-    if saved.is_empty() && prompts_to_send.is_empty() {
-        state
-            .bot
-            .send_message(chat_id, Text::NoAmount.get(user.language), None)
-            .await?;
-        return Ok(());
-    }
+    let mut replies = Vec::new();
     let group = shared_group_name(state, user).await?;
     if !saved.is_empty() {
         let today = today_in(&user.timezone, now);
         let totals = reports::totals(&state.pool, gid, today, today)
             .await
             .map_err(app_err)?;
-        let lang = user.language;
         let mut text = format::recorded(
             lang,
             &saved,
@@ -134,27 +159,141 @@ pub async fn handle_text(
             totals.expense,
             group.as_deref(),
         );
-        text.push_str(&format::skipped_line(lang, &skipped));
+        text.push_str(&format::skipped_line(lang, skipped));
         let alerts = notify::budget_alerts(state, user, gid, &saved).await?;
         if !alerts.is_empty() {
             text.push_str("\n\n");
             text.push_str(&alerts.join("\n"));
         }
         let kb = (saved.len() == 1).then(|| keyboards::tx_actions(lang, saved[0].id));
-        state.bot.send_message(chat_id, &text, kb).await?;
+        replies.push((text, kb));
     }
     if !prompts_to_send.is_empty() {
         let cats = categories::list(&state.pool, gid).await.map_err(app_err)?;
         for (id, p) in prompts_to_send {
-            let text = format::category_prompt(user.language, group.as_deref(), &p.note, p.amount);
+            let text = format::category_prompt(lang, group.as_deref(), &p.note, p.amount);
             let kb = keyboards::category_picker(&cats, p.kind, |c| Callback::PromptCategory(id, c));
-            state.bot.send_message(chat_id, &text, Some(kb)).await?;
+            replies.push((text, Some(kb)));
         }
     }
-    Ok(())
+    Ok(replies)
 }
 
 const PROMPT_TTL_HOURS: i64 = 24;
+
+/// A receipt image the user sent (photo or image file).
+pub struct ReceiptImage<'a> {
+    pub file_id: &'a str,
+    pub mime: &'a str,
+    pub size: Option<i64>,
+    pub caption: Option<&'a str>,
+}
+
+/// Reads a receipt photo with the AI reader and records it as one expense
+/// (category prompt when no category fits). A "reading…" message is edited
+/// into the result so the chat stays tidy.
+pub async fn handle_receipt(
+    state: &AppState,
+    user: &User,
+    chat_id: i64,
+    img: ReceiptImage<'_>,
+    now: DateTime<Utc>,
+    sent_on: NaiveDate,
+) -> anyhow::Result<()> {
+    let lang = user.language;
+    let say = |t: Text| t.get(lang).to_string();
+    let Some(reader) = state.receipts.clone() else {
+        state
+            .bot
+            .send_message(chat_id, &say(Text::ReceiptOff), None)
+            .await?;
+        return Ok(());
+    };
+    if img
+        .size
+        .is_some_and(|s| s > crate::ai::MAX_IMAGE_BYTES as i64)
+    {
+        state
+            .bot
+            .send_message(chat_id, &say(Text::ReceiptTooBig), None)
+            .await?;
+        return Ok(());
+    }
+    let gid = user.active_group_id;
+    groups::require_member(&state.pool, gid, user.id)
+        .await
+        .map_err(app_err)?;
+    if !receipts::take_quota(&state.pool, user.id, now)
+        .await
+        .map_err(app_err)?
+    {
+        state
+            .bot
+            .send_message(chat_id, &say(Text::ReceiptLimit), None)
+            .await?;
+        return Ok(());
+    }
+    let progress = state
+        .bot
+        .send_message(chat_id, &say(Text::ReceiptReading), None)
+        .await?;
+    let fail = |t: Text| async move {
+        state
+            .bot
+            .edit_message(chat_id, progress, t.get(lang), None)
+            .await
+    };
+
+    let image = match state.bot.download_file(img.file_id).await {
+        Ok(b) if b.len() <= crate::ai::MAX_IMAGE_BYTES => b,
+        Ok(_) => return fail(Text::ReceiptTooBig).await,
+        Err(e) => {
+            tracing::warn!(error = %e, "receipt download failed");
+            return fail(Text::ReceiptFailed).await;
+        }
+    };
+    let cats = categories::list(&state.pool, gid).await.map_err(app_err)?;
+    let draft = match reader
+        .read(&image, img.mime, &receipts::expense_names(&cats))
+        .await
+    {
+        Ok(d) => d,
+        Err(e) => {
+            tracing::warn!(error = %e, "receipt read failed");
+            return fail(Text::ReceiptFailed).await;
+        }
+    };
+    let refs = categories::refs(&state.pool, gid).await.map_err(app_err)?;
+    let Some(tx) = receipts::to_tx_draft(
+        &draft,
+        &cats,
+        &refs,
+        sent_on,
+        Text::ReceiptHeader.get(lang).trim_start_matches("🧾 "),
+    ) else {
+        return fail(Text::ReceiptUnreadable).await;
+    };
+    let wals = wallets::refs(&state.pool, gid).await.map_err(app_err)?;
+    let wallet_id = img.caption.and_then(|c| wallet_in(c, &wals));
+    let item = ParsedTx {
+        kind: TxKind::Expense,
+        amount: tx.amount,
+        note: tx.note,
+        category_id: tx.category_id,
+        wallet_id,
+    };
+    let mut replies = record_items(state, user, now, tx.occurred_on, vec![item], &[])
+        .await?
+        .into_iter();
+    if let Some((text, kb)) = replies.next() {
+        let text = format!("{}\n{text}", Text::ReceiptHeader.get(lang));
+        state.bot.edit_message(chat_id, progress, &text, kb).await?;
+    }
+    for (text, kb) in replies {
+        state.bot.send_message(chat_id, &text, kb).await?;
+    }
+    Ok(())
+}
 
 fn prompt_expired(lang: Lang) -> anyhow::Result<Option<String>> {
     Ok(Some(Text::PromptExpired.get(lang).to_string()))

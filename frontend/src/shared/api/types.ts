@@ -10,6 +10,8 @@ export type Language = 'id' | 'en'
 export interface AppConfig {
   bot_username: string
   dev_login: boolean
+  /** Receipt scanning is configured on the server. */
+  receipt_scan?: boolean
 }
 
 export interface GroupSummary {
@@ -273,4 +275,10 @@ export interface DebtInput {
 export interface DebtList {
   totals: { owed_to_you: number; you_owe: number }
   items: Debt[]
+}
+
+/** Expense prefilled from a scanned receipt (nothing is saved yet). */
+export interface ReceiptScan {
+  draft: { amount: number; note: string; occurred_on: string; category_id: number | null } | null
+  merchant: string | null
 }

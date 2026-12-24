@@ -9,6 +9,7 @@ pub mod key_check;
 pub mod maintenance;
 pub mod period;
 pub mod prompts;
+pub mod receipts;
 pub mod reminders;
 pub mod reports;
 pub mod seed;

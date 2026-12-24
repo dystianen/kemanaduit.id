@@ -206,6 +206,13 @@
       "selected": "terpilih",
       "selectedMember": "anggota terpilih",
       "search": "Cari “{q}”"
+    },
+    "scan": {
+      "button": "Scan struk",
+      "reading": "Membaca struk…",
+      "filled": "Terisi dari struk {merchant}. Cek lagi sebelum disimpan.",
+      "unreadable": "Total belanja tidak terbaca. Coba foto lebih dekat dan terang.",
+      "failed": "Struk gagal dibaca. Coba lagi."
     }
   },
   "wallets": {

@@ -57,6 +57,13 @@ pub enum Text {
     BudgetUsage,
     BudgetNotExpense,
     WeeklyTopExpenses,
+    ReceiptReading,
+    ReceiptOff,
+    ReceiptLimit,
+    ReceiptFailed,
+    ReceiptUnreadable,
+    ReceiptTooBig,
+    ReceiptHeader,
 }
 
 impl Text {
@@ -204,6 +211,30 @@ Remove: /budget food off",
                 "Budgets are only for expense categories.",
             ),
             Text::WeeklyTopExpenses => ("Pengeluaran terbesar", "Biggest expenses"),
+            Text::ReceiptReading => ("🧾 Membaca struk…", "🧾 Reading the receipt…"),
+            Text::ReceiptOff => (
+                "Scan struk belum aktif di server ini. Ketik manual saja, misalnya: belanja 48rb",
+                "Receipt scanning isn't enabled on this server. Type it instead, e.g. groceries 48k",
+            ),
+            Text::ReceiptLimit => (
+                "Batas scan struk hari ini sudah tercapai (30 per hari). Ketik manual dulu, misalnya: belanja 48rb",
+                "You've reached today's receipt scan limit (30 a day). Type it for now, e.g. groceries 48k",
+            ),
+            Text::ReceiptFailed => (
+                "Maaf, struknya gagal dibaca. Coba kirim lagi sebentar lagi, atau ketik manual: belanja 48rb",
+                "Sorry, I couldn't read the receipt. Try again in a moment, or type it: groceries 48k",
+            ),
+            Text::ReceiptUnreadable => (
+                "Aku tidak menemukan total belanja di foto ini 🤔\n\
+Coba foto lebih dekat dan terang, pastikan bagian TOTAL terlihat. Atau ketik manual: belanja 48rb",
+                "I couldn't find a total in this photo 🤔\n\
+Try a closer, brighter photo with the TOTAL visible. Or type it: groceries 48k",
+            ),
+            Text::ReceiptTooBig => (
+                "Fotonya terlalu besar (maks. 8 MB). Kirim sebagai foto biasa saja.",
+                "That image is too big (max 8 MB). Send it as a regular photo.",
+            ),
+            Text::ReceiptHeader => ("🧾 Dari struk", "🧾 From your receipt"),
         };
         match lang {
             Lang::Id => id,
@@ -220,6 +251,7 @@ Kirim nama dan nominalnya, contohnya:\n\
 • makan siang 25 ribu pakai gopay\n\
 • kopi 18rb, parkir 5rb (sekaligus)\n\
 • +5jt gaji (pemasukan)\n\
+• 📷 foto struk (tambahkan caption \"pakai gopay\" untuk pilih kantong)\n\
 \n\
 Lihat ringkasan\n\
 /hari, /minggu, /bulan: ringkasan keuangan\n\
@@ -249,6 +281,7 @@ Send a name and an amount, for example:\n\
 • lunch 25k with gopay\n\
 • coffee 18k, parking 5k (several at once)\n\
 • +5m salary (income)\n\
+• 📷 a photo of a receipt (add the caption \"with gopay\" to pick a wallet)\n\
 \n\
 Summaries\n\
 /today, /week, /month: money summary\n\

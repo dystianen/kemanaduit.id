@@ -47,6 +47,7 @@ pub async fn config(State(state): State<AppState>) -> Json<Value> {
     Json(json!({
         "bot_username": state.config.bot_username,
         "dev_login": state.config.dev_login,
+        "receipt_scan": state.receipts.is_some(),
     }))
 }
 

@@ -2,7 +2,7 @@
 import { useI18n } from 'vue-i18n'
 import { computed, ref, useId, watch } from 'vue'
 import { useSessionStore } from '@/features/auth/store'
-import type { Category, Tx, TxKind, Wallet } from '@/shared/api/types'
+import type { Category, ReceiptScan, Tx, TxKind, Wallet } from '@/shared/api/types'
 import { todayInTimezone, toIsoDate } from '@/shared/lib/period'
 import { useRupiahInput } from '@/shared/lib/useRupiahInput'
 import AppButton from '@/shared/ui/AppButton.vue'
@@ -12,6 +12,7 @@ import FormAlert from '@/shared/ui/FormAlert.vue'
 import KindToggle from '@/shared/ui/KindToggle.vue'
 import Modal from '@/shared/ui/Modal.vue'
 import type { TxFormPayload } from '../patch'
+import ReceiptScanButton from './ReceiptScanButton.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -22,8 +23,10 @@ const props = withDefaults(
     /** Server-side error (e.g. a 422 message) shown inside the form. */
     error?: string | null
     submitting?: boolean
+    /** Offer "Scan a receipt" (server has scanning configured); new entries only. */
+    scan?: boolean
   }>(),
-  { initial: undefined, error: null, submitting: false },
+  { initial: undefined, error: null, submitting: false, scan: false },
 )
 const emit = defineEmits<{ submit: [payload: TxFormPayload]; close: [] }>()
 
@@ -43,6 +46,25 @@ const amountError = ref<string | null>(null)
 const amount = useRupiahInput({ onChange: () => (amountError.value = null) })
 const dateError = ref<string | null>(null)
 const walletError = ref<string | null>(null)
+/** Merchant of the receipt that filled the form (shows a "check it" note). */
+const scannedFrom = ref<string | null>(null)
+const canScan = computed(() => props.scan && !props.initial)
+
+function applyScan(r: ReceiptScan) {
+  const d = r.draft
+  if (!d) return
+  kind.value = 'expense'
+  amount.setValue(d.amount)
+  note.value = d.note
+  date.value = d.occurred_on
+  categoryId.value =
+    d.category_id != null && props.categories.some((c) => c.id === d.category_id)
+      ? d.category_id
+      : null
+  scannedFrom.value = r.merchant ?? d.note
+  amountError.value = null
+  dateError.value = null
+}
 
 const today = () => toIsoDate(todayInTimezone(session.me?.timezone ?? 'Asia/Jakarta'))
 const defaultWallet = () =>
@@ -59,6 +81,7 @@ function reset() {
   amountError.value = null
   dateError.value = null
   walletError.value = null
+  scannedFrom.value = null
 }
 
 watch(
@@ -130,6 +153,16 @@ function onSubmit() {
       novalidate
       @submit.prevent="onSubmit"
     >
+      <ReceiptScanButton v-if="canScan" @scanned="applyScan" />
+      <p
+        v-if="scannedFrom"
+        class="-mt-1 rounded-inner bg-accent/10 px-3 py-2 text-sm text-fg"
+        data-test="scan-note"
+        role="status"
+      >
+        {{ t('transactions.scan.filled', { merchant: scannedFrom }) }}
+      </p>
+
       <KindToggle
         :model-value="kind"
         :label="t('transactions.form.kind')"

@@ -14,6 +14,10 @@ pub enum AppError {
     Unauthorized,
     Validation(Msg),
     UnsupportedMediaType,
+    /// 429: a quota was used up.
+    TooManyRequests(Msg),
+    /// 503: an optional service is not configured or failed.
+    Unavailable(Msg),
     Internal(anyhow::Error),
 }
 
@@ -64,6 +68,8 @@ impl AppError {
                 "validation",
                 Msg::UnsupportedMediaType,
             ),
+            AppError::TooManyRequests(msg) => (StatusCode::TOO_MANY_REQUESTS, "rate_limited", msg),
+            AppError::Unavailable(msg) => (StatusCode::SERVICE_UNAVAILABLE, "unavailable", msg),
             AppError::Internal(e) => {
                 tracing::error!(error = ?e, "internal error");
                 (StatusCode::INTERNAL_SERVER_ERROR, "internal", Msg::Internal)

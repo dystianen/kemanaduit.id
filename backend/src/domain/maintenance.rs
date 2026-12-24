@@ -42,6 +42,9 @@ pub async fn prune(pool: &PgPool) -> AppResult<PruneStats> {
         .execute(pool)
         .await?
         .rows_affected();
+    sqlx::query("DELETE FROM receipt_scans WHERE created_at < now() - interval '2 days'")
+        .execute(pool)
+        .await?;
     Ok(PruneStats {
         sessions,
         magic_links,

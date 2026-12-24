@@ -15,10 +15,18 @@ export function toIsoDate(d: Date): string {
 /** Builds a local date; `new Date(y, m, d)` normalises overflow (day 0 = last day of previous month). */
 const ymd = (y: number, monthIndex: number, day: number) => new Date(y, monthIndex, day)
 
+/** Start of the period beginning in month `monthIndex` (overflow-safe): `sd` clamped to the month length. */
+function effectiveStart(y: number, monthIndex: number, sd: number): Date {
+  const dim = new Date(y, monthIndex + 1, 0).getDate()
+  return ymd(y, monthIndex, Math.min(sd, dim))
+}
+
+const addDaysDate = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)
+
 /**
  * Inclusive date range for the period containing `today`.
  * Port of `backend/src/domain/period.rs::range`: weeks start on Monday,
- * months start on `startDay` (clamped to 1..=28).
+ * months start on `startDay` (1..=31, clamped to the month length: 31 = last day).
  */
 export function periodRange(p: Period, today: Date, startDay: number): DateRange {
   const y = today.getFullYear()
@@ -32,11 +40,11 @@ export function periodRange(p: Period, today: Date, startDay: number): DateRange
       return { from: toIsoDate(ymd(y, m, d - offset)), to: toIsoDate(ymd(y, m, d - offset + 6)) }
     }
     case 'month': {
-      const sd = Math.min(28, Math.max(1, Math.trunc(startDay)))
-      const startMonth = d >= sd ? m : m - 1
+      const sd = Math.min(31, Math.max(1, Math.trunc(startDay)))
+      const startMonth = d >= effectiveStart(y, m, sd).getDate() ? m : m - 1
       return {
-        from: toIsoDate(ymd(y, startMonth, sd)),
-        to: toIsoDate(ymd(y, startMonth + 1, sd - 1)),
+        from: toIsoDate(effectiveStart(y, startMonth, sd)),
+        to: toIsoDate(addDaysDate(effectiveStart(y, startMonth + 1, sd), -1)),
       }
     }
     case 'year':
@@ -100,6 +108,12 @@ export function addDays(iso: string, n: number): string {
 export function shiftPeriod(p: Period, anchor: string, dir: -1 | 1, startDay: number): string {
   const r = periodRange(p, fromIsoDate(anchor), startDay)
   return dir < 0 ? addDays(r.from, -1) : addDays(r.to, 1)
+}
+
+/** `YYYY-MM-DD` → `25 Des 2026`. */
+export function formatShortDate(iso: string): string {
+  const a = fromIsoDate(iso)
+  return `${a.getDate()} ${MONTHS_SHORT[a.getMonth()]} ${a.getFullYear()}`
 }
 
 /** Indonesian label: `Desember 2026`, `25 Nov – 24 Des 2026`, `24 Desember 2026`, `2026`. */

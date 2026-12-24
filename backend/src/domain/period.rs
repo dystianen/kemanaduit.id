@@ -10,7 +10,7 @@ pub enum Period {
 }
 
 fn ymd(y: i32, m: u32, d: u32) -> NaiveDate {
-    // Callers pass day 1..=28 or a valid month/day, so this cannot fail.
+    // Callers pass a valid month/day, so this cannot fail.
     NaiveDate::from_ymd_opt(y, m, d).unwrap_or(NaiveDate::MIN)
 }
 
@@ -22,8 +22,20 @@ fn next_month(y: i32, m: u32) -> (i32, u32) {
     }
 }
 
+fn days_in_month(y: i32, m: u32) -> u32 {
+    let (ny, nm) = next_month(y, m);
+    (ymd(ny, nm, 1) - Duration::days(1)).day()
+}
+
+/// Start of the monthly period that begins in month `(y, m)`: `start_day`
+/// clamped to the length of that month.
+fn effective_start(y: i32, m: u32, start_day: u32) -> NaiveDate {
+    ymd(y, m, start_day.min(days_in_month(y, m)))
+}
+
 /// Inclusive date range for the period containing `today`.
-/// Weeks start on Monday. Months start on `start_day` (clamped to 1..=28).
+/// Weeks start on Monday. Months start on `start_day` (1..=31, clamped to
+/// the month length, so 31 means "last day of the month").
 pub fn range(p: Period, today: NaiveDate, start_day: u32) -> (NaiveDate, NaiveDate) {
     match p {
         Period::Day => (today, today),
@@ -32,18 +44,19 @@ pub fn range(p: Period, today: NaiveDate, start_day: u32) -> (NaiveDate, NaiveDa
             (start, start + Duration::days(6))
         }
         Period::Month => {
-            let sd = start_day.clamp(1, 28);
+            let sd = start_day.clamp(1, 31);
             let (y, m) = (today.year(), today.month());
-            let (sy, sm) = if today.day() >= sd {
+            let this = effective_start(y, m, sd);
+            let (sy, sm) = if today >= this {
                 (y, m)
             } else if m == 1 {
                 (y - 1, 12)
             } else {
                 (y, m - 1)
             };
-            let start = ymd(sy, sm, sd);
+            let start = effective_start(sy, sm, sd);
             let (ey, em) = next_month(sy, sm);
-            let end = ymd(ey, em, sd) - Duration::days(1);
+            let end = effective_start(ey, em, sd) - Duration::days(1);
             (start, end)
         }
         Period::Year => (ymd(today.year(), 1, 1), ymd(today.year(), 12, 31)),
@@ -108,7 +121,39 @@ mod tests {
         );
         assert_eq!(
             range(Period::Month, d(2026, 12, 29), 99),
-            range(Period::Month, d(2026, 12, 29), 28)
+            range(Period::Month, d(2026, 12, 29), 31)
+        );
+    }
+
+    #[test]
+    fn month_end_of_month_feb_before() {
+        assert_eq!(
+            range(Period::Month, d(2027, 2, 15), 31),
+            (d(2027, 1, 31), d(2027, 2, 27))
+        );
+    }
+
+    #[test]
+    fn month_end_of_month_feb_last_day() {
+        assert_eq!(
+            range(Period::Month, d(2027, 2, 28), 31),
+            (d(2027, 2, 28), d(2027, 3, 30))
+        );
+    }
+
+    #[test]
+    fn month_end_of_month_march_31() {
+        assert_eq!(
+            range(Period::Month, d(2027, 3, 31), 31),
+            (d(2027, 3, 31), d(2027, 4, 29))
+        );
+    }
+
+    #[test]
+    fn month_day_30_leap_february() {
+        assert_eq!(
+            range(Period::Month, d(2028, 2, 29), 30),
+            (d(2028, 2, 29), d(2028, 3, 29))
         );
     }
 

@@ -6,6 +6,13 @@ import { authApi } from '@/features/auth/api'
 import { useSessionStore } from '@/features/auth/store'
 import { ApiError } from '@/shared/api/client'
 import type { Me, MePatch } from '@/shared/api/types'
+import {
+  addDays,
+  formatShortDate,
+  periodLabel,
+  periodRange,
+  todayInTimezone,
+} from '@/shared/lib/period'
 import AppButton from '@/shared/ui/AppButton.vue'
 import AppInput from '@/shared/ui/AppInput.vue'
 import AppSelect from '@/shared/ui/AppSelect.vue'
@@ -30,10 +37,8 @@ const zoneOptions = [
 const name = ref('')
 const zone = ref<string>('Asia/Jakarta')
 const otherZone = ref('')
-const startDay = ref<string | number>('1')
 const nameError = ref<string | null>(null)
 const zoneError = ref<string | null>(null)
-const dayError = ref<string | null>(null)
 const error = ref<string | null>(null)
 const saving = ref(false)
 
@@ -43,7 +48,6 @@ function reset(m: Me) {
   name.value = m.display_name
   zone.value = ZONES.includes(m.timezone) ? m.timezone : OTHER
   otherZone.value = ZONES.includes(m.timezone) ? '' : m.timezone
-  startDay.value = String(m.period_start_day)
 }
 // Filled once from the session; later session updates (refresh, group switch) must not
 // overwrite unsaved edits. A successful save resets the form from the server response.
@@ -59,7 +63,6 @@ watch(
 )
 watch(name, () => (nameError.value = null))
 watch([zone, otherZone], () => (zoneError.value = null))
-watch(startDay, () => (dayError.value = null))
 
 const timezone = computed(() => (zone.value === OTHER ? otherZone.value.trim() : zone.value))
 
@@ -69,10 +72,8 @@ function validate(): MePatch | null {
   nameError.value =
     len === 0 ? 'Nama tampilan wajib diisi.' : len > 64 ? 'Maksimal 64 karakter.' : null
   zoneError.value = timezone.value ? null : 'Isi zona waktu, mis. Asia/Singapore.'
-  const d = Number(String(startDay.value).trim())
-  dayError.value = Number.isInteger(d) && d >= 1 && d <= 28 ? null : 'Isi angka 1 sampai 28.'
-  if (nameError.value || zoneError.value || dayError.value) return null
-  return { display_name: n, timezone: timezone.value, period_start_day: d }
+  if (nameError.value || zoneError.value) return null
+  return { display_name: n, timezone: timezone.value }
 }
 
 async function save() {
@@ -91,6 +92,90 @@ async function save() {
     if (!(e instanceof ApiError && e.status === 422)) toast.error(error.value)
   } finally {
     saving.value = false
+  }
+}
+
+// --- Siklus bulanan (payday cutoff) ---
+const PRESETS = [
+  { value: 1, label: 'Tanggal 1' },
+  { value: 25, label: 'Tanggal 25' },
+  { value: 31, label: 'Akhir bulan' },
+]
+const cycleDay = ref(1)
+const customOpen = ref(false)
+const customText = ref('1')
+const cycleError = ref<string | null>(null)
+const cycleFormError = ref<string | null>(null)
+const cycleSaving = ref(false)
+
+function resetCycle(m: Me) {
+  cycleDay.value = m.period_start_day
+  customText.value = String(m.period_start_day)
+  customOpen.value = !PRESETS.some((p) => p.value === m.period_start_day)
+  cycleError.value = null
+}
+let cycleFilled = false
+watch(
+  () => session.me,
+  (m) => {
+    if (m && !cycleFilled) {
+      cycleFilled = true
+      resetCycle(m)
+    }
+  },
+  { immediate: true },
+)
+
+function pickPreset(v: number) {
+  customOpen.value = false
+  cycleDay.value = v
+  customText.value = String(v)
+  cycleError.value = null
+  cycleFormError.value = null
+}
+function pickCustom() {
+  customOpen.value = true
+}
+function onCustomInput() {
+  cycleFormError.value = null
+  const t = String(customText.value).trim()
+  const n = Number(t)
+  if (t !== '' && Number.isInteger(n) && n >= 1 && n <= 31) {
+    cycleDay.value = n
+    cycleError.value = null
+  } else {
+    cycleError.value = 'Isi angka 1 sampai 31.'
+  }
+}
+watch(customText, onCustomInput)
+
+const preview = computed(() => {
+  if (cycleError.value) return null
+  const r = periodRange(
+    'month',
+    todayInTimezone(session.me?.timezone ?? 'Asia/Jakarta'),
+    cycleDay.value,
+  )
+  return {
+    current: periodLabel('month', r),
+    next: formatShortDate(addDays(r.to, 1)),
+  }
+})
+
+async function saveCycle() {
+  cycleFormError.value = null
+  if (cycleError.value) return
+  cycleSaving.value = true
+  try {
+    const updated = await authApi.patchMe({ period_start_day: cycleDay.value })
+    session.setMe(updated)
+    resetCycle(updated)
+    toast.success('Siklus bulanan disimpan.')
+  } catch (e) {
+    cycleFormError.value = e instanceof ApiError ? e.message : 'Gagal menyimpan. Coba lagi.'
+    if (!(e instanceof ApiError && e.status === 422)) toast.error(cycleFormError.value)
+  } finally {
+    cycleSaving.value = false
   }
 }
 
@@ -150,19 +235,6 @@ async function logout() {
           />
         </div>
 
-        <AppInput
-          v-model="startDay"
-          class="sm:max-w-48"
-          label="Tanggal awal periode bulanan"
-          data-test="settings-start-day"
-          type="number"
-          inputmode="numeric"
-          min="1"
-          max="28"
-          hint="Isi dengan tanggal gajian kalau mau laporan bulanan mengikuti gajian"
-          :error="dayError"
-        />
-
         <FormAlert v-if="error" :message="error" />
 
         <div class="flex justify-end">
@@ -172,6 +244,85 @@ async function logout() {
     </GlassCard>
 
     <div class="flex flex-col gap-5">
+      <GlassCard as="section" padding="none" class="p-5 md:p-6" aria-labelledby="cycle-heading">
+        <h2 id="cycle-heading" class="text-xl text-fg">Siklus bulanan</h2>
+        <p class="mt-1 text-sm text-fg-muted">
+          Ringkasan 'bulan ini' di dashboard, bot, dan ekspor dimulai dari tanggal ini. Cocok diisi
+          tanggal gajian.
+        </p>
+
+        <form
+          class="mt-5 flex flex-col gap-4"
+          data-test="cycle-form"
+          novalidate
+          @submit.prevent="saveCycle"
+        >
+          <div class="flex flex-wrap gap-2" role="group" aria-label="Tanggal mulai siklus">
+            <button
+              v-for="p in PRESETS"
+              :key="p.value"
+              type="button"
+              :data-test="`cycle-preset-${p.value}`"
+              :aria-pressed="!customOpen && cycleDay === p.value"
+              :class="[
+                'glass h-11 rounded-full px-4 text-sm font-semibold transition-colors',
+                !customOpen && cycleDay === p.value
+                  ? 'bg-fg text-on-accent'
+                  : 'text-fg-muted hover:text-fg',
+              ]"
+              @click="pickPreset(p.value)"
+            >
+              {{ p.label }}
+            </button>
+            <button
+              type="button"
+              data-test="cycle-preset-other"
+              :aria-pressed="customOpen"
+              :class="[
+                'glass h-11 rounded-full px-4 text-sm font-semibold transition-colors',
+                customOpen ? 'bg-fg text-on-accent' : 'text-fg-muted hover:text-fg',
+              ]"
+              @click="pickCustom"
+            >
+              Lainnya…
+            </button>
+          </div>
+
+          <AppInput
+            v-if="customOpen"
+            v-model="customText"
+            class="sm:max-w-48"
+            label="Tanggal (1–31)"
+            data-test="cycle-custom"
+            type="number"
+            inputmode="numeric"
+            min="1"
+            max="31"
+            :error="cycleError"
+          />
+
+          <div
+            class="rounded-inner border border-glass-border bg-glass px-4 py-3 text-sm"
+            data-test="cycle-preview"
+            aria-live="polite"
+          >
+            <template v-if="preview">
+              <p class="text-fg">Periode berjalan: {{ preview.current }}</p>
+              <p class="mt-1 text-fg-muted">Periode berikutnya mulai: {{ preview.next }}</p>
+            </template>
+            <p v-else class="text-fg-muted">Isi tanggal 1–31 untuk melihat pratinjau.</p>
+          </div>
+
+          <FormAlert v-if="cycleFormError" :message="cycleFormError" />
+
+          <div class="flex justify-end">
+            <AppButton type="submit" variant="primary" :loading="cycleSaving">
+              Simpan siklus
+            </AppButton>
+          </div>
+        </form>
+      </GlassCard>
+
       <GlassCard as="section" padding="none" class="p-5 md:p-6" aria-labelledby="linked-heading">
         <h2 id="linked-heading" class="text-xl text-fg">Akun Terhubung</h2>
         <div

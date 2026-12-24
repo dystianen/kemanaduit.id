@@ -343,3 +343,57 @@ async fn grup_callback_for_non_member_group_rejected(pool: PgPool) {
         before
     );
 }
+
+#[sqlx::test(migrations = "./migrations")]
+async fn gajian_show_set_and_invalid(pool: PgPool) {
+    let app = TestApp::new(pool.clone()).await;
+    start(&app, TG).await;
+    app.set_now(Utc.with_ymd_and_hms(2026, 12, 24, 5, 0, 0).unwrap());
+
+    app.send_update(tg_text(1, TG, "/gajian")).await;
+    let sent = app.bot.take();
+    assert_eq!(
+        sent[0].text,
+        "📅 Siklus bulananmu mulai tanggal 1\nPeriode berjalan: 01 Des – 31 Des 2026\n\nUbah dengan: /gajian 25 atau /gajian akhir"
+    );
+
+    app.send_update(tg_text(2, TG, "/gajian 25")).await;
+    let sent = app.bot.take();
+    assert_eq!(
+        sent[0].text,
+        "✅ Siklus bulanan sekarang mulai tanggal 25.\nPeriode berjalan: 25 Nov – 24 Des 2026"
+    );
+
+    app.send_update(tg_text(3, TG, "/gajian")).await;
+    assert!(app.bot.take()[0]
+        .text
+        .starts_with("📅 Siklus bulananmu mulai tanggal 25\n"));
+
+    app.send_update(tg_text(4, TG, "/gajian akhir bulan")).await;
+    let sent = app.bot.take();
+    assert_eq!(
+        sent[0].text,
+        "✅ Siklus bulanan sekarang mulai akhir bulan.\nPeriode berjalan: 30 Nov – 30 Des 2026"
+    );
+    let uid = user_id(&pool, TG).await;
+    let day: i16 = sqlx::query_scalar("SELECT period_start_day FROM users WHERE id = $1")
+        .bind(uid)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(day, 31);
+
+    app.send_update(tg_text(5, TG, "/gajian")).await;
+    assert!(app.bot.take()[0]
+        .text
+        .starts_with("📅 Siklus bulananmu mulai akhir bulan\n"));
+
+    for (i, bad) in ["32", "0", "abc", "-3"].into_iter().enumerate() {
+        app.send_update(tg_text(10 + i as i64, TG, &format!("/gajian {bad}")))
+            .await;
+        assert_eq!(
+            app.bot.take()[0].text,
+            "Tanggal harus 1–31, atau tulis: /gajian akhir"
+        );
+    }
+}

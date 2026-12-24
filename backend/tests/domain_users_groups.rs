@@ -236,7 +236,7 @@ async fn profile_validation(pool: PgPool) {
         &cash_tracker::crypto::Crypto::for_tests(),
         a.id,
         ProfilePatch {
-            period_start_day: Some(29),
+            period_start_day: Some(32),
             ..Default::default()
         },
     )

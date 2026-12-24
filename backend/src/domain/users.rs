@@ -219,9 +219,9 @@ pub async fn update_profile(
         }
     }
     if let Some(d) = patch.period_start_day {
-        if !(1..=28).contains(&d) {
+        if !(1..=31).contains(&d) {
             return Err(AppError::Validation(
-                "Tanggal mulai periode harus antara 1 sampai 28.".into(),
+                "Tanggal awal periode harus 1–31.".into(),
             ));
         }
     }

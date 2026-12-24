@@ -35,6 +35,11 @@ fn date_label(from: NaiveDate, to: NaiveDate) -> String {
     }
 }
 
+/// Range label with the year, e.g. `25 Nov – 24 Des 2026`.
+fn range_label(from: NaiveDate, to: NaiveDate) -> String {
+    format!("{} – {} {}", short_date(from), short_date(to), to.year())
+}
+
 fn clean_id(raw: &str) -> &str {
     raw.trim().trim_start_matches('#')
 }
@@ -269,4 +274,69 @@ pub async fn set_group(
         )
         .await?;
     Ok(Some("Grup diganti".into()))
+}
+
+/// `/gajian`: show or set the monthly period start day (31 = end of month).
+pub async fn gajian(
+    state: &AppState,
+    user: &User,
+    chat_id: i64,
+    arg: Option<&str>,
+) -> anyhow::Result<()> {
+    const INVALID: &str = "Tanggal harus 1–31, atau tulis: /gajian akhir";
+    let today = period::today_in(&user.timezone, (state.clock)());
+    let label = |day: i16| {
+        let (from, to) = period::range(Period::Month, today, u32::try_from(day).unwrap_or(1));
+        range_label(from, to)
+    };
+    let text = match arg.map(str::trim).filter(|a| !a.is_empty()) {
+        None => {
+            let day = user.period_start_day;
+            let when = if day == 31 {
+                "akhir bulan".to_string()
+            } else {
+                format!("tanggal {day}")
+            };
+            format!(
+                "📅 Siklus bulananmu mulai {when}\nPeriode berjalan: {}\n\nUbah dengan: /gajian 25 atau /gajian akhir",
+                label(day)
+            )
+        }
+        Some(a) => {
+            let lower = a.to_lowercase();
+            let day: Option<i16> = if lower == "akhir" || lower == "akhir bulan" {
+                Some(31)
+            } else {
+                lower.parse::<i16>().ok().filter(|d| (1..=31).contains(d))
+            };
+            match day {
+                None => INVALID.to_string(),
+                Some(day) => {
+                    users::update_profile(
+                        &state.pool,
+                        &state.crypto,
+                        user.id,
+                        users::ProfilePatch {
+                            display_name: None,
+                            timezone: None,
+                            period_start_day: Some(day),
+                        },
+                    )
+                    .await
+                    .map_err(app_err)?;
+                    let when = if day == 31 {
+                        "akhir bulan".to_string()
+                    } else {
+                        format!("tanggal {day}")
+                    };
+                    format!(
+                        "✅ Siklus bulanan sekarang mulai {when}.\nPeriode berjalan: {}",
+                        label(day)
+                    )
+                }
+            }
+        }
+    };
+    state.bot.send_message(chat_id, &text, None).await?;
+    Ok(())
 }

@@ -11,6 +11,8 @@ pub enum Command {
     Hapus(String),
     Edit(String, String),
     Grup,
+    /// `/gajian` (None = show) or `/gajian <arg>` (raw argument).
+    Gajian(Option<String>),
 }
 
 /// Parses `/cmd`, `/cmd@AnyBot`, with arguments for `/hapus` and `/edit`.
@@ -33,6 +35,9 @@ pub fn parse(text: &str) -> Option<Command> {
         "bulan" => Some(Command::Bulan),
         "undo" => Some(Command::Undo),
         "grup" => Some(Command::Grup),
+        "gajian" => Some(Command::Gajian(
+            (!args.is_empty()).then(|| args.to_string()),
+        )),
         "hapus" => {
             let id = args.split_whitespace().next()?;
             Some(Command::Hapus(id.to_string()))
@@ -58,6 +63,19 @@ mod tests {
         assert_eq!(
             parse("/edit@CashBot k3d9a 30rb"),
             Some(Command::Edit("k3d9a".into(), "30rb".into()))
+        );
+    }
+
+    #[test]
+    fn parses_gajian() {
+        assert_eq!(parse("/gajian"), Some(Command::Gajian(None)));
+        assert_eq!(
+            parse("/gajian@CashBot 25"),
+            Some(Command::Gajian(Some("25".into())))
+        );
+        assert_eq!(
+            parse("/gajian akhir bulan"),
+            Some(Command::Gajian(Some("akhir bulan".into())))
         );
     }
 

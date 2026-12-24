@@ -115,6 +115,9 @@ async fn handle_message(
             Some(Command::Hapus(id)) => queries::hapus(state, &user, chat_id, &id).await?,
             Some(Command::Edit(id, arg)) => queries::edit(state, &user, chat_id, &id, &arg).await?,
             Some(Command::Grup) => queries::grup(state, &user, chat_id).await?,
+            Some(Command::Gajian(arg)) => {
+                queries::gajian(state, &user, chat_id, arg.as_deref()).await?
+            }
         }
         return Ok(());
     }

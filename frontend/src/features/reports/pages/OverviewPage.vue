@@ -35,6 +35,9 @@ const month = computed(() =>
   ),
 )
 const monthLabel = computed(() => periodLabel('month', month.value))
+const heroTitle = computed(() =>
+  (session.me?.period_start_day ?? 1) === 1 ? 'Selisih bulan ini' : 'Selisih periode ini',
+)
 
 const overview = useOverview(gid, month)
 const last30 = useDaily(gid, () => ({
@@ -102,7 +105,7 @@ const trendDelta = computed(() => {
               <p id="hero-title" class="text-[15px] text-fg-muted">
                 Halo, <span class="font-semibold text-fg">{{ firstName }}</span> 👋
               </p>
-              <p class="mt-4 text-sm text-fg-muted">Selisih bulan ini · {{ monthLabel }}</p>
+              <p class="mt-4 text-sm text-fg-muted">{{ heroTitle }} · {{ monthLabel }}</p>
               <Skeleton v-if="loading" class="mt-2 h-14 w-64 max-w-full" />
               <div v-else class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-2">
                 <p

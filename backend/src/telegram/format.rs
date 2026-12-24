@@ -24,6 +24,7 @@ Ubah catatan\n\
 \n\
 Lainnya\n\
 /grup: pindah grup (pribadi atau keluarga)\n\
+/gajian 25: atur tanggal mulai periode bulanan\n\
 /dashboard: buka dashboard";
 
 pub const NO_AMOUNT: &str = "Aku belum menemukan nominalnya 🤔\n\

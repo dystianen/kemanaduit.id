@@ -7,6 +7,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { useSessionStore } from '@/features/auth/store'
 import SettingsPage from '@/features/settings/pages/SettingsPage.vue'
 import type { Me } from '@/shared/api/types'
+import { useToast } from '@/shared/ui/useToast'
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -71,7 +72,7 @@ describe('SettingsPage', () => {
   it('shows the profile and the linked Telegram account', async () => {
     await mountPage()
     expect(el<HTMLInputElement>('[data-test="settings-name"]').value).toBe('Budi')
-    expect(el<HTMLInputElement>('[data-test="settings-start-day"]').value).toBe('1')
+    expect(document.body.querySelector('[data-test="settings-start-day"]')).toBeNull()
     expect(el('[data-test="settings-telegram"]').textContent?.trim()).toBe('@budi_tg')
   })
 
@@ -87,7 +88,6 @@ describe('SettingsPage', () => {
     await mountPage()
     await set('[data-test="settings-zone"]', '__other__')
     await set('[data-test="settings-zone-other"]', 'Asia/Singapore')
-    await set('[data-test="settings-start-day"]', '25')
     await submit()
     const [url, init] = fetchMock.mock.calls[0] ?? []
     expect(String(url)).toBe('/api/me')
@@ -95,37 +95,27 @@ describe('SettingsPage', () => {
     expect(JSON.parse(String(init?.body))).toEqual({
       display_name: 'Budi',
       timezone: 'Asia/Singapore',
-      period_start_day: 25,
     })
-    expect(useSessionStore().me?.period_start_day).toBe(25)
     expect(useSessionStore().me?.timezone).toBe('Asia/Singapore')
   })
 
-  it('out-of-range day is rejected locally; a server 422 is shown inline', async () => {
+  it('a server 422 on the profile is shown inline', async () => {
     fetchMock.mockImplementation(async () =>
       json({ error: 'validation', message: 'Zona waktu tidak dikenal.' }, 422),
     )
     await mountPage()
-    await set('[data-test="settings-start-day"]', '29')
-    await submit()
-    expect(fetchMock).not.toHaveBeenCalled()
-    expect(document.body.textContent).toContain('Isi angka 1 sampai 28.')
-    await set('[data-test="settings-start-day"]', '5')
     await submit()
     expect(document.body.querySelector('[role="alert"]')?.textContent).toContain(
       'Zona waktu tidak dikenal.',
     )
-    expect(useSessionStore().me?.period_start_day).toBe(1)
   })
 
   it('unsaved edits survive a session update (e.g. a group switch)', async () => {
     await mountPage()
     await set('[data-test="settings-name"]', 'Budi Baru')
-    await set('[data-test="settings-start-day"]', '25')
     useSessionStore().setMe({ ...me, active_group_id: 2 })
     await flushPromises()
     expect(el<HTMLInputElement>('[data-test="settings-name"]').value).toBe('Budi Baru')
-    expect(el<HTMLInputElement>('[data-test="settings-start-day"]').value).toBe('25')
   })
 
   it('after a successful save the form shows the saved values', async () => {
@@ -134,5 +124,70 @@ describe('SettingsPage', () => {
     await set('[data-test="settings-name"]', '  Budi S.  ')
     await submit()
     expect(el<HTMLInputElement>('[data-test="settings-name"]').value).toBe('Budi S.')
+  })
+
+  describe('Siklus bulanan', () => {
+    const click = async (sel: string) => {
+      el(sel).click()
+      await nextTick()
+    }
+    const pressed = (sel: string) => el(sel).getAttribute('aria-pressed')
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date(2026, 11, 24, 12, 0, 0))
+    })
+    afterEach(() => vi.useRealTimers())
+
+    it('preset selection sets the value and the preview', async () => {
+      await mountPage()
+      expect(pressed('[data-test="cycle-preset-1"]')).toBe('true')
+      expect(el('[data-test="cycle-preview"]').textContent).toContain(
+        'Periode berjalan: Desember 2026',
+      )
+      await click('[data-test="cycle-preset-25"]')
+      expect(pressed('[data-test="cycle-preset-25"]')).toBe('true')
+      expect(pressed('[data-test="cycle-preset-1"]')).toBe('false')
+      const text = el('[data-test="cycle-preview"]').textContent ?? ''
+      expect(text).toContain('Periode berjalan: 25 Nov – 24 Des 2026')
+      expect(text).toContain('Periode berikutnya mulai: 25 Des 2026')
+      await click('[data-test="cycle-preset-31"]')
+      expect(el('[data-test="cycle-preview"]').textContent).toContain(
+        'Periode berjalan: 30 Nov – 30 Des 2026',
+      )
+    })
+
+    it('custom input is validated 1–31', async () => {
+      await mountPage()
+      await click('[data-test="cycle-preset-other"]')
+      await set('[data-test="cycle-custom"]', '32')
+      expect(document.body.textContent).toContain('Isi angka 1 sampai 31.')
+      await set('[data-test="cycle-custom"]', '0')
+      expect(document.body.textContent).toContain('Isi angka 1 sampai 31.')
+      el('form[data-test="cycle-form"]').dispatchEvent(new Event('submit', { cancelable: true }))
+      await flushPromises()
+      expect(fetchMock).not.toHaveBeenCalled()
+      await set('[data-test="cycle-custom"]', '15')
+      expect(document.body.textContent).not.toContain('Isi angka 1 sampai 31.')
+      expect(el('[data-test="cycle-preview"]').textContent).toContain(
+        'Periode berjalan: 15 Des 2026 – 14 Jan 2027',
+      )
+    })
+
+    it('save sends PATCH {period_start_day} and updates the session', async () => {
+      fetchMock.mockImplementation(async (_u, init) =>
+        json({ ...me, ...(JSON.parse(String(init?.body)) as object) }),
+      )
+      await mountPage()
+      await click('[data-test="cycle-preset-25"]')
+      el('form[data-test="cycle-form"]').dispatchEvent(new Event('submit', { cancelable: true }))
+      await flushPromises()
+      const [url, init] = fetchMock.mock.calls[0] ?? []
+      expect(String(url)).toBe('/api/me')
+      expect(init?.method).toBe('PATCH')
+      expect(JSON.parse(String(init?.body))).toEqual({ period_start_day: 25 })
+      expect(useSessionStore().me?.period_start_day).toBe(25)
+      expect(useToast().toasts.value.map((t) => t.message)).toContain('Siklus bulanan disimpan.')
+    })
   })
 })

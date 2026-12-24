@@ -39,13 +39,35 @@ describe('periodRange', () => {
     })
   })
 
-  it('clamps the start day to 1..=28', () => {
+  it('clamps the start day to 1..=31', () => {
     expect(periodRange('month', d(2026, 12, 24), 0)).toEqual(
       periodRange('month', d(2026, 12, 24), 1),
     )
     expect(periodRange('month', d(2026, 12, 29), 99)).toEqual(
-      periodRange('month', d(2026, 12, 29), 28),
+      periodRange('month', d(2026, 12, 29), 31),
     )
+  })
+
+  it('end of month (31) clamps per month', () => {
+    expect(periodRange('month', d(2027, 2, 15), 31)).toEqual({
+      from: '2027-01-31',
+      to: '2027-02-27',
+    })
+    expect(periodRange('month', d(2027, 2, 28), 31)).toEqual({
+      from: '2027-02-28',
+      to: '2027-03-30',
+    })
+    expect(periodRange('month', d(2027, 3, 31), 31)).toEqual({
+      from: '2027-03-31',
+      to: '2027-04-29',
+    })
+  })
+
+  it('day 30 in a leap February', () => {
+    expect(periodRange('month', d(2028, 2, 29), 30)).toEqual({
+      from: '2028-02-29',
+      to: '2028-03-29',
+    })
   })
 
   it('week starts on Monday', () => {
@@ -90,6 +112,8 @@ describe('period navigation', () => {
   it('shiftPeriod moves the anchor into the previous/next period', () => {
     expect(shiftPeriod('month', '2026-12-24', -1, 25)).toBe('2026-11-24')
     expect(shiftPeriod('month', '2026-12-24', 1, 25)).toBe('2026-12-25')
+    expect(shiftPeriod('month', '2027-02-15', 1, 31)).toBe('2027-02-28')
+    expect(shiftPeriod('month', '2027-02-15', -1, 31)).toBe('2027-01-30')
     expect(shiftPeriod('week', '2026-12-24', 1, 1)).toBe('2026-12-28')
     expect(shiftPeriod('year', '2026-12-24', -1, 1)).toBe('2025-12-31')
     expect(shiftPeriod('day', '2026-12-24', -1, 1)).toBe('2026-12-23')

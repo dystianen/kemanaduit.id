@@ -421,7 +421,18 @@ async fn patch_me_updates_period_start_day(pool: PgPool) {
         .request(
             Method::PATCH,
             "/api/me",
-            Some(json!({"period_start_day": 29})),
+            Some(json!({"period_start_day": 31})),
+            Some(&cookie),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["period_start_day"], 31);
+
+    let (status, body) = app
+        .request(
+            Method::PATCH,
+            "/api/me",
+            Some(json!({"period_start_day": 32})),
             Some(&cookie),
         )
         .await;
@@ -444,7 +455,7 @@ async fn patch_me_updates_period_start_day(pool: PgPool) {
     let (_, me) = app
         .request(Method::GET, "/api/me", None, Some(&cookie))
         .await;
-    assert_eq!(me["period_start_day"], 25);
+    assert_eq!(me["period_start_day"], 31);
 }
 
 #[sqlx::test(migrations = "./migrations")]

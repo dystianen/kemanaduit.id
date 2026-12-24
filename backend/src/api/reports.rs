@@ -140,6 +140,31 @@ pub async fn insights(
     ))
 }
 
+#[derive(Deserialize)]
+pub struct TrendQuery {
+    to: NaiveDate,
+    #[serde(default = "six")]
+    periods: u32,
+}
+
+fn six() -> u32 {
+    6
+}
+
+/// Income and expense per monthly period (the user's start day), oldest first.
+pub async fn trend(
+    State(state): State<AppState>,
+    cu: CurrentUser,
+    Path(gid): Path<i64>,
+    ApiQuery(q): ApiQuery<TrendQuery>,
+) -> AppResult<Json<Vec<reports::PeriodTotals>>> {
+    groups::require_member(&state.pool, gid, cu.user.id).await?;
+    let start = u32::try_from(cu.user.period_start_day).unwrap_or(1);
+    Ok(Json(
+        reports::trend(&state.pool, gid, q.to, start, q.periods).await?,
+    ))
+}
+
 pub async fn daily(
     State(state): State<AppState>,
     cu: CurrentUser,

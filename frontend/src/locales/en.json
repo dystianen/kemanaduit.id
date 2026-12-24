@@ -339,6 +339,48 @@
       "kindAria": "Period type",
       "previous": "Previous period",
       "next": "Next period"
+    },
+    "cashflow": {
+      "title": "6-month cash flow",
+      "net": "Left over (in − out)",
+      "aria": "Monthly cash flow chart. {list}",
+      "empty": "No transactions in the last 6 months yet.",
+      "avgIncome": "Avg. income",
+      "avgExpense": "Avg. spending",
+      "avgLeft": "Avg. left over",
+      "savingsRate": "Savings rate"
+    },
+    "worth": {
+      "title": "Net worth",
+      "desc": "All wallets + money owed to you + separate goal savings − debts.",
+      "receivable": "Owed to you",
+      "goals": "Goal savings",
+      "payable": "You owe",
+      "assets": "Assets",
+      "aria": "Assets: {list}",
+      "links": "Related features"
+    },
+    "goals": {
+      "title": "Savings goals",
+      "total": "{saved} saved of {target}",
+      "manage": "Manage savings goals",
+      "empty": "No goals yet. Set one, like an emergency fund or a holiday.",
+      "add": "Create a goal",
+      "deadline": "due {date}"
+    },
+    "commit": {
+      "title": "Monthly commitments",
+      "desc": "Bills, subscriptions and installments that go out regularly.",
+      "perMonth": " / month",
+      "share": "{pct} of your average income ({income}/month)",
+      "shareAria": "Commitments as a share of income",
+      "plans": "Installments running · {left} left",
+      "left": "{amount} left",
+      "until": "paid off {date}"
+    },
+    "picture": {
+      "title": "Your finances right now",
+      "desc": "Every feature at a glance: wallets, debts, bills, goals and budgets."
     }
   },
   "groups": {
@@ -766,8 +808,18 @@
       "headsUpHint": "Sent to the creator's Telegram, from 07:00.",
       "noteRequired": "Enter a name, e.g. Netflix.",
       "amountInvalid": "The amount must be more than 0.",
-      "dateRequired": "Pick the due date."
-    }
+      "dateRequired": "Pick the due date.",
+      "plan": "This is an installment plan (fixed number of payments)",
+      "planTotal": "Number of payments",
+      "planNext": "Next payment no.",
+      "planNextHint": "Use 1 if it just started.",
+      "planInvalid": "1–600 payments, and the next one can't be beyond that."
+    },
+    "skip": "Skip this due date",
+    "skipAria": "Skip this due date of {name}",
+    "skipped": "Skipped the {date} due date",
+    "paidOff": "Paid off",
+    "planProgress": "{k} of {n} payments made · {left} left"
   },
   "import": {
     "open": "Import statement",
@@ -844,5 +896,27 @@
     "peopleRequired": "Fill in everyone's name.",
     "sharesInvalid": "The shares don't add up to the total.",
     "saved": "Split saved: {n} receivable created | Split saved: {n} receivables created"
+  },
+  "bills": {
+    "title": "Bills & installments",
+    "unpaid": "{amount} still to pay",
+    "overdueCount": "{n} overdue | {n} overdue",
+    "allPaid": "All bills this period are paid 🎉",
+    "paidCount": "{n} paid | {n} paid",
+    "manage": "Manage bills",
+    "empty": "Add installments, utilities or subscriptions so you never miss a payment.",
+    "noneThisPeriod": "No bills due this period.",
+    "add": "Add",
+    "overdue": "{n} day late | {n} days late",
+    "today": "Today",
+    "tomorrow": "Tomorrow",
+    "dueOn": "Due {date}",
+    "paidOn": "Paid {date}",
+    "installment": "installment {k}/{n}",
+    "paid": "Paid",
+    "auto": "automatic",
+    "pay": "Pay",
+    "payAria": "Pay {name}",
+    "paidToast": "{name} paid and recorded"
   }
 }

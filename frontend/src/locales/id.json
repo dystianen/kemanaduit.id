@@ -339,6 +339,48 @@
       "kindAria": "Jenis periode",
       "previous": "Periode sebelumnya",
       "next": "Periode berikutnya"
+    },
+    "cashflow": {
+      "title": "Arus kas 6 bulan",
+      "net": "Sisa (masuk − keluar)",
+      "aria": "Grafik arus kas per bulan. {list}",
+      "empty": "Belum ada transaksi dalam 6 bulan terakhir.",
+      "avgIncome": "Rata-rata masuk",
+      "avgExpense": "Rata-rata keluar",
+      "avgLeft": "Rata-rata sisa",
+      "savingsRate": "Tingkat menabung"
+    },
+    "worth": {
+      "title": "Kekayaan bersih",
+      "desc": "Semua kantong + piutang + tabungan target terpisah − hutang.",
+      "receivable": "Piutang",
+      "goals": "Tabungan target",
+      "payable": "Hutang",
+      "assets": "Rincian aset",
+      "aria": "Komposisi aset: {list}",
+      "links": "Buka fitur terkait"
+    },
+    "goals": {
+      "title": "Target tabungan",
+      "total": "{saved} terkumpul dari {target}",
+      "manage": "Kelola target tabungan",
+      "empty": "Belum ada target. Tentukan tujuan, misalnya dana darurat atau liburan.",
+      "add": "Buat target",
+      "deadline": "tenggat {date}"
+    },
+    "commit": {
+      "title": "Komitmen bulanan",
+      "desc": "Tagihan, langganan, dan cicilan yang rutin keluar.",
+      "perMonth": " / bulan",
+      "share": "{pct} dari rata-rata pemasukan ({income}/bulan)",
+      "shareAria": "Porsi komitmen dari pemasukan",
+      "plans": "Cicilan berjalan · sisa {left}",
+      "left": "sisa {amount}",
+      "until": "lunas {date}"
+    },
+    "picture": {
+      "title": "Kondisi keuanganmu sekarang",
+      "desc": "Gambaran semua fitur dalam satu tempat: kantong, hutang-piutang, tagihan, target, dan budget."
     }
   },
   "groups": {
@@ -766,8 +808,18 @@
       "headsUpHint": "Dikirim ke Telegram pembuatnya, mulai jam 07.00.",
       "noteRequired": "Isi nama, mis. Netflix.",
       "amountInvalid": "Nominal harus lebih dari 0.",
-      "dateRequired": "Pilih tanggal jatuh tempo."
-    }
+      "dateRequired": "Pilih tanggal jatuh tempo.",
+      "plan": "Ini cicilan (ada jumlah pembayarannya)",
+      "planTotal": "Jumlah cicilan",
+      "planNext": "Sekarang cicilan ke-",
+      "planNextHint": "Isi 1 kalau baru mulai.",
+      "planInvalid": "Jumlah cicilan 1–600, dan pembayaran berikutnya tidak lebih dari itu."
+    },
+    "skip": "Lewati jatuh tempo ini",
+    "skipAria": "Lewati jatuh tempo {name} ini",
+    "skipped": "Jatuh tempo {date} dilewati",
+    "paidOff": "Lunas",
+    "planProgress": "Cicilan {k} dari {n} sudah dibayar · sisa {left}"
   },
   "import": {
     "open": "Impor mutasi",
@@ -844,5 +896,27 @@
     "peopleRequired": "Isi nama semua orang.",
     "sharesInvalid": "Bagian per orang tidak cocok dengan totalnya.",
     "saved": "Patungan disimpan: {n} piutang dibuat | Patungan disimpan: {n} piutang dibuat"
+  },
+  "bills": {
+    "title": "Tagihan & cicilan",
+    "unpaid": "{amount} belum dibayar",
+    "overdueCount": "{n} telat | {n} telat",
+    "allPaid": "Semua tagihan periode ini sudah dibayar 🎉",
+    "paidCount": "{n} sudah dibayar | {n} sudah dibayar",
+    "manage": "Kelola tagihan",
+    "empty": "Catat cicilan, listrik, atau langganan supaya tidak lupa bayar.",
+    "noneThisPeriod": "Tidak ada tagihan jatuh tempo di periode ini.",
+    "add": "Tambah",
+    "overdue": "Telat {n} hari | Telat {n} hari",
+    "today": "Hari ini",
+    "tomorrow": "Besok",
+    "dueOn": "Jatuh tempo {date}",
+    "paidOn": "Dibayar {date}",
+    "installment": "cicilan {k}/{n}",
+    "paid": "Sudah dibayar",
+    "auto": "otomatis",
+    "pay": "Bayar",
+    "payAria": "Bayar {name}",
+    "paidToast": "{name} dibayar dan dicatat"
   }
 }

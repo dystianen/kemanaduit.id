@@ -81,3 +81,13 @@ pub async fn record(
         }),
     ))
 }
+
+/// Skips the pending occurrence without recording it.
+pub async fn skip(
+    State(state): State<AppState>,
+    cu: CurrentUser,
+    Path((gid, id)): Path<(i64, i64)>,
+) -> AppResult<Json<Recurring>> {
+    groups::require_member(&state.pool, gid, cu.user.id).await?;
+    Ok(Json(recurring::skip(&state.pool, gid, id).await?))
+}

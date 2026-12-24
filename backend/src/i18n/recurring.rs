@@ -64,8 +64,30 @@ fn sign(kind: TxKind) -> &'static str {
     }
 }
 
-fn item(r: &Recurring) -> String {
-    format!("{} — {}{}", r.note, sign(r.kind), format_rupiah(r.amount))
+/// " · cicilan 4/12" for the next payment of an installment plan.
+fn installment(lang: Lang, r: &Recurring) -> String {
+    match r.installments {
+        Some(n) if r.installments_paid >= n => pick(lang, " · lunas".into(), " · paid off".into()),
+        Some(n) => {
+            let k = r.installments_paid + 1;
+            pick(
+                lang,
+                format!(" · cicilan {k}/{n}"),
+                format!(" · installment {k}/{n}"),
+            )
+        }
+        None => String::new(),
+    }
+}
+
+fn item(lang: Lang, r: &Recurring) -> String {
+    format!(
+        "{} — {}{}{}",
+        r.note,
+        sign(r.kind),
+        format_rupiah(r.amount),
+        installment(lang, r)
+    )
 }
 
 fn in_group(lang: Lang, group: Option<&str>) -> String {
@@ -81,12 +103,12 @@ pub fn recorded_auto(lang: Lang, r: &Recurring, group: Option<&str>) -> String {
         format!(
             "🔁 Tercatat otomatis{}:\n{}",
             in_group(lang, group),
-            item(r)
+            item(lang, r)
         ),
         format!(
             "🔁 Recorded automatically{}:\n{}",
             in_group(lang, group),
-            item(r)
+            item(lang, r)
         ),
     )
 }
@@ -95,14 +117,14 @@ pub fn due_today(lang: Lang, r: &Recurring, group: Option<&str>) -> String {
     pick(
         lang,
         format!(
-            "🔔 Jatuh tempo hari ini{}:\n{}\nSudah dibayar? Tekan Catat.",
+            "🔔 Jatuh tempo hari ini{}:\n{}\nSudah dibayar? Tekan Catat (juga bisa dari dashboard).",
             in_group(lang, group),
-            item(r)
+            item(lang, r)
         ),
         format!(
-            "🔔 Due today{}:\n{}\nPaid it? Tap Record.",
+            "🔔 Due today{}:\n{}\nPaid it? Tap Record (or pay it on the dashboard).",
             in_group(lang, group),
-            item(r)
+            item(lang, r)
         ),
     )
 }
@@ -120,7 +142,11 @@ pub fn heads_up(lang: Lang, r: &Recurring, days: i64, group: Option<&str>) -> St
         (Lang::En, true) => "It will be recorded automatically.",
         (Lang::En, false) => "I'll remind you again on the day.",
     };
-    format!("⏰ {when}{}:\n{}\n{how}", in_group(lang, group), item(r))
+    format!(
+        "⏰ {when}{}:\n{}\n{how}",
+        in_group(lang, group),
+        item(lang, r)
+    )
 }
 
 pub fn btn_record(lang: Lang) -> &'static str {
@@ -133,8 +159,8 @@ pub fn btn_record(lang: Lang) -> &'static str {
 pub fn recorded_manual(lang: Lang, r: &Recurring, on: NaiveDate) -> String {
     pick(
         lang,
-        format!("✅ Tercatat ({}):\n{}", date(lang, on), item(r)),
-        format!("✅ Recorded ({}):\n{}", date(lang, on), item(r)),
+        format!("✅ Tercatat ({}):\n{}", date(lang, on), item(lang, r)),
+        format!("✅ Recorded ({}):\n{}", date(lang, on), item(lang, r)),
     )
 }
 
@@ -160,6 +186,7 @@ Tambah: /rutin netflix 54rb tgl 15\n\
 /rutin gaji 8jt tgl 25\n\
 /rutin futsal 50rb tiap senin\n\
 /rutin kos 1,5jt akhir bulan\n\
+Cicilan: /rutin kredivo 500rb tgl 5 12x (sudah jalan? tambah ke-4)\n\
 Hapus: /rutin hapus netflix\n\
 Atur lebih lengkap di dashboard."
             .into(),
@@ -168,6 +195,7 @@ Add: /recurring netflix 54k day 15\n\
 /recurring salary 8m day 25\n\
 /recurring futsal 50k every monday\n\
 /recurring rent 1.5m month end\n\
+Installments: /recurring paylater 500k day 5 12x (already started? add 4/12)\n\
 Remove: /recurring delete netflix\n\
 More options on the dashboard."
             .into(),
@@ -208,7 +236,7 @@ pub fn list(lang: Lang, group: &str, items: &[Recurring]) -> String {
         };
         out.push_str(&format!(
             "\n• {}\n   {}{next}{paused}",
-            item(r),
+            item(lang, r),
             schedule(lang, r)
         ));
     }
@@ -231,13 +259,13 @@ pub fn added(lang: Lang, r: &Recurring) -> String {
         lang,
         format!(
             "🔁 Disimpan: {}\n{}, {how}. Pertama: {}.",
-            item(r),
+            item(lang, r),
             schedule(lang, r),
             date(lang, r.next_on)
         ),
         format!(
             "🔁 Saved: {}\n{}, {how}. First: {}.",
-            item(r),
+            item(lang, r),
             schedule(lang, r),
             date(lang, r.next_on)
         ),

@@ -23,7 +23,7 @@ use crate::{
     parser::{
         group_tag::squash,
         parse_message,
-        recurring::{parse_schedule, Schedule},
+        recurring::{parse_installments, parse_schedule, Schedule},
         ParseContext, ParseOutcome,
     },
     state::AppState,
@@ -119,6 +119,7 @@ async fn add(
 ) -> anyhow::Result<String> {
     let lang = user.language;
     let (schedule, rest) = parse_schedule(arg);
+    let (plan, rest) = parse_installments(&rest);
     let cats = categories::refs(&state.pool, gid).await.map_err(app_err)?;
     let wals = wallets::refs(&state.pool, gid).await.map_err(app_err)?;
     let ctx = ParseContext {
@@ -151,9 +152,12 @@ async fn add(
         wallet_id: p.wallet_id,
         frequency,
         next_on,
-        auto_record: true,
+        // Installments are paid by hand: remind with a "paid" button.
+        auto_record: plan.is_none(),
         remind_before: 1,
         active: true,
+        installments: plan.map(|p| p.total),
+        installments_before: plan.map_or(0, |p| p.before),
     };
     // A month-end schedule keeps day 31 even when the first date is clamped.
     let created = recurring::create(&state.pool, gid, user.id, input)
@@ -252,28 +256,31 @@ async fn tick_one(
         .map_err(app_err)?;
 
     let mut n = 0;
-    while r.active && r.next_on <= today && n < MAX_CATCH_UP {
+    while r.active && r.auto_record && r.next_on <= today && n < MAX_CATCH_UP {
         n += 1;
-        let due = r.next_on;
-        if r.auto_record {
-            let tx =
-                recurring::record_occurrence(&state.pool, &state.crypto, &r, gid, due, user.id)
-                    .await
-                    .map_err(app_err)?;
-            if tx.is_some() {
-                stats.recorded += 1;
-                send(state, &user, &txt::recorded_auto(lang, &r, group), None).await;
-            }
-        } else {
-            stats.announced += 1;
-            let kb = record_button(lang, r.id, due);
-            send(state, &user, &txt::due_today(lang, &r, group), Some(kb)).await;
-        }
-        let next = recurring::advance(r.frequency, r.day, due);
-        recurring::set_next(&state.pool, r.id, next)
+        let tx = recurring::settle(&state.pool, &state.crypto, gid, &r, r.next_on, user.id)
             .await
             .map_err(app_err)?;
-        r.next_on = next;
+        if tx.is_some() {
+            stats.recorded += 1;
+            send(state, &user, &txt::recorded_auto(lang, &r, group), None).await;
+        }
+        r = recurring::get(&state.pool, gid, id)
+            .await
+            .map_err(app_err)?;
+    }
+    // A manual bill stays due (and listed on the web) until it is paid or
+    // skipped; it is announced once.
+    if r.active
+        && !r.auto_record
+        && r.next_on <= today
+        && recurring::claim_announcement(&state.pool, r.id, r.next_on)
+            .await
+            .map_err(app_err)?
+    {
+        stats.announced += 1;
+        let kb = record_button(lang, r.id, r.next_on);
+        send(state, &user, &txt::due_today(lang, &r, group), Some(kb)).await;
     }
 
     let days = (r.next_on - today).num_days();
@@ -327,7 +334,11 @@ pub async fn handle_record(
     let r = recurring::get(&state.pool, gid, id)
         .await
         .map_err(app_err)?;
-    let tx = recurring::record_occurrence(&state.pool, &state.crypto, &r, gid, date, user.id)
+    // Already paid (or skipped) on the web: the schedule has moved on.
+    if !r.active || r.next_on != date {
+        return Ok(Some(txt::already_recorded(lang).into()));
+    }
+    let tx = recurring::settle(&state.pool, &state.crypto, gid, &r, date, user.id)
         .await
         .map_err(app_err)?;
     if tx.is_none() {

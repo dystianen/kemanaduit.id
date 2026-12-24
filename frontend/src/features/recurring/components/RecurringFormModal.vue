@@ -43,6 +43,11 @@ const frequency = ref<Frequency>('monthly')
 const nextOn = ref('')
 const auto = ref<'auto' | 'remind'>('auto')
 const remindBefore = ref<number>(1)
+/** Installment plan: total payments and the number of the next one. */
+const isPlan = ref(false)
+const planTotal = ref('')
+const planNext = ref('1')
+const planError = ref<string | null>(null)
 const noteError = ref<string | null>(null)
 const amountError = ref<string | null>(null)
 const dateError = ref<string | null>(null)
@@ -87,6 +92,10 @@ function reset() {
   nextOn.value = r?.next_on ?? props.today
   auto.value = r && !r.auto_record ? 'remind' : 'auto'
   remindBefore.value = r?.remind_before ?? 1
+  isPlan.value = r?.installments != null
+  planTotal.value = r?.installments != null ? String(r.installments) : ''
+  planNext.value = String(Math.min((r?.installments_paid ?? 0) + 1, r?.installments ?? 600))
+  planError.value = null
   amount.setValue(r?.amount ?? null)
   noteError.value = null
   amountError.value = null
@@ -99,6 +108,11 @@ watch(
 )
 watch(note, () => (noteError.value = null))
 watch(nextOn, () => (dateError.value = null))
+watch([planTotal, planNext], () => (planError.value = null))
+// A new installment plan is usually paid by hand: remind with a "pay" button.
+watch(isPlan, (on) => {
+  if (on && !props.initial) auto.value = 'remind'
+})
 watch(kind, () => {
   if (!categoryOptions.value.some((o) => o.value === categoryId.value)) categoryId.value = null
 })
@@ -109,7 +123,27 @@ function onSubmit() {
   noteError.value = n && [...n].length <= 200 ? null : t('recurring.form.noteRequired')
   amountError.value = a != null && a > 0 && a <= MAX ? null : t('recurring.form.amountInvalid')
   dateError.value = nextOn.value ? null : t('recurring.form.dateRequired')
-  if (noteError.value || amountError.value || dateError.value || a == null) return
+  const plan = isPlan.value && kind.value === 'expense'
+  const total = Number(planTotal.value)
+  const next = Number(planNext.value)
+  // Payments recorded here count too: the "next" number is shown, not edited from scratch.
+  const recorded = props.initial
+    ? props.initial.installments_paid - props.initial.installments_before
+    : 0
+  const before = next - 1 - recorded
+  planError.value =
+    !plan ||
+    (Number.isInteger(total) &&
+      Number.isInteger(next) &&
+      total >= 1 &&
+      total <= 600 &&
+      next >= 1 &&
+      next <= total &&
+      before >= 0)
+      ? null
+      : t('recurring.form.planInvalid')
+  if (noteError.value || amountError.value || dateError.value || planError.value || a == null)
+    return
   emit('submit', {
     kind: kind.value,
     amount: a,
@@ -121,6 +155,8 @@ function onSubmit() {
     auto_record: auto.value === 'auto',
     remind_before: remindBefore.value,
     active: props.initial?.active ?? true,
+    installments: plan ? total : null,
+    installments_before: plan ? before : 0,
   })
 }
 </script>
@@ -192,6 +228,40 @@ function onSubmit() {
         :hint="t(`recurring.form.nextHint.${frequency}`)"
         :error="dateError"
       />
+      <div v-if="kind === 'expense'" class="flex flex-col gap-3">
+        <label class="inline-flex cursor-pointer items-center gap-2 text-sm text-fg">
+          <input
+            v-model="isPlan"
+            type="checkbox"
+            data-test="recurring-plan"
+            class="size-4 accent-accent"
+          />
+          {{ t('recurring.form.plan') }}
+        </label>
+        <div v-if="isPlan" class="grid grid-cols-2 gap-4">
+          <AppInput
+            v-model="planTotal"
+            :label="t('recurring.form.planTotal')"
+            data-test="recurring-plan-total"
+            type="number"
+            inputmode="numeric"
+            min="1"
+            max="600"
+            placeholder="12"
+            :error="planError"
+          />
+          <AppInput
+            v-model="planNext"
+            :label="t('recurring.form.planNext')"
+            data-test="recurring-plan-next"
+            type="number"
+            inputmode="numeric"
+            min="1"
+            max="600"
+            :hint="t('recurring.form.planNextHint')"
+          />
+        </div>
+      </div>
       <SegmentedToggle v-model="auto" :label="t('recurring.form.mode')" :options="modeOptions" />
       <AppSelect
         v-model="remindBefore"

@@ -88,6 +88,7 @@ pub fn router(dev_login: bool) -> Router<AppState> {
         .route("/groups/{gid}/reports/daily", get(reports::daily))
         .route("/groups/{gid}/reports/insights", get(reports::insights))
         .route("/groups/{gid}/reports/budgets", get(reports::budgets))
+        .route("/groups/{gid}/reports/trend", get(reports::trend))
         .route("/groups/{gid}/afford", get(afford::check))
         .route(
             "/groups/{gid}/transfers",
@@ -142,6 +143,7 @@ pub fn router(dev_login: bool) -> Router<AppState> {
             "/groups/{gid}/recurring/{id}/record",
             post(recurring::record),
         )
+        .route("/groups/{gid}/recurring/{id}/skip", post(recurring::skip))
         .route(
             "/groups/{gid}/receipts/scan",
             // Base64 of an image up to 8 MB.

@@ -14,7 +14,12 @@ import Skeleton from '@/shared/ui/Skeleton.vue'
 import StatCard from '@/shared/ui/StatCard.vue'
 import { useDaily, useSummary } from '../api'
 import { distinctColors } from '@/shared/lib/color'
+import BudgetCard from '../components/BudgetCard.vue'
+import CashflowCard from '../components/CashflowCard.vue'
 import CategoryBreakdown from '../components/CategoryBreakdown.vue'
+import CommitmentsCard from '../components/CommitmentsCard.vue'
+import GoalsProgressCard from '../components/GoalsProgressCard.vue'
+import NetWorthCard from '../components/NetWorthCard.vue'
 import DailyBars, { type BarPoint } from '../components/DailyBars.vue'
 import InsightsCard from '../components/InsightsCard.vue'
 import PeriodPicker, { type PeriodValue } from '../components/PeriodPicker.vue'
@@ -118,6 +123,8 @@ const errorMessage = (e: unknown) =>
       </div>
 
       <InsightsCard v-if="showInsights" class="col-span-full" :gid="gid" :range="insightRange" />
+
+      <CashflowCard class="col-span-full" :gid="gid" :to="range.to" />
 
       <GlassCard v-if="showDaily" as="section" class="col-span-full" aria-labelledby="daily-title">
         <div class="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
@@ -226,6 +233,15 @@ const errorMessage = (e: unknown) =>
           tone="income"
         />
       </GlassCard>
+
+      <div class="col-span-full mt-2">
+        <h2 class="text-xl text-fg">{{ t('summary.picture.title') }}</h2>
+        <p class="mt-1 text-sm text-fg-muted">{{ t('summary.picture.desc') }}</p>
+      </div>
+      <NetWorthCard class="col-span-full lg:col-span-6" :gid="gid" />
+      <CommitmentsCard class="col-span-full lg:col-span-6" :gid="gid" :to="range.to" />
+      <GoalsProgressCard class="col-span-full lg:col-span-6" :gid="gid" />
+      <BudgetCard class="col-span-full lg:col-span-6" :gid="gid" :range="range" />
     </template>
   </div>
 </template>

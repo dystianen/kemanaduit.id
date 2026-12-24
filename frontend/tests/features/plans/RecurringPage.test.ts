@@ -26,6 +26,9 @@ const item = (o: Partial<Recurring>): Recurring => ({
   created_by: 7,
   created_at: '2026-12-01T00:00:00Z',
   last_recorded_on: null,
+  installments: null,
+  installments_before: 0,
+  installments_paid: 0,
   ...o,
 })
 const items = [
@@ -116,6 +119,66 @@ describe('RecurringPage', () => {
       auto_record: true,
       remind_before: 1,
       active: true,
+      installments: null,
+      installments_before: 0,
+    })
+  })
+
+  it('creates an installment plan (reminded) and shows progress, skip and paid off', async () => {
+    const plan = item({
+      id: 4,
+      note: 'Kredivo HP',
+      amount: 500000,
+      next_on: '2026-12-20',
+      auto_record: false,
+      installments: 12,
+      installments_before: 3,
+      installments_paid: 3,
+    })
+    const done = item({
+      id: 5,
+      note: 'Laptop',
+      active: false,
+      installments: 6,
+      installments_paid: 6,
+    })
+    fetchMock.mockImplementation(async (u, init) =>
+      String(u).endsWith('/recurring') && (init?.method ?? 'GET') === 'GET'
+        ? json([plan, done])
+        : route(String(u), init),
+    )
+    w = await mountPage(RecurringPage)
+    const rows = document.body.querySelectorAll('[data-test="recurring-row"]')
+    expect(rows[0]?.textContent).toContain('Telat 5 hari')
+    expect(rows[0]?.textContent).toContain('Bayar')
+    expect(rows[0]?.querySelector('[data-test="recurring-plan-progress"]')?.textContent).toContain(
+      'Cicilan 3 dari 12 sudah dibayar · sisa Rp4.500.000',
+    )
+    expect(rows[1]?.querySelector('[data-test="recurring-paid-off"]')).not.toBeNull()
+
+    rows[0]?.querySelector<HTMLButtonElement>('[data-test="recurring-skip"]')?.click()
+    await flushPromises()
+    expect(requests(fetchMock).some((r) => r.method === 'POST' && r.url.endsWith('/4/skip'))).toBe(
+      true,
+    )
+
+    document.body.querySelector<HTMLButtonElement>('[data-test="recurring-add"]')?.click()
+    await flushPromises()
+    await fill('[data-test="recurring-note"]', 'Motor')
+    await fill('[data-test="recurring-amount"]', '1200000')
+    document.body.querySelector<HTMLInputElement>('[data-test="recurring-plan"]')?.click()
+    await flushPromises()
+    await fill('[data-test="recurring-plan-total"]', '24')
+    await fill('[data-test="recurring-plan-next"]', '4')
+    await submitForm('[data-test="recurring-form"]')
+    const post = requests(fetchMock).find(
+      (r) => r.method === 'POST' && r.url === '/api/groups/1/recurring',
+    )
+    expect(post?.body).toMatchObject({
+      note: 'Motor',
+      auto_record: false,
+      installments: 24,
+      installments_before: 3,
     })
   })
 })

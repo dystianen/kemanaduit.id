@@ -4,6 +4,7 @@ import { computed } from 'vue'
 import { I18nT, useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import { useAppConfig } from '@/features/auth/api'
+import BillsCard from '@/features/recurring/components/BillsCard.vue'
 import { useSessionStore } from '@/features/auth/store'
 import TxList from '@/features/transactions/components/TxList.vue'
 import { useTxComposer } from '@/features/transactions/composer'
@@ -364,6 +365,14 @@ const trendDelta = computed(() => {
           </li>
         </ul>
       </GlassCard>
+
+      <BillsCard
+        :gid="gid"
+        :range="month"
+        :today="today"
+        class="reveal order-2 md:col-span-6 lg:order-none"
+        :style="{ '--i': 3 }"
+      />
 
       <BudgetCard
         :gid="gid"

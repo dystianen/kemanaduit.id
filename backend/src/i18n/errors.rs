@@ -59,6 +59,7 @@ pub enum Msg {
     ImportFile,
     ImportFailed,
     RecurringRemind,
+    RecurringInstallments,
     PersonLength,
     DebtAmount,
     PaymentTooMuch,
@@ -268,6 +269,10 @@ impl Msg {
             Msg::RecurringRemind => (
                 "Pengingat bisa 0 sampai 7 hari sebelumnya.",
                 "The heads-up can be 0 to 7 days before.",
+            ),
+            Msg::RecurringInstallments => (
+                "Jumlah cicilan 1–600 kali, dan yang sudah dibayar harus kurang dari itu.",
+                "Installments must be 1–600, and those already paid fewer than that.",
             ),
             Msg::WalletUsedBySavings => (
                 "Kantong ini dipakai sebagai kantong tabungan target. Ubah targetnya dulu.",

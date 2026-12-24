@@ -7,6 +7,7 @@ import type {
   DailyTotal,
   Insights,
   Overview,
+  PeriodTotals,
   Summary,
   TxKind,
 } from '@/shared/api/types'
@@ -87,5 +88,18 @@ export function useInsights(
     placeholderData: keepPreviousData,
     queryFn: () => api<Insights>('GET', withQuery(`/groups/${id.value}/reports/insights`, r.value)),
     enabled: computed(() => id.value != null && toValue(enabled)),
+  })
+}
+
+/** Income and expense of the last `periods` monthly periods up to the one containing `to`. */
+export function useTrend(gid: Gid, to: MaybeRefOrGetter<string>, periods = 6) {
+  const id = computed(() => toValue(gid))
+  const p = computed(() => ({ to: toValue(to), periods }))
+  return useQuery({
+    queryKey: ['summary', id, 'trend', p],
+    placeholderData: keepPreviousData,
+    queryFn: () =>
+      api<PeriodTotals[]>('GET', withQuery(`/groups/${id.value}/reports/trend`, p.value)),
+    enabled: computed(() => id.value != null),
   })
 }

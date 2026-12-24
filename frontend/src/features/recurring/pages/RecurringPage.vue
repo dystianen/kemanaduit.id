@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CloudOff, Pause, Pencil, Play, Plus, Repeat, Trash2 } from 'lucide-vue-next'
+import { CloudOff, Pause, Pencil, Play, Plus, Repeat, SkipForward, Trash2 } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSessionStore } from '@/features/auth/store'
@@ -22,7 +22,9 @@ import {
   useRecordRecurring,
   useRecurring,
   useSaveRecurring,
+  useSkipRecurring,
 } from '../api'
+import { daysBetween, isPaidOff, monthlyAmount, paymentsLeft } from '../lib'
 import RecurringFormModal from '../components/RecurringFormModal.vue'
 
 const session = useSessionStore()
@@ -38,19 +40,8 @@ const active = computed(() => items.value.filter((r) => r.active))
 const paused = computed(() => items.value.filter((r) => !r.active))
 const today = computed(() => toIsoDate(todayInTimezone(session.me?.timezone ?? 'Asia/Jakarta')))
 
-/** Rough monthly total of active items of a kind (weekly × 52/12, yearly ÷ 12). */
-function monthly(kind: 'income' | 'expense') {
-  return Math.round(
-    active.value
-      .filter((r) => r.kind === kind)
-      .reduce((sum, r) => {
-        const f = r.frequency === 'weekly' ? 52 / 12 : r.frequency === 'yearly' ? 1 / 12 : 1
-        return sum + r.amount * f
-      }, 0),
-  )
-}
-const monthlyOut = computed(() => monthly('expense'))
-const monthlyIn = computed(() => monthly('income'))
+const monthlyOut = computed(() => monthlyAmount(items.value, 'expense'))
+const monthlyIn = computed(() => monthlyAmount(items.value, 'income'))
 
 const WEEKDAYS_ID = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu']
 const WEEKDAYS_EN = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
@@ -70,11 +61,11 @@ function schedule(r: Recurring) {
   }).format(new Date(2000, (r.month ?? 1) - 1, r.day))
   return t('recurring.sched.yearly', { date })
 }
-const daysUntil = (iso: string) =>
-  Math.round((Date.parse(`${iso}T00:00:00Z`) - Date.parse(`${today.value}T00:00:00Z`)) / 86_400_000)
+const daysUntil = (iso: string) => daysBetween(today.value, iso)
 function nextLabel(r: Recurring) {
   const n = daysUntil(r.next_on)
-  if (n <= 0) return t('recurring.dueToday')
+  if (n < 0) return t('bills.overdue', { n: -n }, -n)
+  if (n === 0) return t('recurring.dueToday')
   if (n === 1) return t('recurring.dueTomorrow')
   return t('recurring.dueIn', { n, date: formatShortDate(r.next_on) }, n)
 }
@@ -121,6 +112,27 @@ async function recordNow(r: Recurring) {
   } finally {
     recordingId.value = null
   }
+}
+
+// ---- Skip ------------------------------------------------------------------------------------
+const skip = useSkipRecurring(gid)
+async function skipOne(r: Recurring) {
+  try {
+    await skip.mutateAsync(r.id)
+    toast.success(t('recurring.skipped', { date: formatShortDate(r.next_on) }))
+  } catch (e) {
+    toast.error(e instanceof ApiError ? e.message : t('common.saveFailed'))
+  }
+}
+/** "Cicilan 4 dari 12 · sisa Rp6.000.000" for an installment plan. */
+function planText(r: Recurring) {
+  if (r.installments == null) return null
+  const left = paymentsLeft(r) ?? 0
+  return t('recurring.planProgress', {
+    k: Math.min(r.installments_paid, r.installments),
+    n: r.installments,
+    left: formatRupiah(left * r.amount),
+  })
 }
 
 // ---- Delete ----------------------------------------------------------------------------------
@@ -235,12 +247,20 @@ const errorMessage = (e: unknown) =>
                     v-if="r.active"
                     :class="[
                       'mt-2 inline-block rounded-full px-2.5 py-1 text-xs font-semibold',
-                      daysUntil(r.next_on) <= 1
-                        ? 'bg-warn/15 text-warn'
-                        : 'bg-glass-strong text-fg-muted',
+                      daysUntil(r.next_on) < 0
+                        ? 'bg-expense/15 text-expense'
+                        : daysUntil(r.next_on) <= 1
+                          ? 'bg-warn/15 text-warn'
+                          : 'bg-glass-strong text-fg-muted',
                     ]"
                     data-test="recurring-next-label"
                     >{{ nextLabel(r) }}</span
+                  >
+                  <span
+                    v-else-if="isPaidOff(r)"
+                    class="mt-2 inline-block rounded-full bg-income/15 px-2.5 py-1 text-xs font-semibold text-income"
+                    data-test="recurring-paid-off"
+                    >{{ t('recurring.paidOff') }}</span
                   >
                   <span
                     v-else
@@ -257,6 +277,24 @@ const errorMessage = (e: unknown) =>
                   {{ r.kind === 'income' ? '+' : '' }}{{ formatRupiah(r.amount) }}
                 </p>
               </div>
+              <div v-if="r.installments != null" class="mt-3" data-test="recurring-plan-progress">
+                <div
+                  class="h-1.5 overflow-hidden rounded-full bg-glass-strong"
+                  role="progressbar"
+                  :aria-valuenow="Math.min(r.installments_paid, r.installments)"
+                  aria-valuemin="0"
+                  :aria-valuemax="r.installments"
+                  :aria-label="planText(r) ?? undefined"
+                >
+                  <div
+                    class="h-full rounded-full bg-accent transition-[width] duration-500"
+                    :style="{
+                      width: `${Math.min(100, (r.installments_paid / r.installments) * 100)}%`,
+                    }"
+                  />
+                </div>
+                <p class="mt-1.5 text-xs text-fg-muted tabular-nums">{{ planText(r) }}</p>
+              </div>
               <div class="mt-3 flex items-center justify-end gap-1">
                 <AppButton
                   v-if="r.active"
@@ -267,9 +305,21 @@ const errorMessage = (e: unknown) =>
                   :loading="recordingId === r.id"
                   @click="recordNow(r)"
                 >
-                  {{ t('recurring.recordNow') }}
+                  {{ r.kind === 'expense' ? t('bills.pay') : t('recurring.recordNow') }}
                 </AppButton>
                 <button
+                  v-if="r.active"
+                  type="button"
+                  class="grid size-10 place-items-center rounded-full text-fg-muted transition-colors hover:bg-glass-strong hover:text-fg"
+                  :aria-label="t('recurring.skipAria', { name: r.note })"
+                  :title="t('recurring.skip')"
+                  data-test="recurring-skip"
+                  @click="skipOne(r)"
+                >
+                  <SkipForward :size="16" :stroke-width="1.75" aria-hidden="true" />
+                </button>
+                <button
+                  v-if="!isPaidOff(r)"
                   type="button"
                   class="grid size-10 place-items-center rounded-full text-fg-muted transition-colors hover:bg-glass-strong hover:text-fg"
                   :aria-label="

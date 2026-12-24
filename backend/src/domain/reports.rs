@@ -1,8 +1,11 @@
-use chrono::NaiveDate;
+use chrono::{Duration, NaiveDate};
 use serde::Serialize;
 use sqlx::{FromRow, PgPool};
 
-use super::types::TxKind;
+use super::{
+    period::{self, Period},
+    types::TxKind,
+};
 use crate::{
     error::{AppError, AppResult},
     i18n::Msg,
@@ -39,6 +42,49 @@ pub fn validate_range(from: NaiveDate, to: NaiveDate, max_days: Option<i64>) -> 
         return Err(AppError::Validation(Msg::InvalidDateRange));
     }
     Ok(())
+}
+
+#[derive(Debug, Clone, Copy, Serialize)]
+pub struct PeriodTotals {
+    pub from: NaiveDate,
+    pub to: NaiveDate,
+    pub income: i64,
+    pub expense: i64,
+}
+
+pub const MAX_TREND_PERIODS: u32 = 24;
+
+/// Income and expense of the `periods` monthly periods ending with the one
+/// containing `until`, oldest first.
+pub async fn trend(
+    pool: &PgPool,
+    gid: i64,
+    until: NaiveDate,
+    start_day: u32,
+    periods: u32,
+) -> AppResult<Vec<PeriodTotals>> {
+    if !(1..=MAX_TREND_PERIODS).contains(&periods) {
+        return Err(AppError::Validation(Msg::InvalidDateRange));
+    }
+    let mut ranges = Vec::new();
+    let mut day = until;
+    for _ in 0..periods {
+        let (from, to) = period::range(Period::Month, day, start_day);
+        ranges.push((from, to));
+        day = from - Duration::days(1);
+    }
+    ranges.reverse();
+    let mut out = Vec::with_capacity(ranges.len());
+    for (from, to) in ranges {
+        let t = totals(pool, gid, from, to).await?;
+        out.push(PeriodTotals {
+            from,
+            to,
+            income: t.income,
+            expense: t.expense,
+        });
+    }
+    Ok(out)
 }
 
 pub async fn totals(pool: &PgPool, gid: i64, from: NaiveDate, to: NaiveDate) -> AppResult<Totals> {

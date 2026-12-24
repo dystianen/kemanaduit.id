@@ -375,6 +375,20 @@ export interface Recurring {
   created_by: number
   created_at: string
   last_recorded_on: string | null
+  /** Total payments of an installment plan; null = open-ended. */
+  installments: number | null
+  /** Payments made before the plan was added here. */
+  installments_before: number
+  /** Payments made so far (before + recorded). The plan ends itself when all are made. */
+  installments_paid: number
+}
+
+/** Income and expense of one monthly period. */
+export interface PeriodTotals {
+  from: string
+  to: string
+  income: number
+  expense: number
 }
 
 export interface RecurringInput {
@@ -388,6 +402,8 @@ export interface RecurringInput {
   auto_record: boolean
   remind_before: number
   active: boolean
+  installments: number | null
+  installments_before: number
 }
 
 /** A previewed statement row (see the import flow). */

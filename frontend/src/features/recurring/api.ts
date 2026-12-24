@@ -57,6 +57,16 @@ export function useRecordRecurring(gid: Gid) {
   })
 }
 
+/** Skips the pending occurrence without recording it. */
+export function useSkipRecurring(gid: Gid) {
+  const invalidate = useInvalidate(gid)
+  return useMutation({
+    mutationFn: (id: number) =>
+      api<Recurring>('POST', `/groups/${toValue(gid)}/recurring/${id}/skip`),
+    onSuccess: invalidate,
+  })
+}
+
 /** Same body as an existing item, for quick toggles (pause/resume). */
 export function toInput(r: Recurring, patch: Partial<RecurringInput> = {}): RecurringInput {
   return {
@@ -70,6 +80,8 @@ export function toInput(r: Recurring, patch: Partial<RecurringInput> = {}): Recu
     auto_record: r.auto_record,
     remind_before: r.remind_before,
     active: r.active,
+    installments: r.installments,
+    installments_before: r.installments_before,
     ...patch,
   }
 }

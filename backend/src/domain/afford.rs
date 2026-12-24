@@ -231,7 +231,7 @@ pub async fn assess(
         })
         .fold(0_i64, |acc, d| acc.saturating_add(d.remaining));
 
-    let bills_due = recurring::upcoming_expense(pool, gid, today, period_end).await?;
+    let bills_due = recurring::upcoming_expense(pool, gid, period_end).await?;
 
     let cats = categories::refs(pool, gid).await?;
     let category = match parser::category_in(item, &cats) {

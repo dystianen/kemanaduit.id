@@ -43,6 +43,12 @@ pub struct Recurring {
     pub created_at: DateTime<Utc>,
     /// Date of the last occurrence recorded as a transaction.
     pub last_recorded_on: Option<NaiveDate>,
+    /// Total number of payments of an installment plan (`None` = open-ended).
+    pub installments: Option<i32>,
+    /// Payments made before the plan was added here.
+    pub installments_before: i32,
+    /// Payments made so far: those before tracking plus the recorded ones.
+    pub installments_paid: i32,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -63,6 +69,11 @@ pub struct RecurringInput {
     pub remind_before: i16,
     #[serde(default = "yes")]
     pub active: bool,
+    #[serde(default)]
+    pub installments: Option<i32>,
+    /// Payments already made before the plan was added here.
+    #[serde(default)]
+    pub installments_before: i32,
 }
 
 fn yes() -> bool {
@@ -94,6 +105,9 @@ struct Row {
     created_by: i64,
     created_at: DateTime<Utc>,
     last_recorded_on: Option<NaiveDate>,
+    installments: Option<i32>,
+    installments_before: i32,
+    installments_paid: i32,
 }
 
 const SELECT: &str = "SELECT r.id, r.kind, r.amount, r.note, r.category_id, \
@@ -101,7 +115,9 @@ const SELECT: &str = "SELECT r.id, r.kind, r.amount, r.note, r.category_id, \
      r.wallet_id, w.name AS wallet_name, r.frequency, r.day, r.month, r.next_on, \
      r.auto_record, r.remind_before, r.active, r.created_by, r.created_at, \
      (SELECT max(t.occurred_on) FROM transactions t WHERE t.recurring_id = r.id) \
-       AS last_recorded_on \
+       AS last_recorded_on, r.installments, r.installments_before, \
+     r.installments_before + (SELECT count(*)::int FROM transactions t WHERE t.recurring_id = r.id) \
+       AS installments_paid \
      FROM recurring r \
      LEFT JOIN categories c ON c.id = r.category_id \
      LEFT JOIN wallets w ON w.id = r.wallet_id";
@@ -138,6 +154,9 @@ impl Row {
             created_by: self.created_by,
             created_at: self.created_at,
             last_recorded_on: self.last_recorded_on,
+            installments: self.installments,
+            installments_before: self.installments_before,
+            installments_paid: self.installments_paid,
         })
     }
 }
@@ -220,6 +239,13 @@ fn clean(input: &RecurringInput) -> AppResult<String> {
     if !(0..=7).contains(&input.remind_before) {
         return Err(AppError::Validation(Msg::RecurringRemind));
     }
+    let before_ok = match input.installments {
+        Some(n) => (1..=600).contains(&n) && (0..n).contains(&input.installments_before),
+        None => input.installments_before == 0,
+    };
+    if !before_ok {
+        return Err(AppError::Validation(Msg::RecurringInstallments));
+    }
     Ok(note)
 }
 
@@ -274,8 +300,9 @@ pub async fn create(
     let (day, month) = anchor(input.frequency, input.next_on);
     let id: i64 = sqlx::query_scalar(
         "INSERT INTO recurring (group_id, kind, amount, category_id, wallet_id, note, frequency, \
-         day, month, next_on, auto_record, remind_before, active, created_by) \
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id",
+         day, month, next_on, auto_record, remind_before, active, created_by, installments, \
+         installments_before) \
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING id",
     )
     .bind(gid)
     .bind(input.kind.as_str())
@@ -291,6 +318,8 @@ pub async fn create(
     .bind(input.remind_before)
     .bind(input.active)
     .bind(user_id)
+    .bind(input.installments)
+    .bind(input.installments_before)
     .fetch_one(pool)
     .await?;
     get(pool, gid, id).await
@@ -308,7 +337,7 @@ pub async fn update(
     let res = sqlx::query(
         "UPDATE recurring SET kind = $3, amount = $4, category_id = $5, wallet_id = $6, \
          note = $7, frequency = $8, day = $9, month = $10, next_on = $11, auto_record = $12, \
-         remind_before = $13, active = $14, \
+         remind_before = $13, active = $14, installments = $15, installments_before = $16, \
          reminded_for = CASE WHEN next_on = $11 THEN reminded_for END \
          WHERE group_id = $1 AND id = $2",
     )
@@ -326,11 +355,14 @@ pub async fn update(
     .bind(input.auto_record)
     .bind(input.remind_before)
     .bind(input.active)
+    .bind(input.installments)
+    .bind(input.installments_before)
     .execute(pool)
     .await?;
     if res.rows_affected() == 0 {
         return Err(AppError::NotFound);
     }
+    finish_if_paid_off(pool, id).await?;
     get(pool, gid, id).await
 }
 
@@ -400,8 +432,44 @@ pub async fn record_occurrence(
     Ok(Some(tx))
 }
 
-/// "Record now" from the web: records the pending occurrence (on its due date,
-/// or today when paid early) and moves the schedule on.
+/// Pays the pending occurrence (`r.next_on`): records it as a transaction on
+/// `date`, moves the schedule on, and ends a paid-off installment plan.
+pub async fn settle(
+    pool: &PgPool,
+    crypto: &Crypto,
+    gid: i64,
+    r: &Recurring,
+    date: NaiveDate,
+    user_id: i64,
+) -> AppResult<Option<TxView>> {
+    let tx = record_occurrence(pool, crypto, r, gid, date, user_id).await?;
+    // Only move on from the occurrence that was read (no double advance when
+    // two payments race).
+    sqlx::query("UPDATE recurring SET next_on = $3 WHERE id = $1 AND next_on = $2")
+        .bind(r.id)
+        .bind(r.next_on)
+        .bind(advance(r.frequency, r.day, r.next_on))
+        .execute(pool)
+        .await?;
+    finish_if_paid_off(pool, r.id).await?;
+    Ok(tx)
+}
+
+/// Ends an installment plan once every payment is made.
+async fn finish_if_paid_off(pool: &PgPool, id: i64) -> AppResult<()> {
+    sqlx::query(
+        "UPDATE recurring r SET active = FALSE WHERE r.id = $1 AND r.active \
+         AND r.installments IS NOT NULL AND r.installments_before + \
+         (SELECT count(*) FROM transactions t WHERE t.recurring_id = r.id) >= r.installments",
+    )
+    .bind(id)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+/// "Pay" from the web: records the pending occurrence (on its due date, or
+/// today when paid early) and moves the schedule on.
 pub async fn record_now(
     pool: &PgPool,
     crypto: &Crypto,
@@ -411,10 +479,39 @@ pub async fn record_now(
     today: NaiveDate,
 ) -> AppResult<(Recurring, Option<TxView>)> {
     let r = get(pool, gid, id).await?;
-    let date = r.next_on.min(today);
-    let tx = record_occurrence(pool, crypto, &r, gid, date, user_id).await?;
-    set_next(pool, id, advance(r.frequency, r.day, r.next_on)).await?;
+    if !r.active {
+        return Err(AppError::NotFound);
+    }
+    let tx = settle(pool, crypto, gid, &r, r.next_on.min(today), user_id).await?;
     Ok((get(pool, gid, id).await?, tx))
+}
+
+/// Skips the pending occurrence without recording anything.
+pub async fn skip(pool: &PgPool, gid: i64, id: i64) -> AppResult<Recurring> {
+    let r = get(pool, gid, id).await?;
+    if !r.active {
+        return Err(AppError::NotFound);
+    }
+    sqlx::query("UPDATE recurring SET next_on = $3 WHERE id = $1 AND next_on = $2")
+        .bind(r.id)
+        .bind(r.next_on)
+        .bind(advance(r.frequency, r.day, r.next_on))
+        .execute(pool)
+        .await?;
+    get(pool, gid, id).await
+}
+
+/// Marks the due-date announcement of `date` as sent (once per occurrence).
+pub async fn claim_announcement(pool: &PgPool, id: i64, date: NaiveDate) -> AppResult<bool> {
+    let res = sqlx::query(
+        "UPDATE recurring SET announced_for = $2 \
+         WHERE id = $1 AND announced_for IS DISTINCT FROM $2",
+    )
+    .bind(id)
+    .bind(date)
+    .execute(pool)
+    .await?;
+    Ok(res.rows_affected() == 1)
 }
 
 pub async fn set_next(pool: &PgPool, id: i64, next_on: NaiveDate) -> AppResult<()> {
@@ -453,26 +550,18 @@ pub async fn scheduler_candidates(
     .await?)
 }
 
-/// Upcoming recurring expenses of a group from `from` to `to` (inclusive)
-/// that have not been recorded yet.
-pub async fn upcoming_expense(
-    pool: &PgPool,
-    gid: i64,
-    from: NaiveDate,
-    to: NaiveDate,
-) -> AppResult<i64> {
+/// Recurring expenses of a group still to pay up to `to` (inclusive): unpaid
+/// overdue ones and upcoming ones, capped by the installments left.
+pub async fn upcoming_expense(pool: &PgPool, gid: i64, to: NaiveDate) -> AppResult<i64> {
     let items = list(pool, gid).await?;
     let mut total = 0i64;
     for r in items
         .iter()
         .filter(|r| r.active && r.kind == TxKind::Expense)
     {
-        let start = r.next_on.max(from);
-        let mut n = 0i64;
-        for d in occurrences(r.frequency, r.day, r.next_on, to) {
-            if d >= start {
-                n += 1;
-            }
+        let mut n = occurrences(r.frequency, r.day, r.next_on, to).len() as i64;
+        if let Some(total) = r.installments {
+            n = n.min(i64::from((total - r.installments_paid).max(0)));
         }
         total = total.saturating_add(r.amount.saturating_mul(n));
     }

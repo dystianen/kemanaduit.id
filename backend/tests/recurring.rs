@@ -185,3 +185,152 @@ async fn scheduler_records_announces_and_warns(pool: PgPool) {
     assert!(app.bot.take()[0].text.starts_with("🗑"));
     assert_eq!(count(&pool, "SELECT count(*) FROM recurring").await, 1);
 }
+
+#[sqlx::test(migrations = "./migrations")]
+async fn installments_stay_due_until_paid_and_end_by_themselves(pool: PgPool) {
+    let app = TestApp::new(pool.clone()).await;
+    app.set_now(jakarta(4, 12));
+    app.send_update(tg_text(1, TG, "/start")).await;
+    app.bot.take();
+
+    // 3 payments, the 2nd is next: one left after it.
+    app.send_update(tg_text(2, TG, "/rutin kredivo 500rb tgl 5 3x ke-2"))
+        .await;
+    let sent = app.bot.take();
+    assert!(sent[0].text.contains("cicilan 2/3"), "{}", sent[0].text);
+    let (id, auto, total, paid): (i64, bool, Option<i32>, i32) =
+        sqlx::query_as("SELECT id, auto_record, installments, installments_before FROM recurring")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!((auto, total, paid), (false, Some(3), 1));
+
+    // Due on the 5th: announced once, and still due days later.
+    let st = &app.state;
+    assert_eq!(
+        recurring::tick(st, jakarta(5, 8)).await.unwrap().announced,
+        1
+    );
+    assert_eq!(
+        recurring::tick(st, jakarta(8, 8)).await.unwrap().announced,
+        0
+    );
+    let next: chrono::NaiveDate = sqlx::query_scalar("SELECT next_on FROM recurring WHERE id = $1")
+        .bind(id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(next.to_string(), "2026-12-05");
+
+    // Paid late on the web: recorded on its due date, next month comes up.
+    app.set_now(jakarta(8, 12));
+    let (user, cookie) = app.login(TG, "Ani").await;
+    let base = format!("/api/groups/{}/recurring", user.active_group_id);
+    let (status, rec) = app
+        .request(
+            Method::POST,
+            &format!("{base}/{id}/record"),
+            None,
+            Some(&cookie),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED, "{rec}");
+    assert_eq!(rec["transaction"]["occurred_on"], "2026-12-05");
+    assert_eq!(rec["recurring"]["next_on"], "2027-01-05");
+    assert_eq!(rec["recurring"]["installments_paid"], 2);
+    assert_eq!(rec["recurring"]["active"], true);
+
+    // Skipping records nothing.
+    let (status, skipped) = app
+        .request(
+            Method::POST,
+            &format!("{base}/{id}/skip"),
+            None,
+            Some(&cookie),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{skipped}");
+    assert_eq!(skipped["next_on"], "2027-02-05");
+    assert_eq!(skipped["installments_paid"], 2);
+
+    // The last payment ends the plan.
+    let (_, rec) = app
+        .request(
+            Method::POST,
+            &format!("{base}/{id}/record"),
+            None,
+            Some(&cookie),
+        )
+        .await;
+    assert_eq!(rec["recurring"]["installments_paid"], 3);
+    assert_eq!(rec["recurring"]["active"], false);
+    let (status, _) = app
+        .request(
+            Method::POST,
+            &format!("{base}/{id}/record"),
+            None,
+            Some(&cookie),
+        )
+        .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+
+    // Paid before >= total is rejected.
+    let (status, _) = app
+        .request(
+            Method::POST,
+            &base,
+            Some(json!({"kind": "expense", "amount": 1000, "note": "x",
+                        "frequency": "monthly", "next_on": "2026-12-31",
+                        "installments": 2, "installments_before": 2})),
+            Some(&cookie),
+        )
+        .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn trend_by_period(pool: PgPool) {
+    let app = TestApp::new(pool.clone()).await;
+    app.set_now(jakarta(20, 12));
+    let (user, cookie) = app.login(TG, "Ani").await;
+    let gid = user.active_group_id;
+    for (date, kind, amount) in [
+        ("2026-12-02", "expense", 10000),
+        ("2026-11-15", "income", 50000),
+        ("2026-07-01", "expense", 999),
+    ] {
+        let (status, body) = app
+            .request(
+                Method::POST,
+                &format!("/api/groups/{gid}/transactions"),
+                Some(json!({"kind": kind, "amount": amount, "note": "x", "occurred_on": date})),
+                Some(&cookie),
+            )
+            .await;
+        assert_eq!(status, StatusCode::CREATED, "{body}");
+    }
+    let (status, t) = app
+        .request(
+            Method::GET,
+            &format!("/api/groups/{gid}/reports/trend?to=2026-12-20&periods=3"),
+            None,
+            Some(&cookie),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{t}");
+    let t = t.as_array().unwrap();
+    assert_eq!(t.len(), 3);
+    assert_eq!(t[0]["from"], "2026-10-01");
+    assert_eq!(t[1]["income"], 50000);
+    assert_eq!(t[2]["to"], "2026-12-31");
+    assert_eq!(t[2]["expense"], 10000);
+    let (status, _) = app
+        .request(
+            Method::GET,
+            &format!("/api/groups/{gid}/reports/trend?to=2026-12-20&periods=99"),
+            None,
+            Some(&cookie),
+        )
+        .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+}

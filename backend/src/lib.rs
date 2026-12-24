@@ -4,6 +4,7 @@ pub mod error;
 pub mod parser;
 pub mod state;
 pub mod telegram;
+pub mod util;
 
 use axum::{routing::get, Router};
 

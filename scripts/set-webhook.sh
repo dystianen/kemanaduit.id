@@ -7,16 +7,47 @@ if [ ! -f .env ]; then
   echo ".env tidak ditemukan" >&2
   exit 1
 fi
-set -a
-. ./.env
-set +a
+
+# Baca hanya key yang dibutuhkan (.env tidak dieksekusi sebagai shell).
+read_env() {
+  local key=$1 line val=""
+  while IFS= read -r line || [ -n "$line" ]; do
+    line=${line%$'\r'}
+    case $line in
+      "$key="*) val=${line#"$key="} ;;
+    esac
+  done < .env
+  if [ "${#val}" -ge 2 ]; then
+    case $val in
+      \"*\") val=${val:1:${#val}-2} ;;
+      \'*\') val=${val:1:${#val}-2} ;;
+    esac
+  fi
+  printf '%s' "$val"
+}
+
+TELEGRAM_BOT_TOKEN=$(read_env TELEGRAM_BOT_TOKEN)
+PUBLIC_URL=$(read_env PUBLIC_URL)
+TELEGRAM_WEBHOOK_SECRET=$(read_env TELEGRAM_WEBHOOK_SECRET)
 
 : "${TELEGRAM_BOT_TOKEN:?TELEGRAM_BOT_TOKEN belum diisi di .env}"
 : "${PUBLIC_URL:?PUBLIC_URL belum diisi di .env}"
 : "${TELEGRAM_WEBHOOK_SECRET:?TELEGRAM_WEBHOOK_SECRET belum diisi di .env}"
 
-curl -sS "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/setWebhook" \
-  --data-urlencode "url=${PUBLIC_URL%/}/telegram/webhook" \
-  --data-urlencode "secret_token=${TELEGRAM_WEBHOOK_SECRET}" \
-  --data-urlencode 'allowed_updates=["message","callback_query"]'
-echo
+# URL (berisi token) dikirim lewat stdin supaya tidak muncul di argv.
+set +e
+response=$(printf 'url = "https://api.telegram.org/bot%s/setWebhook"\n' "$TELEGRAM_BOT_TOKEN" |
+  curl -sS --fail-with-body --config - \
+    --data-urlencode "url=${PUBLIC_URL%/}/telegram/webhook" \
+    --data-urlencode "secret_token=${TELEGRAM_WEBHOOK_SECRET}" \
+    --data-urlencode 'allowed_updates=["message","callback_query"]' 2>&1)
+status=$?
+set -e
+
+if [ "$status" -ne 0 ] || ! printf '%s' "$response" | grep -q '"ok":[[:space:]]*true'; then
+  echo "setWebhook gagal:" >&2
+  # Pastikan token tidak ikut tercetak.
+  printf '%s\n' "${response//$TELEGRAM_BOT_TOKEN/***}" >&2
+  exit 1
+fi
+printf '%s\n' "$response"

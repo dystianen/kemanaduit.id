@@ -39,15 +39,21 @@ cd frontend && npm install && npm run dev      # http://localhost:5173
    - `DOMAIN=contoh.com`, `PUBLIC_URL=https://contoh.com`
    - `COOKIE_SECURE=true`, `DEV_LOGIN=false`, `TELEGRAM_MODE=webhook`
    - `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`
-   - `TELEGRAM_WEBHOOK_SECRET` acak: `openssl rand -hex 32`
-   - `POSTGRES_PASSWORD` acak (compose menyusun `DATABASE_URL` otomatis)
-3. Jalankan:
+   - `TELEGRAM_WEBHOOK_SECRET` acak: `openssl rand -hex 24`
+   - `POSTGRES_PASSWORD` acak, juga `openssl rand -hex 24` (aman untuk URL; compose menyusun `DATABASE_URL` otomatis)
+3. Podman rootless tidak boleh membuka port di bawah 1024 secara default. Izinkan port 80/443 (sekali saja):
+   ```sh
+   sudo sysctl -w net.ipv4.ip_unprivileged_port_start=80
+   echo 'net.ipv4.ip_unprivileged_port_start=80' | sudo tee /etc/sysctl.d/99-unprivileged-ports.conf
+   ```
+   Alternatifnya, jalankan Podman sebagai root (`sudo podman compose ...`).
+4. Jalankan:
    ```sh
    podman compose up -d --build
    curl https://contoh.com/healthz     # ok
    ```
-4. Daftarkan webhook Telegram: `./scripts/set-webhook.sh`
-5. Di @BotFather jalankan `/setdomain` ke bot Anda dan isi domain produksi, agar Login Widget di halaman login berfungsi.
+5. Daftarkan webhook Telegram: `./scripts/set-webhook.sh`
+6. Di @BotFather jalankan `/setdomain` ke bot Anda dan isi domain produksi, agar Login Widget di halaman login berfungsi.
 
 ### Hidup kembali setelah reboot
 

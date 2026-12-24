@@ -243,7 +243,7 @@ Try a closer, brighter photo with the TOTAL visible. Or type it: groceries 48k",
     }
 }
 
-const HELP_ID: &str = "✦ Kemanaduit, asisten pencatat keuanganmu\n\
+const HELP_ID: &str = "✦ kemanaduit.id, asisten pencatat keuanganmu\n\
 \n\
 Cara mencatat\n\
 Kirim nama dan nominalnya, contohnya:\n\
@@ -279,7 +279,7 @@ Lainnya\n\
 /bahasa: ganti bahasa (Indonesia / English)\n\
 /dashboard: buka dashboard";
 
-const HELP_EN: &str = "✦ Kemanaduit, your money-tracking assistant\n\
+const HELP_EN: &str = "✦ kemanaduit.id, your money-tracking assistant\n\
 \n\
 How to record\n\
 Send a name and an amount, for example:\n\

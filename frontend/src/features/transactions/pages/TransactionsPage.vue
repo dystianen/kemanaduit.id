@@ -247,7 +247,8 @@ const errorMessage = (e: unknown) =>
     </div>
 
     <GlassCard padding="sm" class="flex flex-col gap-4">
-      <div class="flex items-end gap-3">
+      <!-- Mobile: search gets the full width; filter, import and export sit on their own row. -->
+      <div class="flex flex-col gap-3 md:flex-row md:items-end">
         <div class="min-w-0 flex-1">
           <AppInput
             v-model="search"
@@ -267,27 +268,7 @@ const errorMessage = (e: unknown) =>
             </template>
           </AppInput>
         </div>
-        <div class="flex gap-2 md:hidden">
-          <button
-            type="button"
-            class="glass grid size-12 shrink-0 place-items-center rounded-full text-fg transition-colors hover:border-fg/20 hover:bg-glass-strong"
-            aria-haspopup="dialog"
-            :aria-label="t('import.open')"
-            :title="t('import.open')"
-            @click="importOpen = true"
-          >
-            <FileUp :size="18" :stroke-width="1.75" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            class="glass grid size-12 shrink-0 place-items-center rounded-full text-fg transition-colors hover:border-fg/20 hover:bg-glass-strong"
-            aria-haspopup="dialog"
-            :aria-label="t('transactions.export')"
-            :title="t('transactions.export')"
-            @click="exportOpen = true"
-          >
-            <FileSpreadsheet :size="18" :stroke-width="1.75" aria-hidden="true" />
-          </button>
+        <div class="flex items-center justify-between gap-2 md:hidden">
           <AppButton
             variant="ghost"
             aria-haspopup="dialog"
@@ -308,6 +289,28 @@ const errorMessage = (e: unknown) =>
               {{ filterCount }}
             </span>
           </AppButton>
+          <div class="flex gap-2">
+            <button
+              type="button"
+              class="glass grid size-12 shrink-0 place-items-center rounded-full text-fg transition-colors hover:border-fg/20 hover:bg-glass-strong"
+              aria-haspopup="dialog"
+              :aria-label="t('import.open')"
+              :title="t('import.open')"
+              @click="importOpen = true"
+            >
+              <FileUp :size="18" :stroke-width="1.75" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              class="glass grid size-12 shrink-0 place-items-center rounded-full text-fg transition-colors hover:border-fg/20 hover:bg-glass-strong"
+              aria-haspopup="dialog"
+              :aria-label="t('transactions.export')"
+              :title="t('transactions.export')"
+              @click="exportOpen = true"
+            >
+              <FileSpreadsheet :size="18" :stroke-width="1.75" aria-hidden="true" />
+            </button>
+          </div>
         </div>
       </div>
 

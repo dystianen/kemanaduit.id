@@ -534,7 +534,7 @@ mod tests {
                 .find(|&i| r.get((i, 0)) == Some(&Data::String(label.into())))
                 .unwrap_or_else(|| panic!("missing {label}"))
         };
-        assert_eq!(s(r.get((0, 0)).unwrap()), "Ringkasan Kemanaduit");
+        assert_eq!(s(r.get((0, 0)).unwrap()), "Ringkasan kemanaduit.id");
         assert_eq!(
             s(r.get((find("Periode"), 1)).unwrap()),
             "1 Desember 2026 – 31 Desember 2026"
@@ -616,7 +616,7 @@ mod tests {
                 .find(|&i| r.get((i, 0)) == Some(&Data::String(label.into())))
                 .unwrap_or_else(|| panic!("missing {label}"))
         };
-        assert_eq!(s(r.get((0, 0)).unwrap()), "Kemanaduit Summary");
+        assert_eq!(s(r.get((0, 0)).unwrap()), "kemanaduit.id Summary");
         assert_eq!(
             s(r.get((find("Period"), 1)).unwrap()),
             "1 December 2026 – 31 December 2026"

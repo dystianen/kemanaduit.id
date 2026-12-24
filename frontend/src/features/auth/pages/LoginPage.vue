@@ -65,7 +65,8 @@ function done() {
 
     <GlassCard padding="lg" class="flex flex-col items-center text-center">
       <AppLogo :size="56" />
-      <h1 class="mt-6 text-[28px] leading-tight text-fg">{{ t('auth.title') }}</h1>
+      <p class="mt-3 text-sm font-semibold tracking-wide text-fg-subtle">kemanaduit.id</p>
+      <h1 class="mt-4 text-[28px] leading-tight text-fg">{{ t('auth.title') }}</h1>
       <p class="mt-2 max-w-xs text-[15px] leading-relaxed text-fg-muted">
         {{ t('auth.tagline') }}
       </p>

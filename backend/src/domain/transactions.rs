@@ -1,0 +1,445 @@
+use chrono::{DateTime, NaiveDate, Utc};
+use serde::{Deserialize, Deserializer, Serialize};
+use sqlx::{FromRow, PgPool, Postgres, QueryBuilder};
+
+use super::{
+    categories,
+    types::{Source, TxKind},
+    wallets,
+};
+use crate::{
+    error::{AppError, AppResult},
+    util::new_short_id,
+};
+
+const DEFAULT_LIMIT: i64 = 50;
+const MAX_LIMIT: i64 = 200;
+const SHORT_ID_ATTEMPTS: usize = 5;
+const NOTE_MAX_CHARS: usize = 200;
+
+#[derive(Debug, Clone, Serialize)]
+pub struct CategoryBrief {
+    pub id: i64,
+    pub name: String,
+    pub icon: String,
+    pub color: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct WalletBrief {
+    pub id: i64,
+    pub name: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct UserBrief {
+    pub id: i64,
+    pub display_name: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct TxView {
+    pub id: i64,
+    pub short_id: String,
+    pub kind: TxKind,
+    pub amount: i64,
+    pub note: String,
+    pub occurred_on: NaiveDate,
+    pub source: Source,
+    pub category: Option<CategoryBrief>,
+    pub wallet: WalletBrief,
+    pub created_by: UserBrief,
+    pub created_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone)]
+pub struct NewTx {
+    pub kind: TxKind,
+    pub amount: i64,
+    pub category_id: Option<i64>,
+    pub wallet_id: Option<i64>,
+    pub note: String,
+    pub occurred_on: NaiveDate,
+    pub source: Source,
+    pub raw_text: Option<String>,
+    pub created_by: i64,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct TxFilter {
+    pub kind: Option<TxKind>,
+    pub category_id: Option<i64>,
+    pub wallet_id: Option<i64>,
+    pub created_by: Option<i64>,
+    pub from: Option<NaiveDate>,
+    pub to: Option<NaiveDate>,
+    pub q: Option<String>,
+    pub cursor: Option<String>,
+    pub limit: Option<i64>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct TxPage {
+    pub items: Vec<TxView>,
+    pub next_cursor: Option<String>,
+}
+
+/// `category_id`: absent = unchanged, `null` = clear, number = set.
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct TxPatch {
+    pub kind: Option<TxKind>,
+    pub amount: Option<i64>,
+    #[serde(default, deserialize_with = "double_option")]
+    pub category_id: Option<Option<i64>>,
+    pub wallet_id: Option<i64>,
+    pub note: Option<String>,
+    pub occurred_on: Option<NaiveDate>,
+}
+
+fn double_option<'de, D, T>(d: D) -> Result<Option<Option<T>>, D::Error>
+where
+    D: Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    Option::<T>::deserialize(d).map(Some)
+}
+
+#[derive(FromRow)]
+struct TxRow {
+    id: i64,
+    short_id: String,
+    kind: String,
+    amount: i64,
+    note: String,
+    occurred_on: NaiveDate,
+    source: String,
+    created_at: DateTime<Utc>,
+    cat_id: Option<i64>,
+    cat_name: Option<String>,
+    cat_icon: Option<String>,
+    cat_color: Option<String>,
+    wallet_id: i64,
+    wallet_name: String,
+    user_id: i64,
+    user_name: String,
+}
+
+impl TxRow {
+    fn into_view(self) -> AppResult<TxView> {
+        let internal =
+            |e: crate::domain::types::ParseEnumError| AppError::Internal(anyhow::anyhow!(e));
+        let category = match (self.cat_id, self.cat_name, self.cat_icon, self.cat_color) {
+            (Some(id), Some(name), Some(icon), Some(color)) => Some(CategoryBrief {
+                id,
+                name,
+                icon,
+                color,
+            }),
+            _ => None,
+        };
+        Ok(TxView {
+            id: self.id,
+            short_id: self.short_id,
+            kind: self.kind.parse().map_err(internal)?,
+            amount: self.amount,
+            note: self.note,
+            occurred_on: self.occurred_on,
+            source: self.source.parse().map_err(internal)?,
+            category,
+            wallet: WalletBrief {
+                id: self.wallet_id,
+                name: self.wallet_name,
+            },
+            created_by: UserBrief {
+                id: self.user_id,
+                display_name: self.user_name,
+            },
+            created_at: self.created_at,
+        })
+    }
+}
+
+/// One query joins everything the view needs (no N+1).
+const SELECT: &str = "SELECT t.id, t.short_id, t.kind, t.amount, t.note, t.occurred_on, \
+     t.source, t.created_at, c.id AS cat_id, c.name AS cat_name, c.icon AS cat_icon, \
+     c.color AS cat_color, w.id AS wallet_id, w.name AS wallet_name, \
+     u.id AS user_id, u.display_name AS user_name \
+     FROM transactions t \
+     LEFT JOIN categories c ON c.id = t.category_id \
+     JOIN wallets w ON w.id = t.wallet_id \
+     JOIN users u ON u.id = t.created_by";
+
+fn validate_amount(amount: i64) -> AppResult<()> {
+    if amount <= 0 {
+        return Err(AppError::Validation("Jumlah harus lebih dari 0.".into()));
+    }
+    Ok(())
+}
+
+fn clean_note(note: &str) -> AppResult<String> {
+    let note = note.trim();
+    if note.chars().count() > NOTE_MAX_CHARS {
+        return Err(AppError::Validation(
+            "Catatan maksimal 200 karakter.".into(),
+        ));
+    }
+    Ok(note.to_string())
+}
+
+/// The category must exist in the group and match `kind`.
+async fn check_category(pool: &PgPool, gid: i64, id: i64, kind: TxKind) -> AppResult<()> {
+    match categories::get(pool, gid, id).await {
+        Ok(c) if c.kind == kind => Ok(()),
+        Ok(_) | Err(AppError::NotFound) => {
+            Err(AppError::Validation("Kategori tidak valid.".into()))
+        }
+        Err(e) => Err(e),
+    }
+}
+
+async fn check_wallet(pool: &PgPool, gid: i64, id: i64) -> AppResult<()> {
+    match wallets::get(pool, gid, id).await {
+        Ok(_) => Ok(()),
+        Err(AppError::NotFound) => Err(AppError::Validation("Kantong tidak valid.".into())),
+        Err(e) => Err(e),
+    }
+}
+
+fn is_short_id_collision(e: &sqlx::Error) -> bool {
+    matches!(e, sqlx::Error::Database(db)
+        if db.code().as_deref() == Some("23505")
+            && db.constraint() == Some("transactions_group_id_short_id_key"))
+}
+
+pub async fn create(pool: &PgPool, gid: i64, new: NewTx) -> AppResult<TxView> {
+    validate_amount(new.amount)?;
+    let note = clean_note(&new.note)?;
+    if let Some(cid) = new.category_id {
+        check_category(pool, gid, cid, new.kind).await?;
+    }
+    let wallet_id = match new.wallet_id {
+        Some(id) => {
+            check_wallet(pool, gid, id).await?;
+            id
+        }
+        None => wallets::default_id(pool, gid).await?,
+    };
+    for _ in 0..SHORT_ID_ATTEMPTS {
+        let res: Result<i64, sqlx::Error> = sqlx::query_scalar(
+            "INSERT INTO transactions (short_id, group_id, kind, amount, category_id, wallet_id, \
+             note, occurred_on, source, raw_text, created_by) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id",
+        )
+        .bind(new_short_id())
+        .bind(gid)
+        .bind(new.kind.as_str())
+        .bind(new.amount)
+        .bind(new.category_id)
+        .bind(wallet_id)
+        .bind(&note)
+        .bind(new.occurred_on)
+        .bind(new.source.as_str())
+        .bind(&new.raw_text)
+        .bind(new.created_by)
+        .fetch_one(pool)
+        .await;
+        match res {
+            Ok(id) => return get(pool, gid, id).await,
+            Err(e) if is_short_id_collision(&e) => continue,
+            Err(e) => return Err(e.into()),
+        }
+    }
+    Err(AppError::Internal(anyhow::anyhow!(
+        "could not generate a unique short_id"
+    )))
+}
+
+pub async fn get(pool: &PgPool, gid: i64, id: i64) -> AppResult<TxView> {
+    let row: TxRow = sqlx::query_as(&format!("{SELECT} WHERE t.group_id = $1 AND t.id = $2"))
+        .bind(gid)
+        .bind(id)
+        .fetch_one(pool)
+        .await?;
+    row.into_view()
+}
+
+pub async fn get_by_short_id(pool: &PgPool, gid: i64, short_id: &str) -> AppResult<Option<TxView>> {
+    let row: Option<TxRow> = sqlx::query_as(&format!(
+        "{SELECT} WHERE t.group_id = $1 AND t.short_id = lower($2)"
+    ))
+    .bind(gid)
+    .bind(short_id)
+    .fetch_optional(pool)
+    .await?;
+    row.map(TxRow::into_view).transpose()
+}
+
+pub async fn latest_by_user(pool: &PgPool, gid: i64, user_id: i64) -> AppResult<Option<TxView>> {
+    let row: Option<TxRow> = sqlx::query_as(&format!(
+        "{SELECT} WHERE t.group_id = $1 AND t.created_by = $2 \
+         ORDER BY t.created_at DESC, t.id DESC LIMIT 1"
+    ))
+    .bind(gid)
+    .bind(user_id)
+    .fetch_optional(pool)
+    .await?;
+    row.map(TxRow::into_view).transpose()
+}
+
+fn invalid_cursor() -> AppError {
+    AppError::Validation("Cursor tidak valid.".into())
+}
+
+fn parse_cursor(s: &str) -> AppResult<(NaiveDate, i64)> {
+    let (date, id) = s.split_once('_').ok_or_else(invalid_cursor)?;
+    Ok((
+        date.parse().map_err(|_| invalid_cursor())?,
+        id.parse().map_err(|_| invalid_cursor())?,
+    ))
+}
+
+fn escape_like(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for c in s.chars() {
+        if matches!(c, '\\' | '%' | '_') {
+            out.push('\\');
+        }
+        out.push(c);
+    }
+    out
+}
+
+pub async fn list(pool: &PgPool, gid: i64, f: &TxFilter) -> AppResult<TxPage> {
+    let limit = f.limit.unwrap_or(DEFAULT_LIMIT).clamp(1, MAX_LIMIT);
+    let cursor = f.cursor.as_deref().map(parse_cursor).transpose()?;
+
+    let mut qb: QueryBuilder<Postgres> = QueryBuilder::new(SELECT);
+    qb.push(" WHERE t.group_id = ").push_bind(gid);
+    if let Some(k) = f.kind {
+        qb.push(" AND t.kind = ").push_bind(k.as_str());
+    }
+    if let Some(v) = f.category_id {
+        qb.push(" AND t.category_id = ").push_bind(v);
+    }
+    if let Some(v) = f.wallet_id {
+        qb.push(" AND t.wallet_id = ").push_bind(v);
+    }
+    if let Some(v) = f.created_by {
+        qb.push(" AND t.created_by = ").push_bind(v);
+    }
+    if let Some(v) = f.from {
+        qb.push(" AND t.occurred_on >= ").push_bind(v);
+    }
+    if let Some(v) = f.to {
+        qb.push(" AND t.occurred_on <= ").push_bind(v);
+    }
+    if let Some(q) = f.q.as_deref().map(str::trim).filter(|q| !q.is_empty()) {
+        let pat = format!("%{}%", escape_like(q));
+        qb.push(" AND (t.note ILIKE ")
+            .push_bind(pat.clone())
+            .push(" OR c.name ILIKE ")
+            .push_bind(pat)
+            .push(")");
+    }
+    if let Some((date, id)) = cursor {
+        qb.push(" AND (t.occurred_on, t.id) < (")
+            .push_bind(date)
+            .push(", ")
+            .push_bind(id)
+            .push(")");
+    }
+    qb.push(" ORDER BY t.occurred_on DESC, t.id DESC LIMIT ")
+        .push_bind(limit + 1);
+
+    let rows: Vec<TxRow> = qb.build_query_as().fetch_all(pool).await?;
+    let mut items = rows
+        .into_iter()
+        .map(TxRow::into_view)
+        .collect::<AppResult<Vec<_>>>()?;
+    let next_cursor = if items.len() as i64 > limit {
+        items.truncate(limit as usize);
+        items.last().map(|t| format!("{}_{}", t.occurred_on, t.id))
+    } else {
+        None
+    };
+    Ok(TxPage { items, next_cursor })
+}
+
+pub async fn update(
+    pool: &PgPool,
+    gid: i64,
+    id: i64,
+    patch: TxPatch,
+    actor_id: i64,
+) -> AppResult<TxView> {
+    if let Some(a) = patch.amount {
+        validate_amount(a)?;
+    }
+    let note = patch.note.as_deref().map(clean_note).transpose()?;
+
+    let mut tx = pool.begin().await?;
+    let (cur_kind, cur_cat): (String, Option<i64>) = sqlx::query_as(
+        "SELECT kind, category_id FROM transactions WHERE group_id = $1 AND id = $2 FOR UPDATE",
+    )
+    .bind(gid)
+    .bind(id)
+    .fetch_one(&mut *tx)
+    .await?;
+    let cur_kind: TxKind = cur_kind
+        .parse()
+        .map_err(|e| AppError::Internal(anyhow::anyhow!("{e}")))?;
+    let kind = patch.kind.unwrap_or(cur_kind);
+
+    let category_id = match patch.category_id {
+        Some(Some(cid)) => {
+            check_category(pool, gid, cid, kind).await?;
+            Some(cid)
+        }
+        Some(None) => None,
+        // Untouched category survives unless the kind changed and no longer matches.
+        None => match cur_cat {
+            Some(cid) if kind != cur_kind => match categories::get(pool, gid, cid).await {
+                Ok(c) if c.kind == kind => Some(cid),
+                Ok(_) | Err(AppError::NotFound) => None,
+                Err(e) => return Err(e),
+            },
+            other => other,
+        },
+    };
+    if let Some(w) = patch.wallet_id {
+        check_wallet(pool, gid, w).await?;
+    }
+
+    sqlx::query(
+        "UPDATE transactions SET kind = $3, category_id = $4, \
+         amount = COALESCE($5, amount), wallet_id = COALESCE($6, wallet_id), \
+         note = COALESCE($7, note), occurred_on = COALESCE($8, occurred_on), \
+         updated_by = $9, updated_at = now() \
+         WHERE group_id = $1 AND id = $2",
+    )
+    .bind(gid)
+    .bind(id)
+    .bind(kind.as_str())
+    .bind(category_id)
+    .bind(patch.amount)
+    .bind(patch.wallet_id)
+    .bind(note)
+    .bind(patch.occurred_on)
+    .bind(actor_id)
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    get(pool, gid, id).await
+}
+
+pub async fn delete(pool: &PgPool, gid: i64, id: i64) -> AppResult<()> {
+    let res = sqlx::query("DELETE FROM transactions WHERE group_id = $1 AND id = $2")
+        .bind(gid)
+        .bind(id)
+        .execute(pool)
+        .await?;
+    if res.rows_affected() == 0 {
+        return Err(AppError::NotFound);
+    }
+    Ok(())
+}

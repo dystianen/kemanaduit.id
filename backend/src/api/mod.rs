@@ -6,6 +6,7 @@ pub mod auth;
 pub mod categories;
 pub mod extract;
 pub mod me;
+pub mod transactions;
 pub mod wallets;
 
 /// `/auth/dev-login` is only registered when `dev_login` is true, so a disabled
@@ -33,6 +34,16 @@ pub fn router(dev_login: bool) -> Router<AppState> {
         .route(
             "/groups/{gid}/categories/{id}",
             patch(categories::update).delete(categories::delete),
+        )
+        .route(
+            "/groups/{gid}/transactions",
+            get(transactions::list).post(transactions::create),
+        )
+        .route(
+            "/groups/{gid}/transactions/{id}",
+            get(transactions::get)
+                .patch(transactions::update)
+                .delete(transactions::delete),
         );
     let router = if dev_login {
         router.route("/auth/dev-login", post(auth::dev_login))

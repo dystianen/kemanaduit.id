@@ -1,0 +1,18 @@
+pub mod config;
+pub mod error;
+pub mod state;
+pub mod telegram;
+
+use axum::{routing::get, Router};
+
+use crate::state::AppState;
+
+pub fn build_app(state: AppState) -> Router {
+    Router::new()
+        .route("/healthz", get(healthz))
+        .with_state(state)
+}
+
+async fn healthz() -> &'static str {
+    "ok"
+}

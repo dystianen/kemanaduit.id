@@ -45,7 +45,12 @@
     "loadFailed": "Tidak dapat memuat data",
     "serverUnreachable": "Server tidak dapat dihubungi.",
     "refreshing": "Memperbarui data",
-    "pullRefreshing": "Memuat ulang data…"
+    "pullRefreshing": "Memuat ulang data…",
+    "short": {
+      "overview": "Overview",
+      "transactions": "Transaksi",
+      "summary": "Summary"
+    }
   },
   "auth": {
     "title": "Masuk ke Northstar",
@@ -114,7 +119,7 @@
     "export": "Ekspor Excel",
     "add": "Tambah Transaksi",
     "edit": "Ubah Transaksi",
-    "searchPlaceholder": "Cari catatan…",
+    "searchPlaceholder": "Cari…",
     "searchAria": "Cari transaksi",
     "filter": "Filter",
     "filterActiveAria": "Filter, {n} aktif",

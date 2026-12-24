@@ -45,7 +45,12 @@
     "loadFailed": "Couldn't load your data",
     "serverUnreachable": "Can't reach the server.",
     "refreshing": "Refreshing data",
-    "pullRefreshing": "Refreshing data…"
+    "pullRefreshing": "Refreshing data…",
+    "short": {
+      "overview": "Overview",
+      "transactions": "History",
+      "summary": "Summary"
+    }
   },
   "auth": {
     "title": "Log in to Northstar",
@@ -114,7 +119,7 @@
     "export": "Export to Excel",
     "add": "Add transaction",
     "edit": "Edit transaction",
-    "searchPlaceholder": "Search notes…",
+    "searchPlaceholder": "Search…",
     "searchAria": "Search transactions",
     "filter": "Filter",
     "filterActiveAria": "Filter, {n} active",

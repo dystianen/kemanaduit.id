@@ -130,7 +130,7 @@ function logout() {
         :class="['tab', route.name === item.name ? 'text-on-accent' : 'text-fg-muted']"
       >
         <component :is="item.icon" :size="20" :stroke-width="1.75" />
-        <span>{{ t(item.labelKey) }}</span>
+        <span>{{ t(item.shortKey ?? item.labelKey) }}</span>
       </RouterLink>
 
       <!-- Label under the raised add button; the icon slot is covered by the button. -->
@@ -147,7 +147,7 @@ function logout() {
         :class="['tab', route.name === item.name ? 'text-on-accent' : 'text-fg-muted']"
       >
         <component :is="item.icon" :size="20" :stroke-width="1.75" />
-        <span>{{ t(item.labelKey) }}</span>
+        <span>{{ t(item.shortKey ?? item.labelKey) }}</span>
       </RouterLink>
 
       <button
@@ -239,7 +239,7 @@ function logout() {
 }
 
 .tab {
-  @apply relative z-[1] flex h-full min-h-11 flex-col items-center justify-center gap-1 rounded-[18px] text-[11px] font-medium transition-colors;
+  @apply relative z-[1] flex h-full min-h-11 flex-col items-center justify-center gap-1 rounded-[18px] text-[11px] [&>span:last-child]:max-w-full [&>span:last-child]:truncate [&>span:last-child]:px-1 font-medium transition-colors;
 }
 
 /* One white pill that slides between the five grid cells (spring); the active tab turns dark. */

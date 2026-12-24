@@ -13,16 +13,23 @@ export interface NavItem {
   name: string
   /** i18n key of the label. */
   labelKey: string
+  /** Shorter label for the mobile bottom bar, where cells are narrow. */
+  shortKey?: string
   icon: Component
 }
 
 /** Main dashboard sections, in rail order. `name` is the route name. */
 export const mainNav: NavItem[] = [
-  { name: 'overview', labelKey: 'nav.overview', icon: LayoutGrid },
-  { name: 'transactions', labelKey: 'nav.transactions', icon: ArrowLeftRight },
+  { name: 'overview', labelKey: 'nav.overview', shortKey: 'nav.short.overview', icon: LayoutGrid },
+  {
+    name: 'transactions',
+    labelKey: 'nav.transactions',
+    shortKey: 'nav.short.transactions',
+    icon: ArrowLeftRight,
+  },
   { name: 'wallets', labelKey: 'nav.wallets', icon: WalletCards },
   { name: 'categories', labelKey: 'nav.categories', icon: Tags },
-  { name: 'summary', labelKey: 'nav.summary', icon: ChartPie },
+  { name: 'summary', labelKey: 'nav.summary', shortKey: 'nav.short.summary', icon: ChartPie },
   { name: 'groups', labelKey: 'nav.groups', icon: Users },
 ]
 

@@ -68,7 +68,7 @@ const SELECT: &str = "SELECT w.id, w.group_id, w.name, w.kind, w.initial_balance
      w.is_default, w.initial_balance + COALESCE(t.net, 0)::BIGINT AS balance \
      FROM wallets w LEFT JOIN ( \
        SELECT wallet_id, SUM(CASE kind WHEN 'income' THEN amount ELSE -amount END) AS net \
-       FROM transactions GROUP BY wallet_id \
+       FROM transactions WHERE group_id = $1 GROUP BY wallet_id \
      ) t ON t.wallet_id = w.id";
 
 struct Clean {
@@ -93,8 +93,16 @@ fn clean(input: &WalletInput) -> AppResult<Clean> {
 
 fn map_unique(e: sqlx::Error) -> AppError {
     if let sqlx::Error::Database(db) = &e {
-        if db.code().as_deref() == Some("23505") && db.constraint() == Some("wallets_name_uq") {
-            return AppError::Validation("Nama kantong sudah dipakai.".into());
+        if db.code().as_deref() == Some("23505") {
+            match db.constraint() {
+                Some("wallets_name_uq") => {
+                    return AppError::Validation("Nama kantong sudah dipakai.".into())
+                }
+                Some("wallets_default_uq") => {
+                    return AppError::Validation("Kantong utama sedang diubah, coba lagi.".into())
+                }
+                _ => {}
+            }
         }
     }
     e.into()

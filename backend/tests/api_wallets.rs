@@ -253,3 +253,97 @@ async fn wallet_of_other_group_404(pool: PgPool) {
         .await;
     assert_eq!(status, StatusCode::NOT_FOUND);
 }
+
+#[sqlx::test(migrations = "./migrations")]
+async fn patch_default_true_moves_flag(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let (user, cookie) = app.login(1, "Anto").await;
+    let gid = user.active_group_id;
+    let (_, bca) = create(&app, gid, &cookie, json!({"name": "BCA", "kind": "bank"})).await;
+    let id = bca["id"].as_i64().unwrap();
+    let (status, w) = app
+        .request(
+            Method::PATCH,
+            &format!("{}/{id}", wallets_path(gid)),
+            Some(json!({"name": "BCA", "kind": "bank", "is_default": true})),
+            Some(&cookie),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(w["is_default"], true);
+    let (_, list) = app
+        .request(Method::GET, &wallets_path(gid), None, Some(&cookie))
+        .await;
+    let defaults: Vec<&Value> = list
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|w| w["is_default"] == true)
+        .collect();
+    assert_eq!(defaults.len(), 1);
+    assert_eq!(defaults[0]["id"], id);
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn patch_name_collision_422(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let (user, cookie) = app.login(1, "Anto").await;
+    let gid = user.active_group_id;
+    let (_, bca) = create(&app, gid, &cookie, json!({"name": "BCA", "kind": "bank"})).await;
+    let id = bca["id"].as_i64().unwrap();
+    let (status, body) = app
+        .request(
+            Method::PATCH,
+            &format!("{}/{id}", wallets_path(gid)),
+            Some(json!({"name": "TUNAI", "kind": "bank"})),
+            Some(&cookie),
+        )
+        .await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(body["message"], "Nama kantong sudah dipakai.");
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn non_member_mutations_404(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let (user, owner_cookie) = app.login(1, "Anto").await;
+    let gid = user.active_group_id;
+    let (_, other) = app.login(2, "Budi").await;
+    let (_, list) = app
+        .request(Method::GET, &wallets_path(gid), None, Some(&owner_cookie))
+        .await;
+    let id = list[0]["id"].as_i64().unwrap();
+    let body = json!({"name": "X", "kind": "cash"});
+    let item = format!("{}/{id}", wallets_path(gid));
+    let (s, _) = app
+        .request(
+            Method::POST,
+            &wallets_path(gid),
+            Some(body.clone()),
+            Some(&other),
+        )
+        .await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
+    let (s, _) = app
+        .request(Method::PATCH, &item, Some(body), Some(&other))
+        .await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
+    let (s, _) = app.request(Method::DELETE, &item, None, Some(&other)).await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn non_json_post_415(pool: PgPool) {
+    let app = TestApp::new(pool);
+    let (user, cookie) = app.login(1, "Anto").await;
+    let (status, _, _) = app
+        .request_raw(
+            Method::POST,
+            &wallets_path(user.active_group_id),
+            "name=X",
+            Some("text/plain"),
+            Some(&cookie),
+        )
+        .await;
+    assert_eq!(status, StatusCode::UNSUPPORTED_MEDIA_TYPE);
+}

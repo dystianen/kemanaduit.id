@@ -141,6 +141,19 @@ curl -k https://localhost:8443/healthz
 - Export Excel menambah sheet **Transfer** bila export tidak difilter per jenis, kategori, atau kata kunci.
 - Menghapus kantong memindahkan transfernya ke kantong utama.
 
+## Transaksi rutin
+
+Halaman **Rutin** (atau `/rutin netflix 54rb tgl 15`, `/rutin futsal 50rb tiap senin`, `/rutin kos 1,5jt akhir bulan`, `/rutin hapus netflix` di bot) menyimpan tagihan, langganan, dan gaji yang berulang tiap minggu, bulan, atau tahun.
+- **Catat otomatis**: di hari jatuh tempo (mulai jam 07.00 waktu pembuatnya) transaksinya dicatat sendiri dan pembuatnya diberi tahu di Telegram.
+- **Ingatkan saja**: bot mengirim pesan dengan tombol **✅ Catat**.
+- Pengingat 0–7 hari sebelumnya. Tgl 31 = akhir bulan (Februari ikut tanggal terakhirnya).
+- Tagihan rutin yang belum lewat ikut dihitung di "Boleh beli nggak?" (dan tidak dihitung dua kali di rata-rata harian).
+- Scheduler tetap jalan walau `TELEGRAM_MODE=off`; hanya notifikasinya yang tidak terkirim.
+
+## Tag grup di bot
+
+Tambahkan `#namagrup` di pesan untuk mencatat ke grup lain tanpa pindah grup aktif: `bakso 20rb #keluarga`, `/hari #keluarga`. `#pribadi` = grup Personal. Pesan berisi tag saja (`#keluarga`) memindah grup aktif.
+
 ## Scan struk
 
 - **Bot**: kirim foto struk (boleh pakai caption kantong, mis. "pakai gopay"). Bot membaca total, toko, tanggal, dan kategori lalu langsung mencatat pengeluaran.

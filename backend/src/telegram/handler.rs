@@ -6,7 +6,7 @@ use super::{
     commands::{self, Command},
     format, group_tag, keyboards, notify, plans, queries, record,
     record::app_err,
-    transfers,
+    recurring, transfers,
     types::{CallbackQuery, Message, TgUser, Update},
 };
 use crate::{
@@ -245,6 +245,10 @@ async fn handle_message(
                 let today = today_in(&user.timezone, sent_at);
                 afford::command(state, &user, chat_id, arg.as_deref(), today).await?
             }
+            Some(Command::Rutin(arg)) => {
+                let today = today_in(&user.timezone, sent_at);
+                recurring::command(state, &user, chat_id, arg.as_deref(), today).await?
+            }
             Some(Command::Transfer(arg)) => {
                 let today = today_in(&user.timezone, sent_at);
                 transfers::command(state, &user, chat_id, arg.as_deref(), today).await?
@@ -346,6 +350,9 @@ async fn process_callback(state: &AppState, cb: &CallbackQuery) -> anyhow::Resul
         }
         Callback::SetLang(l) => {
             return queries::set_lang(state, &user, (chat_id, message_id), l).await;
+        }
+        Callback::RecurringRecord(id, on) => {
+            return recurring::handle_record(state, &user, (chat_id, message_id), id, on).await;
         }
         _ => {}
     }

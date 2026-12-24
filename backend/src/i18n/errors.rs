@@ -52,6 +52,8 @@ pub enum Msg {
     GoalWalletIsSavings,
     GoalSameWallet,
     WalletUsedBySavings,
+    RecurringNote,
+    RecurringRemind,
     PersonLength,
     DebtAmount,
     PaymentTooMuch,
@@ -233,6 +235,14 @@ impl Msg {
             Msg::GoalSameWallet => (
                 "Pilih kantong lain sebagai asal/tujuan, bukan kantong tabungannya sendiri.",
                 "Pick another wallet to move money from or to, not the savings wallet itself.",
+            ),
+            Msg::RecurringNote => (
+                "Isi nama transaksi rutin (1–200 karakter), mis. Netflix.",
+                "Name the recurring transaction (1–200 characters), e.g. Netflix.",
+            ),
+            Msg::RecurringRemind => (
+                "Pengingat bisa 0 sampai 7 hari sebelumnya.",
+                "The heads-up can be 0 to 7 days before.",
             ),
             Msg::WalletUsedBySavings => (
                 "Kantong ini dipakai sebagai kantong tabungan target. Ubah targetnya dulu.",

@@ -344,9 +344,48 @@ export interface Affordability {
   expected_spend: number
   goals_reserve: number
   debts_due: number
+  /** Recurring expenses still due this period. */
+  bills_due: number
   free_before: number
   /** Negative = short by that much. */
   free_after: number
   budget: { budget: number; spent: number; left_after: number } | null
   no_history: boolean
+}
+
+export type Frequency = 'weekly' | 'monthly' | 'yearly'
+
+export interface Recurring {
+  id: number
+  kind: TxKind
+  amount: number
+  note: string
+  category: CategoryBrief | null
+  /** null = the group's main wallet. */
+  wallet: { id: number; name: string } | null
+  frequency: Frequency
+  /** weekly: ISO weekday 1..7; monthly/yearly: day of month (31 = month end). */
+  day: number
+  month: number | null
+  next_on: string
+  auto_record: boolean
+  /** Days before `next_on` for the Telegram heads-up (0 = none). */
+  remind_before: number
+  active: boolean
+  created_by: number
+  created_at: string
+  last_recorded_on: string | null
+}
+
+export interface RecurringInput {
+  kind: TxKind
+  amount: number
+  note: string
+  category_id: number | null
+  wallet_id: number | null
+  frequency: Frequency
+  next_on: string
+  auto_record: boolean
+  remind_before: number
+  active: boolean
 }

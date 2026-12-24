@@ -14,6 +14,7 @@ pub mod goals;
 pub mod groups;
 pub mod me;
 pub mod receipts;
+pub mod recurring;
 pub mod reports;
 pub mod transactions;
 pub mod transfers;
@@ -112,6 +113,18 @@ pub fn router(dev_login: bool) -> Router<AppState> {
             patch(debts::update).delete(debts::delete),
         )
         .route("/groups/{gid}/debts/{id}/payments", post(debts::pay))
+        .route(
+            "/groups/{gid}/recurring",
+            get(recurring::list).post(recurring::create),
+        )
+        .route(
+            "/groups/{gid}/recurring/{id}",
+            patch(recurring::update).delete(recurring::delete),
+        )
+        .route(
+            "/groups/{gid}/recurring/{id}/record",
+            post(recurring::record),
+        )
         .route(
             "/groups/{gid}/receipts/scan",
             // Base64 of an image up to 8 MB.

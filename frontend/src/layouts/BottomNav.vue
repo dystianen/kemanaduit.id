@@ -17,6 +17,7 @@ const byName = (n: string) => mainNav.find((i) => i.name === n) as NavItem
 const left = [byName('overview'), byName('transactions')]
 const right = [byName('summary')]
 const menuItems = [
+  byName('recurring'),
   byName('goals'),
   byName('debts'),
   byName('wallets'),

@@ -53,7 +53,8 @@
       "summary": "Summary"
     },
     "goals": "Savings Goals",
-    "debts": "Debts"
+    "debts": "Debts",
+    "recurring": "Recurring"
   },
   "auth": {
     "title": "Log in to Northstar",
@@ -691,9 +692,75 @@
       "debts": "Debts due",
       "free": "Spare money",
       "budget": "{cat} budget left after buying",
-      "savings": "Savings (kept aside)"
+      "savings": "Savings (kept aside)",
+      "bills": "Recurring bills"
     },
     "noHistory": "No expenses recorded in the last 30 days, so the estimate is rough.",
     "saveFirst": "Save up first with a savings goal"
+  },
+  "recurring": {
+    "intro": "Bills, subscriptions and salary that repeat. Recorded on their due date, or announced on Telegram.",
+    "add": "Add recurring",
+    "edit": "Edit recurring transaction",
+    "saved": "Recurring transaction saved",
+    "deleted": "Recurring transaction removed",
+    "loadFailed": "Couldn't load recurring transactions",
+    "monthlyOut": "Out per month",
+    "monthlyIn": "In per month",
+    "botTip": "From Telegram: /recurring netflix 54k day 15",
+    "emptyTitle": "No recurring transactions yet",
+    "emptyDesc": "Add electricity, Netflix, rent, instalments or salary so they record themselves every month.",
+    "freq": {
+      "weekly": "Weekly",
+      "monthly": "Monthly",
+      "yearly": "Yearly"
+    },
+    "sched": {
+      "weekly": "Every {day}",
+      "monthly": "Monthly on day {day}",
+      "monthEnd": "Every month end",
+      "yearly": "Every {date}"
+    },
+    "dueToday": "Due today",
+    "dueTomorrow": "Tomorrow",
+    "dueIn": "In {n} day · {date} | In {n} days · {date}",
+    "autoShort": "automatic",
+    "remindShort": "reminder",
+    "paused": "Paused",
+    "pausedToast": "Paused",
+    "resumedToast": "Resumed",
+    "recordNow": "Record now",
+    "recorded": "Added to transactions",
+    "alreadyRecorded": "Already recorded",
+    "lastRecorded": "Last recorded {date}",
+    "pauseAria": "Pause {name}",
+    "resumeAria": "Resume {name}",
+    "editAria": "Edit {name}",
+    "deleteAria": "Delete {name}",
+    "deleteTitle": "Remove recurring transaction?",
+    "deleteMessage": "{name} won't be recorded any more. Transactions already recorded stay.",
+    "form": {
+      "kind": "Type",
+      "note": "Name",
+      "notePh": "e.g. Netflix, electricity, rent",
+      "notePhIncome": "e.g. Salary",
+      "frequency": "Repeat",
+      "nextOn": "Next due date",
+      "nextHint": {
+        "weekly": "Repeats every week on the same day.",
+        "monthly": "Repeats every month on the same day (31 = month end).",
+        "yearly": "Repeats every year on the same date."
+      },
+      "mode": "On the due date",
+      "auto": "Record it",
+      "remind": "Just remind",
+      "headsUp": "Telegram heads-up",
+      "noHeadsUp": "No heads-up",
+      "daysBefore": "{n} day before | {n} days before",
+      "headsUpHint": "Sent to the creator's Telegram, from 07:00.",
+      "noteRequired": "Enter a name, e.g. Netflix.",
+      "amountInvalid": "The amount must be more than 0.",
+      "dateRequired": "Pick the due date."
+    }
   }
 }

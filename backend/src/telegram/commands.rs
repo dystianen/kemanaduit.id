@@ -35,6 +35,8 @@ pub enum Command {
     Transfer(Option<String>),
     /// `/bolehbeli <item> <price>`: can I afford this?
     BolehBeli(Option<String>),
+    /// `/rutin` (list), `/rutin <item> <amount> <schedule>`, `/rutin hapus <name>`.
+    Rutin(Option<String>),
 }
 
 /// Parses `/cmd`, `/cmd@AnyBot`, with arguments for `/hapus` and `/edit`.
@@ -83,6 +85,9 @@ pub fn parse(text: &str) -> Option<Command> {
         "bayar" | "lunas" | "paid" => Some(Command::Bayar(opt(args))),
         "transfer" | "tf" | "pindah" => Some(Command::Transfer(opt(args))),
         "bolehbeli" | "cekbeli" | "canibuy" | "afford" => Some(Command::BolehBeli(opt(args))),
+        "rutin" | "langganan" | "tagihan" | "recurring" | "bills" => {
+            Some(Command::Rutin(opt(args)))
+        }
         "hapus" | "delete" => {
             let id = args.split_whitespace().next()?;
             Some(Command::Hapus(id.to_string()))

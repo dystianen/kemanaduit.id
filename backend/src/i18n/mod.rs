@@ -10,6 +10,7 @@ pub mod afford;
 pub mod bot;
 mod errors;
 pub mod plans;
+pub mod recurring;
 pub mod tags;
 
 pub use crate::domain::types::Lang;

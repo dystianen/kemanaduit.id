@@ -53,7 +53,8 @@
       "summary": "Summary"
     },
     "goals": "Target Tabungan",
-    "debts": "Hutang-Piutang"
+    "debts": "Hutang-Piutang",
+    "recurring": "Rutin"
   },
   "auth": {
     "title": "Masuk ke Northstar",
@@ -691,9 +692,75 @@
       "debts": "Hutang jatuh tempo",
       "free": "Uang longgar",
       "budget": "Sisa budget {cat} setelah beli",
-      "savings": "Uang tabungan (tidak dipakai)"
+      "savings": "Uang tabungan (tidak dipakai)",
+      "bills": "Tagihan rutin"
     },
     "noHistory": "Belum ada catatan pengeluaran 30 hari terakhir, jadi perkiraannya belum akurat.",
     "saveFirst": "Nabung dulu lewat Target Tabungan"
+  },
+  "recurring": {
+    "intro": "Tagihan, langganan, dan gaji yang berulang. Dicatat otomatis di tanggalnya, atau diingatkan lewat Telegram.",
+    "add": "Tambah rutin",
+    "edit": "Ubah transaksi rutin",
+    "saved": "Transaksi rutin disimpan",
+    "deleted": "Transaksi rutin dihapus",
+    "loadFailed": "Gagal memuat transaksi rutin",
+    "monthlyOut": "Keluar per bulan",
+    "monthlyIn": "Masuk per bulan",
+    "botTip": "Dari Telegram: /rutin netflix 54rb tgl 15",
+    "emptyTitle": "Belum ada transaksi rutin",
+    "emptyDesc": "Tambahkan tagihan listrik, Netflix, kos, cicilan, atau gaji supaya tercatat sendiri tiap bulan.",
+    "freq": {
+      "weekly": "Mingguan",
+      "monthly": "Bulanan",
+      "yearly": "Tahunan"
+    },
+    "sched": {
+      "weekly": "Tiap {day}",
+      "monthly": "Tiap tgl {day}",
+      "monthEnd": "Tiap akhir bulan",
+      "yearly": "Tiap {date}"
+    },
+    "dueToday": "Jatuh tempo hari ini",
+    "dueTomorrow": "Besok",
+    "dueIn": "{n} hari lagi · {date} | {n} hari lagi · {date}",
+    "autoShort": "otomatis",
+    "remindShort": "diingatkan",
+    "paused": "Dijeda",
+    "pausedToast": "Dijeda",
+    "resumedToast": "Dilanjutkan",
+    "recordNow": "Catat sekarang",
+    "recorded": "Tercatat di transaksi",
+    "alreadyRecorded": "Sudah tercatat sebelumnya",
+    "lastRecorded": "Terakhir dicatat {date}",
+    "pauseAria": "Jeda {name}",
+    "resumeAria": "Lanjutkan {name}",
+    "editAria": "Ubah {name}",
+    "deleteAria": "Hapus {name}",
+    "deleteTitle": "Hapus transaksi rutin?",
+    "deleteMessage": "{name} tidak akan dicatat lagi. Transaksi yang sudah tercatat tetap ada.",
+    "form": {
+      "kind": "Jenis",
+      "note": "Nama",
+      "notePh": "mis. Netflix, listrik, kos",
+      "notePhIncome": "mis. Gaji",
+      "frequency": "Ulangi",
+      "nextOn": "Jatuh tempo berikutnya",
+      "nextHint": {
+        "weekly": "Diulang tiap minggu di hari yang sama.",
+        "monthly": "Diulang tiap bulan di tanggal yang sama (tgl 31 = akhir bulan).",
+        "yearly": "Diulang tiap tahun di tanggal yang sama."
+      },
+      "mode": "Saat jatuh tempo",
+      "auto": "Catat otomatis",
+      "remind": "Ingatkan saja",
+      "headsUp": "Pengingat Telegram",
+      "noHeadsUp": "Tanpa pengingat",
+      "daysBefore": "{n} hari sebelumnya | {n} hari sebelumnya",
+      "headsUpHint": "Dikirim ke Telegram pembuatnya, mulai jam 07.00.",
+      "noteRequired": "Isi nama, mis. Netflix.",
+      "amountInvalid": "Nominal harus lebih dari 0.",
+      "dateRequired": "Pilih tanggal jatuh tempo."
+    }
   }
 }

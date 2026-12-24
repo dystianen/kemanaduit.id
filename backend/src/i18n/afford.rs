@@ -177,6 +177,13 @@ pub fn render(lang: Lang, a: &Assessment) -> String {
             format!("💸 Debts due: {}", rp(a.debts_due)),
         ));
     }
+    if a.bills_due > 0 {
+        lines.push(pick(
+            lang,
+            format!("🔁 Tagihan rutin sampai akhir periode: {}", rp(a.bills_due)),
+            format!("🔁 Recurring bills until period end: {}", rp(a.bills_due)),
+        ));
+    }
     lines.push(pick(
         lang,
         format!("= Uang longgar: {}", rp(a.free_before)),

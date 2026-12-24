@@ -10,6 +10,8 @@ pub enum Callback {
     SetGroup(i64),
     /// `lg:id` / `lg:en`: switch the bot language.
     SetLang(Lang),
+    /// `rr:id:yyyymmdd`: record a due recurring item for that date.
+    RecurringRecord(i64, i64),
 }
 
 impl Callback {
@@ -22,6 +24,7 @@ impl Callback {
             Callback::LearnKeyword(p, yes) => format!("kw:{p}:{}", u8::from(*yes)),
             Callback::SetGroup(g) => format!("g:{g}"),
             Callback::SetLang(l) => format!("lg:{}", l.as_str()),
+            Callback::RecurringRecord(id, d) => format!("rr:{id}:{d}"),
         }
     }
 
@@ -47,6 +50,7 @@ impl Callback {
                 }
             }
             "g" => Callback::SetGroup(num()?),
+            "rr" => Callback::RecurringRecord(num()?, num()?),
             _ => return None,
         };
         parts.next().is_none().then_some(cb)
@@ -69,6 +73,7 @@ mod tests {
             Callback::SetGroup(i64::MAX),
             Callback::SetLang(Lang::Id),
             Callback::SetLang(Lang::En),
+            Callback::RecurringRecord(i64::MAX, 20261225),
         ];
         for c in all {
             assert_eq!(Callback::decode(&c.encode()), Some(c));

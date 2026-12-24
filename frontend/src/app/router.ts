@@ -81,6 +81,12 @@ export const routes: RouteRecordRaw[] = [
         meta: { titleKey: 'nav.goals' },
       },
       {
+        path: 'recurring',
+        name: 'recurring',
+        component: () => import('@/features/recurring/pages/RecurringPage.vue'),
+        meta: { titleKey: 'nav.recurring' },
+      },
+      {
         path: 'debts',
         name: 'debts',
         component: () => import('@/features/debts/pages/DebtsPage.vue'),

@@ -24,6 +24,7 @@ const answer = (o: Partial<Affordability>): Affordability => ({
   expected_spend: 1700000,
   goals_reserve: 0,
   debts_due: 0,
+  bills_due: 0,
   free_before: 8300000,
   free_after: 7500000,
   budget: null,

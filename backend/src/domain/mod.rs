@@ -11,6 +11,7 @@ pub mod maintenance;
 pub mod period;
 pub mod prompts;
 pub mod receipts;
+pub mod recurring;
 pub mod reminders;
 pub mod reports;
 pub mod seed;

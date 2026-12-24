@@ -193,7 +193,12 @@ pub(crate) fn clean_note(note: &str) -> AppResult<String> {
 }
 
 /// The category must exist in the group and match `kind`.
-async fn check_category(conn: &mut PgConnection, gid: i64, id: i64, kind: TxKind) -> AppResult<()> {
+pub(crate) async fn check_category(
+    conn: &mut PgConnection,
+    gid: i64,
+    id: i64,
+    kind: TxKind,
+) -> AppResult<()> {
     match categories::get_conn(conn, gid, id).await {
         Ok(c) if c.kind == kind => Ok(()),
         Ok(_) | Err(AppError::NotFound) => Err(AppError::Validation(Msg::InvalidCategory)),

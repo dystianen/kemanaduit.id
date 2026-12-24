@@ -18,6 +18,7 @@ use sqlx::PgPool;
 use super::{
     budgets, categories, debts, goals,
     period::{self, Period},
+    recurring,
     types::DebtDirection,
     wallets,
 };
@@ -83,6 +84,8 @@ pub struct Assessment {
     pub expected_spend: i64,
     pub goals_reserve: i64,
     pub debts_due: i64,
+    /// Recurring expenses still due this period (bills, subscriptions).
+    pub bills_due: i64,
     pub free_before: i64,
     /// Free money after the purchase; negative = short by that much.
     pub free_after: i64,
@@ -101,6 +104,7 @@ pub struct Inputs {
     pub days_left: i64,
     pub goals_reserve: i64,
     pub debts_due: i64,
+    pub bills_due: i64,
     pub budget: Option<(i64, i64)>, // (budget, spent this period)
 }
 
@@ -129,7 +133,8 @@ pub fn judge(i: &Inputs) -> Judged {
         .saturating_sub(i.savings_locked)
         .saturating_sub(expected_spend)
         .saturating_sub(i.goals_reserve)
-        .saturating_sub(i.debts_due);
+        .saturating_sub(i.debts_due)
+        .saturating_sub(i.bills_due);
     let free_after = free_before.saturating_sub(i.amount);
     let budget = i.budget.map(|(budget, spent)| BudgetInfo {
         budget,
@@ -194,9 +199,12 @@ pub async fn assess(
     let savings_locked = balance.saturating_sub(spendable);
 
     let since = today - Duration::days(HISTORY_DAYS - 1);
+    // Recurring bills are counted separately (bills_due), so they are left
+    // out of the daily average.
     let (spent_30d, count): (i64, i64) = sqlx::query_as(
         "SELECT COALESCE(SUM(amount), 0)::BIGINT, COUNT(*) FROM transactions \
-         WHERE group_id = $1 AND kind = 'expense' AND occurred_on BETWEEN $2 AND $3",
+         WHERE group_id = $1 AND kind = 'expense' AND recurring_id IS NULL \
+         AND occurred_on BETWEEN $2 AND $3",
     )
     .bind(gid)
     .bind(since)
@@ -222,6 +230,8 @@ pub async fn assess(
                 && d.due_on.is_some_and(|due| due <= period_end)
         })
         .fold(0_i64, |acc, d| acc.saturating_add(d.remaining));
+
+    let bills_due = recurring::upcoming_expense(pool, gid, today, period_end).await?;
 
     let cats = categories::refs(pool, gid).await?;
     let category = match parser::category_in(item, &cats) {
@@ -252,6 +262,7 @@ pub async fn assess(
         days_left,
         goals_reserve,
         debts_due,
+        bills_due,
         budget,
     });
     Ok(Assessment {
@@ -268,6 +279,7 @@ pub async fn assess(
         expected_spend: j.expected_spend,
         goals_reserve,
         debts_due,
+        bills_due,
         free_before: j.free_before,
         free_after: j.free_after,
         budget: j.budget,
@@ -288,6 +300,7 @@ mod tests {
             days_left: 10,
             goals_reserve: 1_000_000,
             debts_due: 0,
+            bills_due: 0,
             budget: None,
         }
     }

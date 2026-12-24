@@ -105,6 +105,8 @@ const rows = computed(() => {
     list.push({ key: 'goals', label: t('afford.rows.goals'), value: r.goals_reserve, sign: '−' })
   if (r.debts_due > 0)
     list.push({ key: 'debts', label: t('afford.rows.debts'), value: r.debts_due, sign: '−' })
+  if (r.bills_due > 0)
+    list.push({ key: 'bills', label: t('afford.rows.bills'), value: r.bills_due, sign: '−' })
   return list
 })
 </script>

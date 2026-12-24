@@ -85,6 +85,7 @@ async fn main() -> anyhow::Result<()> {
         receipts,
         clock: Arc::new(chrono::Utc::now),
     };
+    tokio::spawn(cash_tracker::telegram::recurring::run(state.clone()));
     if mode != TelegramMode::Off {
         tokio::spawn(notify::run(state.clone()));
     }

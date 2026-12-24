@@ -79,9 +79,14 @@ pub struct HttpBotApi {
 
 impl HttpBotApi {
     pub fn new(token: &str) -> Self {
+        Self::with_base_url(token, "https://api.telegram.org")
+    }
+
+    /// Like `new`, but against another server (tests).
+    pub fn with_base_url(token: &str, base_url: &str) -> Self {
         Self {
             http: reqwest::Client::new(),
-            base: format!("https://api.telegram.org/bot{token}"),
+            base: format!("{}/bot{token}", base_url.trim_end_matches('/')),
         }
     }
 
@@ -98,10 +103,12 @@ impl HttpBotApi {
             .json(&body)
             .send()
             .await
+            .map_err(reqwest::Error::without_url)
             .with_context(|| format!("telegram {method} request"))?;
         let value: Value = resp
             .json()
             .await
+            .map_err(reqwest::Error::without_url)
             .with_context(|| format!("telegram {method} response body"))?;
         if value.get("ok").and_then(Value::as_bool) != Some(true) {
             let desc = value

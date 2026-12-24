@@ -270,6 +270,7 @@ Lainnya\n\
 /target, /nabung: target tabungan\n\
 /hutang, /piutang, /bayar: catat hutang-piutang\n\
 /transfer 500rb dari bca ke gopay: pindah saldo antar kantong\n\
+/bolehbeli sepatu 800rb: cek aman nggak belinya\n\
 /pengingat: atur pengingat harian & ringkasan mingguan\n\
 /bahasa: ganti bahasa (Indonesia / English)\n\
 /dashboard: buka dashboard";
@@ -301,6 +302,7 @@ More\n\
 /goal, /save: savings goals\n\
 /owe, /lent, /paid: track debts\n\
 /transfer 500k from bca to gopay: move money between wallets\n\
+/canibuy shoes 800k: check if you can afford it\n\
 /reminder: daily reminder & weekly summary\n\
 /language: change language (English / Indonesia)\n\
 /dashboard: open the dashboard";

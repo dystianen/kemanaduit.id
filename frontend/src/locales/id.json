@@ -637,5 +637,37 @@
       "sameWallet": "Kantong asal dan tujuan harus berbeda",
       "amountInvalid": "Masukkan nominal yang valid"
     }
+  },
+  "afford": {
+    "title": "Boleh beli nggak?",
+    "subtitle": "Cek dulu sebelum checkout: dihitung dari saldo, pengeluaran rutin, target, dan hutang sampai gajian.",
+    "item": "Barang",
+    "itemPlaceholder": "mis. sepatu",
+    "price": "Harga",
+    "check": "Cek",
+    "failed": "Gagal mengecek. Coba lagi.",
+    "amountInvalid": "Masukkan harga yang valid",
+    "verdict": {
+      "yes": "Boleh! Masih aman.",
+      "careful": "Boleh, tapi hati-hati.",
+      "no": "Sebaiknya tunda dulu."
+    },
+    "reason": {
+      "fits": "Setelah beli, masih ada uang longgar {free} sampai {until}.",
+      "bigShare": "Ini lebih dari separuh uang longgarmu ({free}) sampai {until}.",
+      "overBudget": "Budget {cat} tinggal {left}; kalau beli, lewat {over}.",
+      "short": "Kalau beli, uangmu kurang sekitar {short} sampai gajian ({until}).",
+      "noBalance": "Saldo semua kantong ({balance}) belum cukup."
+    },
+    "rows": {
+      "balance": "Saldo semua kantong",
+      "spend": "Perkiraan pengeluaran {days} hari lagi (± {daily}/hari)",
+      "goals": "Jatah target tabungan",
+      "debts": "Hutang jatuh tempo",
+      "free": "Uang longgar",
+      "budget": "Sisa budget {cat} setelah beli"
+    },
+    "noHistory": "Belum ada catatan pengeluaran 30 hari terakhir, jadi perkiraannya belum akurat.",
+    "saveFirst": "Nabung dulu lewat Target Tabungan"
   }
 }

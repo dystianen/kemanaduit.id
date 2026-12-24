@@ -6,6 +6,7 @@
 //!
 //! Indonesian is the default and keeps the original wording.
 
+pub mod afford;
 pub mod bot;
 mod errors;
 pub mod plans;

@@ -1,5 +1,6 @@
 //! Parser pesan: pemisahan item, nominal, kantong, kategori, catatan.
 
+pub mod afford;
 pub mod amount;
 pub mod matcher;
 pub mod transfer;

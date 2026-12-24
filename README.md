@@ -120,6 +120,13 @@ curl -k https://localhost:8443/healthz
 - **Hutang-piutang** (menu Hutang-Piutang): piutang (orang lain ke kamu) dan hutang (kamu ke orang lain), dengan jatuh tempo opsional dan pembayaran bertahap. Bot: `/piutang andi 100rb makan`, `/hutang budi 50rb`, `/bayar andi 50rb` (tanpa nominal = lunasi semua), `/hutang` untuk melihat daftar (English: `/lent`, `/owe`, `/paid`, `/debts`).
 - Keduanya dicatat **terpisah dari kantong**, jadi tidak mengubah saldo.
 
+## Boleh beli nggak?
+
+- Tanya sebelum belanja: kartu **Boleh beli nggak?** di Ringkasan, atau bot `/bolehbeli sepatu 800rb` (English: `/canibuy`), atau langsung tanya "boleh beli sepatu 800rb?" (pertanyaan ini **tidak** dicatat sebagai pengeluaran).
+- Dihitung dengan aturan tetap (tanpa AI) dari data grup aktif, sampai akhir periode gajian:
+  uang longgar = saldo semua kantong − perkiraan pengeluaran (rata-rata harian 30 hari terakhir × sisa hari) − jatah target tabungan bulan ini (target bertenggat) − hutang yang jatuh tempo sebelum gajian.
+- Jawaban: ✅ boleh (muat dengan nyaman), ⚠️ hati-hati (lebih dari separuh uang longgar, atau melewati budget kategorinya), ❌ tunda (uang longgar tidak cukup atau saldo kurang), lengkap dengan rinciannya.
+
 ## Transfer antar kantong
 
 - Pindah saldo antar kantong (mis. BCA → GoPay, tarik tunai) **tanpa** tercatat sebagai pemasukan atau pengeluaran. Laporan dan budget tetap bersih.

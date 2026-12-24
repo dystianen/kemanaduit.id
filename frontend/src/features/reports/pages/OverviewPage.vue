@@ -19,6 +19,7 @@ import GlassCard from '@/shared/ui/GlassCard.vue'
 import Skeleton from '@/shared/ui/Skeleton.vue'
 import StatCard from '@/shared/ui/StatCard.vue'
 import { useDaily, useOverview } from '../api'
+import AffordCard from '../components/AffordCard.vue'
 import BudgetCard from '../components/BudgetCard.vue'
 import InstallHint from '../components/InstallHint.vue'
 import TrendChart from '../components/TrendChart.vue'
@@ -369,6 +370,12 @@ const trendDelta = computed(() => {
         :range="month"
         class="reveal order-5 md:col-span-6 lg:order-none"
         :style="{ '--i': 4 }"
+      />
+
+      <AffordCard
+        :gid="gid"
+        class="reveal order-6 md:col-span-6 lg:order-none"
+        :style="{ '--i': 5 }"
       />
     </div>
   </div>

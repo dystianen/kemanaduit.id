@@ -1,7 +1,14 @@
 import { keepPreviousData, useQuery } from '@tanstack/vue-query'
 import { computed, toValue, type MaybeRefOrGetter } from 'vue'
 import { api, withQuery } from '@/shared/api/client'
-import type { BudgetStatus, DailyTotal, Overview, Summary, TxKind } from '@/shared/api/types'
+import type {
+  Affordability,
+  BudgetStatus,
+  DailyTotal,
+  Overview,
+  Summary,
+  TxKind,
+} from '@/shared/api/types'
 import type { DateRange } from '@/shared/lib/period'
 
 type Gid = MaybeRefOrGetter<number | null | undefined>
@@ -59,4 +66,9 @@ export function useBudgets(gid: Gid, range: MaybeRefOrGetter<DateRange>) {
       api<BudgetStatus[]>('GET', withQuery(`/groups/${id.value}/reports/budgets`, r.value)),
     enabled: computed(() => id.value != null),
   })
+}
+
+/** One-off check, not cached: the answer depends on what the user just typed. */
+export function checkAfford(gid: number, amount: number, item: string) {
+  return api<Affordability>('GET', withQuery(`/groups/${gid}/afford`, { amount, item }))
 }

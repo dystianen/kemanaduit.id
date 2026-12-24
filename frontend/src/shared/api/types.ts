@@ -307,3 +307,24 @@ export interface ReceiptScan {
   draft: { amount: number; note: string; occurred_on: string; category_id: number | null } | null
   merchant: string | null
 }
+
+/** Answer of "Boleh beli nggak?" (`GET /groups/{gid}/afford`). */
+export interface Affordability {
+  verdict: 'yes' | 'careful' | 'no'
+  reason: 'fits' | 'big_share' | 'over_budget' | 'short' | 'no_balance'
+  item: string
+  amount: number
+  category: { id: number; name: string; icon: string } | null
+  balance: number
+  daily_spend: number
+  days_left: number
+  period_end: string
+  expected_spend: number
+  goals_reserve: number
+  debts_due: number
+  free_before: number
+  /** Negative = short by that much. */
+  free_after: number
+  budget: { budget: number; spent: number; left_after: number } | null
+  no_history: boolean
+}

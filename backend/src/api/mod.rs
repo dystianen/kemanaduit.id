@@ -5,6 +5,7 @@ use axum::{
 
 use crate::state::AppState;
 
+pub mod afford;
 pub mod auth;
 pub mod categories;
 pub mod debts;
@@ -83,6 +84,7 @@ pub fn router(dev_login: bool) -> Router<AppState> {
         .route("/groups/{gid}/reports/summary", get(reports::summary))
         .route("/groups/{gid}/reports/daily", get(reports::daily))
         .route("/groups/{gid}/reports/budgets", get(reports::budgets))
+        .route("/groups/{gid}/afford", get(afford::check))
         .route(
             "/groups/{gid}/transfers",
             get(transfers::list).post(transfers::create),

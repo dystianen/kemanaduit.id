@@ -1,3 +1,4 @@
+pub mod afford;
 pub mod budgets;
 pub mod categories;
 pub mod debts;

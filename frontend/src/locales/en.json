@@ -637,5 +637,37 @@
       "sameWallet": "Pick two different wallets",
       "amountInvalid": "Enter a valid amount"
     }
+  },
+  "afford": {
+    "title": "Can I buy it?",
+    "subtitle": "Check before checkout: based on your balance, usual spending, goals and debts until payday.",
+    "item": "Item",
+    "itemPlaceholder": "e.g. shoes",
+    "price": "Price",
+    "check": "Check",
+    "failed": "Couldn't check. Try again.",
+    "amountInvalid": "Enter a valid price",
+    "verdict": {
+      "yes": "Go for it! It fits.",
+      "careful": "You can, but be careful.",
+      "no": "Better wait."
+    },
+    "reason": {
+      "fits": "After buying it you still have {free} to spare until {until}.",
+      "bigShare": "That's more than half of your spare money ({free}) until {until}.",
+      "overBudget": "Only {left} is left in the {cat} budget; this goes {over} over.",
+      "short": "After buying it you'd be about {short} short until payday ({until}).",
+      "noBalance": "All your wallets together ({balance}) aren't enough."
+    },
+    "rows": {
+      "balance": "All wallets",
+      "spend": "Expected spending, next {days} days (± {daily}/day)",
+      "goals": "Savings goals share",
+      "debts": "Debts due",
+      "free": "Spare money",
+      "budget": "{cat} budget left after buying"
+    },
+    "noHistory": "No expenses recorded in the last 30 days, so the estimate is rough.",
+    "saveFirst": "Save up first with a savings goal"
   }
 }

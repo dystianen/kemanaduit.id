@@ -13,8 +13,10 @@ import {
   type ScriptableContext,
 } from 'chart.js'
 import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { Line } from 'vue-chartjs'
 import type { DailyTotal } from '@/shared/api/types'
+import { currentLocale } from '@/shared/i18n'
 import { token } from '@/shared/lib/color'
 import { formatDate, formatRupiah } from '@/shared/lib/format'
 import { prefersReducedMotion } from '@/shared/lib/motion'
@@ -45,6 +47,7 @@ const props = withDefaults(
 )
 
 const colors = computed(() => trendColors(props.variant))
+const { t } = useI18n()
 
 const reduced = prefersReducedMotion()
 /** First paint is revealed by the CSS clip-path; Chart.js only tweens later data updates. */
@@ -57,7 +60,8 @@ const cumPrevious = computed(() =>
   props.previous ? toCumulative(props.previous).map((p) => p.total) : null,
 )
 
-const shortDate = (iso: string) => formatDate(iso).replace(/ \d{4}$/, '')
+const shortDate = (iso: string, lang = currentLocale()) =>
+  formatDate(iso, lang).replace(/ \d{4}$/, '')
 
 /** 1 px vertical line at the active x (this chart only). */
 const crosshair: Plugin<'line'> = {
@@ -84,7 +88,7 @@ const data = computed<ChartData<'line'>>(() => {
   const c = colors.value
   const datasets: ChartData<'line'>['datasets'] = [
     {
-      label: 'Total s.d. hari ini',
+      label: t('overview.chart.cumulative'),
       data: cumCurrent.value,
       borderColor: c.line,
       borderWidth: 2.5,
@@ -109,7 +113,7 @@ const data = computed<ChartData<'line'>>(() => {
   ]
   if (cumPrevious.value)
     datasets.push({
-      label: 'Periode lalu',
+      label: t('overview.chart.previous'),
       data: cumPrevious.value.slice(0, labels.value.length),
       borderColor: c.previous,
       backgroundColor: c.previous,
@@ -132,6 +136,9 @@ const options = computed<ChartOptions<'line'>>(() => {
   const c = colors.value
   const font = { family: token('font-sans'), size: 11 }
   const theme = tooltipTheme()
+  // Read here so a language switch rebuilds the options (ticks and tooltips).
+  const lang = currentLocale()
+  const money = (n: number) => formatRupiah(n)
   return {
     responsive: true,
     maintainAspectRatio: false,
@@ -149,7 +156,7 @@ const options = computed<ChartOptions<'line'>>(() => {
           autoSkip: true,
           autoSkipPadding: 12,
           maxTicksLimit: 5,
-          callback: (_v, i) => shortDate(labels.value[i] ?? ''),
+          callback: (_v, i) => shortDate(labels.value[i] ?? '', lang),
         },
       },
       y: {
@@ -164,7 +171,7 @@ const options = computed<ChartOptions<'line'>>(() => {
           font,
           padding: 8,
           maxTicksLimit: 3,
-          callback: (v) => compactRupiah(Number(v)),
+          callback: (v) => compactRupiah(Number(v), lang),
         },
       },
     },
@@ -173,15 +180,27 @@ const options = computed<ChartOptions<'line'>>(() => {
       tooltip: {
         ...theme,
         callbacks: {
-          title: (items) => formatDate(labels.value[items[0]?.dataIndex ?? 0] ?? ''),
+          title: (items) => formatDate(labels.value[items[0]?.dataIndex ?? 0] ?? '', lang),
           label: (item) => {
             const i = item.dataIndex
             if (item.datasetIndex === 0)
               return [
-                `Total s.d. hari ini: ${formatRupiah(cumCurrent.value[i] ?? 0)}`,
-                `Hari ini: ${formatRupiah(props.current[i]?.total ?? 0)}`,
+                t(
+                  'overview.chart.cumulativeLine',
+                  { amount: money(cumCurrent.value[i] ?? 0) },
+                  { locale: lang },
+                ),
+                t(
+                  'overview.chart.todayLine',
+                  { amount: money(props.current[i]?.total ?? 0) },
+                  { locale: lang },
+                ),
               ]
-            return `Periode lalu: ${formatRupiah(cumPrevious.value?.[i] ?? 0)}`
+            return t(
+              'overview.chart.previousLine',
+              { amount: money(cumPrevious.value?.[i] ?? 0) },
+              { locale: lang },
+            )
           },
           labelColor: (item) =>
             tooltipDot(item.datasetIndex === 0 ? c.dotCurrent : c.dotPrevious).labelColor(),

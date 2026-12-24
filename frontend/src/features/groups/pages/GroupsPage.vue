@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { Check, CloudOff, LogOut, Pencil, Plus, User, UserMinus, Users } from 'lucide-vue-next'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -20,6 +21,7 @@ const session = useSessionStore()
 const route = useRoute()
 const router = useRouter()
 const toast = useToast()
+const { t } = useI18n()
 
 const list = useGroups()
 const groups = computed(() => list.data.value ?? session.me?.groups ?? [])
@@ -51,10 +53,10 @@ async function select(g: GroupSummary) {
 
 const roleBadge = (g: GroupSummary) =>
   g.is_personal
-    ? { text: 'Pribadi', cls: 'bg-glass-strong text-fg-muted' }
+    ? { text: t('groups.personal'), cls: 'bg-glass-strong text-fg-muted' }
     : g.role === 'owner'
-      ? { text: 'Pemilik', cls: 'bg-accent/15 text-accent' }
-      : { text: 'Anggota', cls: 'bg-income/15 text-income' }
+      ? { text: t('groups.owner'), cls: 'bg-accent/15 text-accent' }
+      : { text: t('groups.member'), cls: 'bg-income/15 text-income' }
 
 // ---- Switch active group ---------------------------------------------------------------------
 const switching = ref<number | null>(null)
@@ -62,9 +64,9 @@ async function switchTo(g: GroupSummary) {
   switching.value = g.id
   try {
     await session.switchGroup(g.id)
-    toast.success(`Grup aktif sekarang ${g.name}.`)
+    toast.success(t('groups.switched', { name: g.name }))
   } catch (e) {
-    toast.error(e instanceof ApiError ? e.message : 'Gagal mengganti grup.')
+    toast.error(e instanceof ApiError ? e.message : t('groups.switchFailed'))
   } finally {
     switching.value = null
   }
@@ -86,15 +88,15 @@ async function onSubmitName(name: string) {
   try {
     if (form.value === 'rename' && selected.value) {
       await rename.mutateAsync({ gid: selected.value.id, name })
-      toast.success('Nama grup disimpan.')
+      toast.success(t('groups.nameSaved'))
     } else {
       const g = await create.mutateAsync(name)
-      toast.success(`Grup ${g.name} dibuat.`)
+      toast.success(t('groups.created', { name: g.name }))
       await router.push({ query: { ...route.query, group: g.id } })
     }
     form.value = null
   } catch (e) {
-    formError.value = e instanceof ApiError ? e.message : 'Gagal menyimpan grup. Coba lagi.'
+    formError.value = e instanceof ApiError ? e.message : t('groups.saveFailed')
   }
 }
 
@@ -115,9 +117,9 @@ async function confirmRemove() {
   try {
     await remove.mutateAsync(m.user_id)
     pendingRemove.value = null
-    toast.success(`${m.display_name} dikeluarkan dari grup.`)
+    toast.success(t('groups.removed', { name: m.display_name }))
   } catch (e) {
-    toast.error(e instanceof ApiError ? e.message : 'Gagal mengeluarkan anggota. Coba lagi.')
+    toast.error(e instanceof ApiError ? e.message : t('groups.removeFailed'))
   }
 }
 
@@ -130,11 +132,11 @@ async function confirmLeave() {
   try {
     await remove.mutateAsync(myId)
     pendingLeave.value = false
-    toast.success(`Kamu keluar dari grup ${g.name}.`)
+    toast.success(t('groups.left', { name: g.name }))
     if (wasActive) await router.push('/dashboard')
     else await router.replace({ query: { ...route.query, group: undefined } })
   } catch (e) {
-    toast.error(e instanceof ApiError ? e.message : 'Gagal keluar dari grup. Coba lagi.')
+    toast.error(e instanceof ApiError ? e.message : t('groups.leaveFailed'))
   }
 }
 
@@ -146,29 +148,30 @@ watch(selectedId, () => {
 
 const initial = (name: string) => [...name.trim()][0]?.toUpperCase() ?? '?'
 const errorMessage = (e: unknown) =>
-  e instanceof ApiError ? e.message : 'Periksa koneksi lalu coba lagi.'
+  e instanceof ApiError ? e.message : t('errors.checkConnection')
 </script>
 
 <template>
   <div class="stagger flex flex-col gap-5">
     <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
       <p class="max-w-xl text-[15px] text-fg-muted">
-        Catat keuangan bersama keluarga atau teman. Semua anggota bisa melihat dan mencatat
-        transaksi grup.
+        {{ t('groups.intro') }}
       </p>
       <AppButton variant="accent" aria-haspopup="dialog" @click="openForm('create')">
         <Plus :size="20" :stroke-width="1.75" aria-hidden="true" />
-        Buat Grup
+        {{ t('groups.create') }}
       </AppButton>
     </div>
 
     <EmptyState
       v-if="list.isError.value && !groups.length"
-      title="Gagal memuat grup"
+      :title="t('groups.loadFailed')"
       :description="errorMessage(list.error.value)"
       :icon="CloudOff"
     >
-      <AppButton :loading="list.isFetching.value" @click="list.refetch()">Coba lagi</AppButton>
+      <AppButton :loading="list.isFetching.value" @click="list.refetch()">{{
+        t('common.retry')
+      }}</AppButton>
     </EmptyState>
 
     <div
@@ -177,7 +180,7 @@ const errorMessage = (e: unknown) =>
     >
       <!-- Group list -->
       <section aria-labelledby="groups-heading" class="flex flex-col gap-3">
-        <h2 id="groups-heading" class="sr-only">Daftar grup</h2>
+        <h2 id="groups-heading" class="sr-only">{{ t('groups.listHeading') }}</h2>
         <div v-if="list.isPending.value && !groups.length" class="flex flex-col gap-3">
           <Skeleton v-for="i in 3" :key="i" class="h-24" rounded="inner" />
         </div>
@@ -197,7 +200,7 @@ const errorMessage = (e: unknown) =>
                 type="button"
                 class="flex min-h-11 min-w-[12rem] flex-1 items-center gap-3 rounded-control text-left after:absolute after:inset-0 after:rounded-card"
                 :aria-current="g.id === selectedId ? 'true' : undefined"
-                :aria-label="`Lihat detail grup ${g.name}`"
+                :aria-label="t('groups.detailAria', { name: g.name })"
                 @click="select(g)"
               >
                 <span
@@ -212,7 +215,7 @@ const errorMessage = (e: unknown) =>
                     <span :class="['rounded-full px-2 py-0.5 font-semibold', roleBadge(g).cls]">
                       {{ roleBadge(g).text }}
                     </span>
-                    {{ g.member_count }} anggota
+                    {{ t('groups.memberCount', g.member_count) }}
                   </span>
                 </span>
               </button>
@@ -222,7 +225,7 @@ const errorMessage = (e: unknown) =>
                   class="inline-flex min-h-9 items-center gap-1.5 text-sm font-semibold text-accent"
                 >
                   <Check :size="16" :stroke-width="2" aria-hidden="true" />
-                  Grup aktif
+                  {{ t('groups.active') }}
                 </span>
                 <AppButton
                   v-else
@@ -231,7 +234,7 @@ const errorMessage = (e: unknown) =>
                   :loading="switching === g.id"
                   @click="switchTo(g)"
                 >
-                  Pindah ke grup ini
+                  {{ t('groups.switchHere') }}
                 </AppButton>
               </div>
             </GlassCard>
@@ -250,7 +253,7 @@ const errorMessage = (e: unknown) =>
         <GlassCard as="div" strong padding="none" class="relative overflow-hidden p-5 md:p-6">
           <div class="relative flex flex-wrap items-start justify-between gap-3">
             <div class="min-w-0">
-              <p class="text-sm text-fg-muted">Detail grup</p>
+              <p class="text-sm text-fg-muted">{{ t('groups.detail') }}</p>
               <h2
                 id="group-detail-heading"
                 class="mt-1 text-[26px] leading-tight text-fg [overflow-wrap:anywhere]"
@@ -258,7 +261,8 @@ const errorMessage = (e: unknown) =>
                 {{ selected.name }}
               </h2>
               <p class="mt-1 text-sm text-fg-subtle">
-                {{ roleBadge(selected).text }} · {{ selected.member_count }} anggota
+                {{ roleBadge(selected).text }} ·
+                {{ t('groups.memberCount', selected.member_count) }}
               </p>
             </div>
             <AppButton
@@ -269,7 +273,7 @@ const errorMessage = (e: unknown) =>
               @click="openForm('rename')"
             >
               <Pencil :size="16" :stroke-width="1.75" aria-hidden="true" />
-              Ganti nama
+              {{ t('groups.renameShort') }}
             </AppButton>
           </div>
         </GlassCard>
@@ -279,7 +283,7 @@ const errorMessage = (e: unknown) =>
             id="members-heading"
             class="font-sans text-base font-semibold tracking-normal text-fg"
           >
-            Anggota
+            {{ t('groups.members') }}
           </h3>
           <div v-if="members.isPending.value" class="mt-4 flex flex-col gap-2" aria-busy="true">
             <Skeleton v-for="i in 2" :key="i" class="h-16" rounded="inner" />
@@ -287,7 +291,7 @@ const errorMessage = (e: unknown) =>
           <p v-else-if="members.isError.value" class="mt-4 text-sm text-expense" role="alert">
             {{ errorMessage(members.error.value) }}
           </p>
-          <ul v-else class="mt-4 flex flex-col gap-2" aria-label="Daftar anggota">
+          <ul v-else class="mt-4 flex flex-col gap-2" :aria-label="t('groups.membersAria')">
             <li
               v-for="m in sortedMembers"
               :key="m.user_id"
@@ -304,13 +308,13 @@ const errorMessage = (e: unknown) =>
                 <p class="truncate text-[15px] font-semibold text-fg">
                   {{ m.display_name }}
                   <span v-if="m.user_id === session.me?.id" class="font-normal text-fg-subtle">
-                    (kamu)
+                    {{ t('groups.you') }}
                   </span>
                 </p>
                 <p class="truncate text-xs text-fg-subtle">
-                  {{ m.role === 'owner' ? 'Pemilik' : 'Anggota' }}
+                  {{ m.role === 'owner' ? t('groups.owner') : t('groups.member') }}
                   <template v-if="m.telegram_username"> · @{{ m.telegram_username }}</template>
-                  · sejak {{ formatDate(m.joined_at) }}
+                  · {{ t('groups.since', { date: formatDate(m.joined_at) }) }}
                 </p>
               </div>
               <AppButton
@@ -319,11 +323,11 @@ const errorMessage = (e: unknown) =>
                 variant="ghost"
                 class="hover:text-expense"
                 aria-haspopup="dialog"
-                :aria-label="`Keluarkan ${m.display_name}`"
+                :aria-label="t('groups.removeAria', { name: m.display_name })"
                 @click="pendingRemove = m"
               >
                 <UserMinus :size="16" :stroke-width="1.75" aria-hidden="true" />
-                Keluarkan
+                {{ t('groups.remove') }}
               </AppButton>
             </li>
           </ul>
@@ -338,7 +342,7 @@ const errorMessage = (e: unknown) =>
               @click="pendingLeave = true"
             >
               <LogOut :size="16" :stroke-width="1.75" aria-hidden="true" />
-              Keluar dari grup
+              {{ t('groups.leave') }}
             </AppButton>
           </div>
         </GlassCard>
@@ -350,8 +354,7 @@ const errorMessage = (e: unknown) =>
         />
         <GlassCard v-else-if="selected.is_personal" as="div" padding="none" class="p-4 md:p-6">
           <p class="text-sm leading-relaxed text-fg-muted">
-            Grup Personal hanya untukmu dan tidak bisa mengundang anggota. Buat grup baru untuk
-            mencatat bersama orang lain.
+            {{ t('groups.personalNote') }}
           </p>
         </GlassCard>
       </section>
@@ -368,9 +371,9 @@ const errorMessage = (e: unknown) =>
 
     <ConfirmDialog
       :open="pendingRemove != null"
-      :title="`Keluarkan ${pendingRemove?.display_name ?? ''}?`"
-      message="Dia tidak bisa lagi melihat atau mencatat transaksi di grup ini. Transaksi yang sudah dicatat tetap tersimpan."
-      confirm-label="Keluarkan"
+      :title="t('groups.removeTitle', { name: pendingRemove?.display_name ?? '' })"
+      :message="t('groups.removeMessage')"
+      :confirm-label="t('groups.remove')"
       :loading="remove.isPending.value"
       @confirm="confirmRemove"
       @cancel="pendingRemove = null"
@@ -378,9 +381,9 @@ const errorMessage = (e: unknown) =>
 
     <ConfirmDialog
       :open="pendingLeave"
-      title="Keluar dari grup?"
-      :message="`Kamu tidak bisa lagi melihat transaksi grup ${selected?.name ?? ''}. Untuk bergabung lagi kamu perlu link undangan baru.`"
-      confirm-label="Keluar"
+      :title="t('groups.leaveTitle')"
+      :message="t('groups.leaveMessage', { name: selected?.name ?? '' })"
+      :confirm-label="t('groups.leaveConfirm')"
       :loading="remove.isPending.value"
       @confirm="confirmLeave"
       @cancel="pendingLeave = false"

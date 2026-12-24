@@ -12,6 +12,7 @@ const me: Me = {
   telegram_username: null,
   timezone: 'Asia/Jakarta',
   period_start_day: 1,
+  language: 'id',
   active_group_id: 10,
   groups: [{ id: 10, name: 'Pribadi', is_personal: true, role: 'owner', member_count: 1 }],
 }
@@ -141,6 +142,8 @@ describe('session store', () => {
     expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual({
       telegram_id: 7001,
       name: 'Budi',
+      // No stored preference yet: the browser language, used only for a new account.
+      language: navigator.language,
     })
 
     await session.logout()

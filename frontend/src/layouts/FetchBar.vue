@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { useIsFetching } from '@tanstack/vue-query'
 import { onBeforeUnmount, ref, watch } from 'vue'
 
@@ -8,6 +9,7 @@ import { onBeforeUnmount, ref, watch } from 'vue'
  * appears if a fetch takes longer than SHOW_AFTER_MS, so fast responses never flash.
  */
 const SHOW_AFTER_MS = 300
+const { t } = useI18n()
 const fetching = useIsFetching()
 const visible = ref(false)
 let timer: ReturnType<typeof setTimeout> | undefined
@@ -31,7 +33,7 @@ onBeforeUnmount(() => clearTimeout(timer))
       visible && 'is-visible',
     ]"
     role="progressbar"
-    aria-label="Memperbarui data"
+    :aria-label="t('nav.refreshing')"
     :aria-hidden="!visible"
   >
     <span class="fetch-bar-run" />

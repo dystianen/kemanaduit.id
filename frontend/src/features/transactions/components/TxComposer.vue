@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useSessionStore } from '@/features/auth/store'
@@ -16,6 +17,7 @@ const route = useRoute()
 const router = useRouter()
 const toast = useToast()
 const composer = useTxComposer()
+const { t } = useI18n()
 
 const gid = computed(() => session.activeGroup?.id)
 // Fetched only once the modal is first opened; then kept fresh by vue-query.
@@ -54,8 +56,7 @@ watch(
   { immediate: true },
 )
 
-const messageOf = (e: unknown) =>
-  e instanceof ApiError ? e.message : 'Gagal menyimpan transaksi. Coba lagi.'
+const messageOf = (e: unknown) => (e instanceof ApiError ? e.message : t('transactions.saveFailed'))
 
 async function onSubmit(payload: TxFormPayload) {
   error.value = null
@@ -68,7 +69,7 @@ async function onSubmit(payload: TxFormPayload) {
       await create.mutateAsync(payload)
     }
     composer.close()
-    toast.success('Transaksi disimpan.')
+    toast.success(t('transactions.saved'))
   } catch (e) {
     // Validation errors belong next to the form; others are also announced as a toast.
     error.value = messageOf(e)

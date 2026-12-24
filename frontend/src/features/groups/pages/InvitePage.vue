@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { CloudOff, LinkIcon, Users } from 'lucide-vue-next'
 import { computed, onMounted, ref } from 'vue'
+import { I18nT, useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { useAppConfig } from '@/features/auth/api'
 import DevLoginForm from '@/features/auth/components/DevLoginForm.vue'
@@ -19,6 +20,7 @@ const route = useRoute()
 const router = useRouter()
 const session = useSessionStore()
 const toast = useToast()
+const { t } = useI18n()
 
 const token = computed(() => String(route.params.token ?? ''))
 const preview = useInvitePreview(token)
@@ -55,10 +57,10 @@ async function join() {
   error.value = null
   try {
     const group = await accept.mutateAsync(token.value)
-    toast.success(`Kamu bergabung ke grup ${group.name}.`)
+    toast.success(t('invite.joined', { name: group.name }))
     await router.replace('/dashboard')
   } catch (e) {
-    error.value = e instanceof ApiError ? e.message : 'Gagal bergabung. Coba lagi.'
+    error.value = e instanceof ApiError ? e.message : t('invite.joinFailed')
   }
 }
 </script>
@@ -81,12 +83,12 @@ async function join() {
           <LinkIcon :size="28" :stroke-width="1.75" />
         </div>
         <h1 class="mt-6 text-[24px] leading-tight text-fg" data-test="invite-invalid">
-          Link undangan sudah tidak berlaku.
+          {{ t('invite.invalid') }}
         </h1>
         <p class="mt-2 max-w-xs text-[15px] leading-relaxed text-fg-muted">
-          Minta pemilik grup membuat link baru untukmu.
+          {{ t('invite.invalidHint') }}
         </p>
-        <AppButton class="mt-8" variant="ghost" to="/">Ke beranda</AppButton>
+        <AppButton class="mt-8" variant="ghost" to="/">{{ t('invite.home') }}</AppButton>
       </template>
 
       <template v-else-if="loadFailed">
@@ -96,12 +98,12 @@ async function join() {
         >
           <CloudOff :size="28" :stroke-width="1.75" />
         </div>
-        <h1 class="mt-6 text-[24px] leading-tight text-fg">Gagal memuat undangan</h1>
+        <h1 class="mt-6 text-[24px] leading-tight text-fg">{{ t('invite.loadFailed') }}</h1>
         <p class="mt-2 max-w-xs text-[15px] leading-relaxed text-fg-muted">
-          {{ preview.error.value?.message ?? 'Periksa koneksi lalu coba lagi.' }}
+          {{ preview.error.value?.message ?? t('errors.checkConnection') }}
         </p>
         <AppButton class="mt-8" :loading="preview.isFetching.value" @click="preview.refetch()">
-          Coba lagi
+          {{ t('common.retry') }}
         </AppButton>
       </template>
 
@@ -112,13 +114,19 @@ async function join() {
         >
           <Users :size="28" :stroke-width="1.75" />
         </div>
-        <p class="mt-6 text-xs font-semibold tracking-wider text-accent uppercase">Undangan Grup</p>
+        <p class="mt-6 text-xs font-semibold tracking-wider text-accent uppercase">
+          {{ t('invite.eyebrow') }}
+        </p>
         <h1 class="mt-2 text-[26px] leading-tight text-fg [overflow-wrap:anywhere]">
-          {{ preview.data.value.inviter_name }} mengundangmu ke grup
-          {{ preview.data.value.group_name }}
+          {{
+            t('invite.headline', {
+              inviter: preview.data.value.inviter_name,
+              group: preview.data.value.group_name,
+            })
+          }}
         </h1>
         <p class="mt-2 max-w-xs text-[15px] leading-relaxed text-fg-muted">
-          Catat dan pantau keuangan bersama di Northstar.
+          {{ t('invite.tagline') }}
         </p>
 
         <div class="mt-8 flex w-full flex-col gap-4">
@@ -132,19 +140,20 @@ async function join() {
               :loading="accept.isPending.value"
               @click="join"
             >
-              Gabung
+              {{ t('invite.join') }}
             </AppButton>
-            <p class="text-sm text-fg-subtle">
-              Masuk sebagai
-              <span class="font-semibold text-fg-muted">{{ session.me.display_name }}</span>
-            </p>
+            <I18nT keypath="invite.signedInAs" tag="p" class="text-sm text-fg-subtle">
+              <template #name>
+                <span class="font-semibold text-fg-muted">{{ session.me.display_name }}</span>
+              </template>
+            </I18nT>
           </template>
 
           <template v-else-if="loginRequired">
-            <p class="text-[15px] text-fg-muted">Masuk dulu untuk bergabung.</p>
+            <p class="text-[15px] text-fg-muted">{{ t('invite.loginFirst') }}</p>
             <Skeleton v-if="config.isPending.value" class="mx-auto h-12 w-60" rounded="control" />
             <p v-else-if="config.isError.value" class="text-sm text-expense" role="alert">
-              Tidak dapat memuat konfigurasi server.
+              {{ t('common.configFailed') }}
             </p>
             <TelegramLoginButton
               v-else

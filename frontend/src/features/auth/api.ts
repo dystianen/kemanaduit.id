@@ -6,10 +6,12 @@ export const authApi = {
   me: () => api<Me>('GET', '/me'),
   patchMe: (patch: MePatch) => api<Me>('PATCH', '/me', patch),
   setActiveGroup: (groupId: number) => api<Me>('PUT', '/me/active-group', { group_id: groupId }),
-  telegram: (payload: TelegramAuthPayload) => api<Me>('POST', '/auth/telegram', payload),
+  /** `language` (e.g. `navigator.language`) is only used when the account is created. */
+  telegram: (payload: TelegramAuthPayload, language?: string) =>
+    api<Me>('POST', '/auth/telegram', { ...payload, language }),
   magic: (token: string) => api<Me>('POST', '/auth/magic', { token }),
-  devLogin: (telegramId: number, name: string) =>
-    api<Me>('POST', '/auth/dev-login', { telegram_id: telegramId, name }),
+  devLogin: (telegramId: number, name: string, language?: string) =>
+    api<Me>('POST', '/auth/dev-login', { telegram_id: telegramId, name, language }),
   logout: () => api<void>('POST', '/auth/logout'),
 }
 

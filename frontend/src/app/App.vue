@@ -1,9 +1,19 @@
 <script setup lang="ts">
-import { defineAsyncComponent } from 'vue'
+import { defineAsyncComponent, watchEffect } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useRoute } from 'vue-router'
 import Toast from '@/shared/ui/Toast.vue'
 
 // Lazy: keeps workbox-window and the update card out of the entry chunk.
 const PwaUpdater = defineAsyncComponent(() => import('./PwaUpdater.vue'))
+
+const route = useRoute()
+const { t } = useI18n()
+// Follows both navigation and language switches.
+watchEffect(() => {
+  const key = route.meta.titleKey
+  document.title = key ? `${t(key)} · Northstar` : 'Northstar'
+})
 </script>
 
 <template>

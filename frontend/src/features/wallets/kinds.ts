@@ -9,9 +9,7 @@ export const walletIcons: Record<WalletKind, Component> = {
   other: CircleDashed,
 }
 
-export const walletKinds: Record<WalletKind, string> = {
-  cash: 'Tunai',
-  bank: 'Bank',
-  ewallet: 'E-wallet',
-  other: 'Lainnya',
-}
+export const WALLET_KINDS: readonly WalletKind[] = ['cash', 'bank', 'ewallet', 'other']
+
+/** i18n key of a wallet kind's label (`Tunai` / `Cash`, …). */
+export const walletKindKey = (kind: WalletKind) => `wallets.kinds.${kind}`

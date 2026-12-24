@@ -1,3 +1,5 @@
+import { currentLocale, t } from '@/shared/i18n'
+
 export class ApiError extends Error {
   status: number
   code: string
@@ -34,10 +36,10 @@ export function withQuery(
 }
 
 function fallbackMessage(status: number): string {
-  if (status === 401) return 'Sesi berakhir. Silakan masuk lagi.'
-  if (status === 404) return 'Data tidak ditemukan.'
-  if (status >= 500) return 'Terjadi kesalahan di server. Coba lagi nanti.'
-  return 'Permintaan gagal.'
+  if (status === 401) return t('errors.sessionExpired')
+  if (status === 404) return t('errors.notFound')
+  if (status >= 500) return t('errors.server')
+  return t('errors.requestFailed')
 }
 
 /**
@@ -51,7 +53,8 @@ async function send(
   accept: string,
 ): Promise<Response> {
   const m = method.toUpperCase()
-  const headers: Record<string, string> = { Accept: accept }
+  // The server localizes error messages (session user's language, else Accept-Language).
+  const headers: Record<string, string> = { Accept: accept, 'Accept-Language': currentLocale() }
   const init: RequestInit = { method: m, credentials: 'include', headers }
   if (BODY_METHODS.has(m)) {
     headers['Content-Type'] = 'application/json'
@@ -62,7 +65,7 @@ async function send(
   try {
     res = await fetch(`/api${path}`, init)
   } catch {
-    throw new ApiError(0, 'network', 'Tidak dapat terhubung ke server. Periksa koneksi Anda.')
+    throw new ApiError(0, 'network', t('errors.network'))
   }
 
   if (res.status === 401) onUnauthorized?.()
@@ -94,7 +97,7 @@ export async function api<T>(method: string, path: string, body?: unknown): Prom
   try {
     return JSON.parse(text) as T
   } catch {
-    throw new ApiError(res.status, 'internal', 'Respons server tidak valid.')
+    throw new ApiError(res.status, 'internal', t('errors.invalidResponse'))
   }
 }
 

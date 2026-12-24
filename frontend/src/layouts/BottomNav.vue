@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { ChevronRight, LogOut, Menu, Plus } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
@@ -7,6 +8,7 @@ import Modal from '@/shared/ui/Modal.vue'
 import { mainNav, settingsNav, type NavItem } from './nav'
 
 const emit = defineEmits<{ logout: [] }>()
+const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const menuOpen = ref(false)
@@ -101,7 +103,7 @@ function logout() {
   <nav
     ref="navEl"
     class="fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+0.5rem)] z-30 h-[96px] md:hidden"
-    aria-label="Navigasi utama"
+    :aria-label="t('nav.main')"
   >
     <!-- Glass surface clipped to the outline, plus the hairline border drawn on top. -->
     <div class="nav-surface absolute inset-0" :style="{ clipPath: `path('${outline}')` }" />
@@ -128,13 +130,13 @@ function logout() {
         :class="['tab', route.name === item.name ? 'text-on-accent' : 'text-fg-muted']"
       >
         <component :is="item.icon" :size="20" :stroke-width="1.75" />
-        <span>{{ item.label }}</span>
+        <span>{{ t(item.labelKey) }}</span>
       </RouterLink>
 
       <!-- Label under the raised add button; the icon slot is covered by the button. -->
       <div class="tab pointer-events-none text-fg" aria-hidden="true">
         <span class="h-5" />
-        <span>Catat</span>
+        <span>{{ t('nav.record') }}</span>
       </div>
 
       <RouterLink
@@ -145,7 +147,7 @@ function logout() {
         :class="['tab', route.name === item.name ? 'text-on-accent' : 'text-fg-muted']"
       >
         <component :is="item.icon" :size="20" :stroke-width="1.75" />
-        <span>{{ item.label }}</span>
+        <span>{{ t(item.labelKey) }}</span>
       </RouterLink>
 
       <button
@@ -156,14 +158,14 @@ function logout() {
         @click="menuOpen = true"
       >
         <Menu :size="20" :stroke-width="1.75" />
-        <span>Menu</span>
+        <span>{{ t('nav.menu') }}</span>
       </button>
     </div>
 
     <button
       type="button"
       class="fab absolute top-1.5 left-1/2 grid size-[58px] -translate-x-1/2 place-items-center rounded-full bg-accent text-on-accent"
-      aria-label="Catat transaksi baru"
+      :aria-label="t('nav.recordNew')"
       aria-haspopup="dialog"
       @click="composer.openNew()"
     >
@@ -171,7 +173,7 @@ function logout() {
     </button>
   </nav>
 
-  <Modal :open="menuOpen" title="Menu" @close="menuOpen = false">
+  <Modal :open="menuOpen" :title="t('nav.menu')" @close="menuOpen = false">
     <ul class="flex flex-col gap-2">
       <li v-for="item in menuItems" :key="item.name">
         <button
@@ -191,7 +193,7 @@ function logout() {
             :size="20"
             :stroke-width="1.75"
           />
-          <span class="flex-1">{{ item.label }}</span>
+          <span class="flex-1">{{ t(item.labelKey) }}</span>
           <ChevronRight
             :class="route.name === item.name ? 'text-on-accent/60' : 'text-fg-subtle'"
             :size="18"
@@ -206,7 +208,7 @@ function logout() {
           @click="logout"
         >
           <LogOut :size="20" :stroke-width="1.75" />
-          <span>Keluar</span>
+          <span>{{ t('common.logout') }}</span>
         </button>
       </li>
     </ul>

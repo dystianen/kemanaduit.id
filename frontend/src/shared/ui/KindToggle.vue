@@ -1,12 +1,14 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import type { TxKind } from '@/shared/api/types'
 
 defineProps<{ label: string }>()
 const model = defineModel<TxKind>({ required: true })
+const { t } = useI18n()
 
-const kinds: { value: TxKind; label: string }[] = [
-  { value: 'expense', label: 'Pengeluaran' },
-  { value: 'income', label: 'Pemasukan' },
+const kinds: { value: TxKind; labelKey: string }[] = [
+  { value: 'expense', labelKey: 'common.expense' },
+  { value: 'income', labelKey: 'common.income' },
 ]
 </script>
 
@@ -24,7 +26,7 @@ const kinds: { value: TxKind; label: string }[] = [
       ]"
       @click="model = k.value"
     >
-      {{ k.label }}
+      {{ t(k.labelKey) }}
     </button>
   </div>
 </template>

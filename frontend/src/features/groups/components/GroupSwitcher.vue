@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { Check, ChevronDown, User, Users } from 'lucide-vue-next'
 import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 import { useSessionStore } from '@/features/auth/store'
@@ -7,6 +8,7 @@ import { useToast } from '@/shared/ui/useToast'
 
 const session = useSessionStore()
 const toast = useToast()
+const { t } = useI18n()
 const open = ref(false)
 const busy = ref(false)
 const root = ref<HTMLElement | null>(null)
@@ -69,7 +71,7 @@ async function select(id: number) {
   try {
     await session.switchGroup(id)
   } catch (e) {
-    toast.error(e instanceof ApiError ? e.message : 'Gagal mengganti grup.')
+    toast.error(e instanceof ApiError ? e.message : t('groups.switchFailed'))
   } finally {
     busy.value = false
   }
@@ -102,8 +104,8 @@ async function select(id: number) {
       >
         <component :is="active?.is_personal ? User : Users" :size="16" :stroke-width="1.75" />
       </span>
-      <span class="sr-only">Grup aktif:</span>
-      <span class="truncate">{{ active?.name ?? 'Pilih grup' }}</span>
+      <span class="sr-only">{{ t('groups.activeSr') }}</span>
+      <span class="truncate">{{ active?.name ?? t('groups.pick') }}</span>
       <ChevronDown
         :class="[
           'shrink-0 transition-[rotate] duration-(--duration-base) ease-out',
@@ -126,7 +128,7 @@ async function select(id: number) {
         :id="menuId"
         ref="menu"
         role="menu"
-        aria-label="Pilih grup"
+        :aria-label="t('groups.pick')"
         class="glass-strong absolute top-full left-0 z-40 mt-2 w-[min(18rem,calc(100vw-2rem))] origin-top-left rounded-inner bg-bg/80 p-1.5 md:right-0 md:left-auto md:origin-top-right"
         @keydown="onMenuKey"
       >
@@ -162,8 +164,8 @@ async function select(id: number) {
             >
               {{
                 g.is_personal
-                  ? 'Pribadi'
-                  : `${g.member_count} anggota · ${g.role === 'owner' ? 'Pemilik' : 'Anggota'}`
+                  ? t('groups.personal')
+                  : `${t('groups.memberCount', g.member_count)} · ${t(g.role === 'owner' ? 'groups.owner' : 'groups.member')}`
               }}
             </span>
           </span>

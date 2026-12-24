@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { AtSign, LogOut } from 'lucide-vue-next'
+import { useI18n } from 'vue-i18n'
+import { AtSign, Languages, LogOut } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { authApi } from '@/features/auth/api'
 import { useSessionStore } from '@/features/auth/store'
 import { ApiError } from '@/shared/api/client'
-import type { Me, MePatch } from '@/shared/api/types'
+import type { Language, Me, MePatch } from '@/shared/api/types'
 import {
   addDays,
   formatShortDate,
@@ -24,15 +25,19 @@ import InstallAppCard from '../components/InstallAppCard.vue'
 const session = useSessionStore()
 const router = useRouter()
 const toast = useToast()
+const { t } = useI18n()
 
 const OTHER = '__other__'
 const ZONES = ['Asia/Jakarta', 'Asia/Makassar', 'Asia/Jayapura']
-const zoneOptions = [
+const ZONE_OPTIONS = [
   { value: 'Asia/Jakarta', label: 'WIB — Asia/Jakarta' },
   { value: 'Asia/Makassar', label: 'WITA — Asia/Makassar' },
   { value: 'Asia/Jayapura', label: 'WIT — Asia/Jayapura' },
-  { value: OTHER, label: 'Lainnya…' },
 ]
+const zoneOptions = computed(() => [
+  ...ZONE_OPTIONS,
+  { value: OTHER, label: t('common.otherEllipsis') },
+])
 
 const name = ref('')
 const zone = ref<string>('Asia/Jakarta')
@@ -69,9 +74,8 @@ const timezone = computed(() => (zone.value === OTHER ? otherZone.value.trim() :
 function validate(): MePatch | null {
   const n = name.value.trim()
   const len = [...n].length
-  nameError.value =
-    len === 0 ? 'Nama tampilan wajib diisi.' : len > 64 ? 'Maksimal 64 karakter.' : null
-  zoneError.value = timezone.value ? null : 'Isi zona waktu, mis. Asia/Singapore.'
+  nameError.value = len === 0 ? t('settings.nameRequired') : len > 64 ? t('settings.nameMax') : null
+  zoneError.value = timezone.value ? null : t('settings.zoneRequired')
   if (nameError.value || zoneError.value) return null
   return { display_name: n, timezone: timezone.value }
 }
@@ -86,9 +90,9 @@ async function save() {
     const updated = await authApi.patchMe(patch)
     session.setMe(updated)
     reset(updated)
-    toast.success('Pengaturan disimpan.')
+    toast.success(t('settings.saved'))
   } catch (e) {
-    error.value = e instanceof ApiError ? e.message : 'Gagal menyimpan. Coba lagi.'
+    error.value = e instanceof ApiError ? e.message : t('common.saveFailed')
     if (!(e instanceof ApiError && e.status === 422)) toast.error(error.value)
   } finally {
     saving.value = false
@@ -96,11 +100,9 @@ async function save() {
 }
 
 // --- Siklus bulanan (payday cutoff) ---
-const PRESETS = [
-  { value: 1, label: 'Tanggal 1' },
-  { value: 25, label: 'Tanggal 25' },
-  { value: 31, label: 'Akhir bulan' },
-]
+const PRESETS = [1, 25, 31].map((value) => ({ value }))
+const presetLabel = (day: number) =>
+  day === 31 ? t('settings.cycle.endOfMonth') : t('settings.cycle.day', { n: day })
 const cycleDay = ref(1)
 const customOpen = ref(false)
 const customText = ref('1')
@@ -138,13 +140,13 @@ function pickCustom() {
 }
 function onCustomInput() {
   cycleFormError.value = null
-  const t = String(customText.value).trim()
-  const n = Number(t)
-  if (t !== '' && Number.isInteger(n) && n >= 1 && n <= 31) {
+  const text = String(customText.value).trim()
+  const n = Number(text)
+  if (text !== '' && Number.isInteger(n) && n >= 1 && n <= 31) {
     cycleDay.value = n
     cycleError.value = null
   } else {
-    cycleError.value = 'Isi angka 1 sampai 31.'
+    cycleError.value = t('settings.cycle.customError')
   }
 }
 watch(customText, onCustomInput)
@@ -170,12 +172,35 @@ async function saveCycle() {
     const updated = await authApi.patchMe({ period_start_day: cycleDay.value })
     session.setMe(updated)
     resetCycle(updated)
-    toast.success('Siklus bulanan disimpan.')
+    toast.success(t('settings.cycle.saved'))
   } catch (e) {
-    cycleFormError.value = e instanceof ApiError ? e.message : 'Gagal menyimpan. Coba lagi.'
+    cycleFormError.value = e instanceof ApiError ? e.message : t('common.saveFailed')
     if (!(e instanceof ApiError && e.status === 422)) toast.error(cycleFormError.value)
   } finally {
     cycleSaving.value = false
+  }
+}
+
+// --- Bahasa / Language ---
+const LANGUAGES: { value: Language; label: string }[] = [
+  { value: 'id', label: 'Bahasa Indonesia' },
+  { value: 'en', label: 'English' },
+]
+const languageSaving = ref<Language | null>(null)
+
+/** Saves at once; `setMe` switches the UI (no reload) and refetches server-localized data. */
+async function pickLanguage(language: Language) {
+  if (languageSaving.value || session.me?.language === language) return
+  languageSaving.value = language
+  try {
+    const updated = await authApi.patchMe({ language })
+    session.setMe(updated)
+    // Already in the new language.
+    toast.success(t('settings.language.saved'))
+  } catch (e) {
+    toast.error(e instanceof ApiError ? e.message : t('common.saveFailed'))
+  } finally {
+    languageSaving.value = null
   }
 }
 
@@ -185,7 +210,7 @@ async function logout() {
   try {
     await session.logout()
   } catch {
-    toast.error('Gagal keluar dari server, sesi lokal sudah dihapus.')
+    toast.error(t('common.logoutFailed'))
   } finally {
     loggingOut.value = false
   }
@@ -196,8 +221,8 @@ async function logout() {
 <template>
   <div class="stagger grid items-start gap-5 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
     <GlassCard as="section" padding="none" class="p-5 md:p-8" aria-labelledby="profile-heading">
-      <h2 id="profile-heading" class="text-xl text-fg">Profil</h2>
-      <p class="mt-1 text-sm text-fg-muted">Nama dan preferensi laporan untuk akunmu.</p>
+      <h2 id="profile-heading" class="text-xl text-fg">{{ t('settings.profile') }}</h2>
+      <p class="mt-1 text-sm text-fg-muted">{{ t('settings.profileDesc') }}</p>
 
       <form
         class="mt-6 flex flex-col gap-5"
@@ -207,7 +232,7 @@ async function logout() {
       >
         <AppInput
           v-model="name"
-          label="Nama Tampilan"
+          :label="t('settings.displayName')"
           data-test="settings-name"
           maxlength="64"
           autocomplete="name"
@@ -217,20 +242,20 @@ async function logout() {
         <div class="flex flex-col gap-3">
           <AppSelect
             v-model="zone"
-            label="Zona Waktu"
+            :label="t('settings.timezone')"
             data-test="settings-zone"
             :options="zoneOptions"
           />
           <AppInput
             v-if="zone === OTHER"
             v-model="otherZone"
-            label="Zona waktu lain"
+            :label="t('settings.otherZone')"
             data-test="settings-zone-other"
-            placeholder="mis. Asia/Singapore"
+            :placeholder="t('settings.zonePlaceholder')"
             autocomplete="off"
             autocapitalize="off"
             spellcheck="false"
-            hint="Nama zona IANA, mis. Asia/Singapore atau Europe/Amsterdam."
+            :hint="t('settings.zoneHint')"
             :error="zoneError"
           />
         </div>
@@ -238,18 +263,17 @@ async function logout() {
         <FormAlert v-if="error" :message="error" />
 
         <div class="flex justify-end">
-          <AppButton type="submit" variant="primary" :loading="saving">Simpan</AppButton>
+          <AppButton type="submit" variant="primary" :loading="saving">{{
+            t('common.save')
+          }}</AppButton>
         </div>
       </form>
     </GlassCard>
 
     <div class="flex flex-col gap-5">
       <GlassCard as="section" padding="none" class="p-5 md:p-6" aria-labelledby="cycle-heading">
-        <h2 id="cycle-heading" class="text-xl text-fg">Siklus bulanan</h2>
-        <p class="mt-1 text-sm text-fg-muted">
-          Ringkasan 'bulan ini' di dashboard, bot, dan ekspor dimulai dari tanggal ini. Cocok diisi
-          tanggal gajian.
-        </p>
+        <h2 id="cycle-heading" class="text-xl text-fg">{{ t('settings.cycle.title') }}</h2>
+        <p class="mt-1 text-sm text-fg-muted">{{ t('settings.cycle.desc') }}</p>
 
         <form
           class="mt-5 flex flex-col gap-4"
@@ -257,7 +281,11 @@ async function logout() {
           novalidate
           @submit.prevent="saveCycle"
         >
-          <div class="flex flex-wrap gap-2" role="group" aria-label="Tanggal mulai siklus">
+          <div
+            class="flex flex-wrap gap-2"
+            role="group"
+            :aria-label="t('settings.cycle.groupAria')"
+          >
             <button
               v-for="p in PRESETS"
               :key="p.value"
@@ -272,7 +300,7 @@ async function logout() {
               ]"
               @click="pickPreset(p.value)"
             >
-              {{ p.label }}
+              {{ presetLabel(p.value) }}
             </button>
             <button
               type="button"
@@ -284,7 +312,7 @@ async function logout() {
               ]"
               @click="pickCustom"
             >
-              Lainnya…
+              {{ t('common.otherEllipsis') }}
             </button>
           </div>
 
@@ -292,7 +320,7 @@ async function logout() {
             v-if="customOpen"
             v-model="customText"
             class="sm:max-w-48"
-            label="Tanggal (1–31)"
+            :label="t('settings.cycle.customLabel')"
             data-test="cycle-custom"
             type="number"
             inputmode="numeric"
@@ -307,24 +335,60 @@ async function logout() {
             aria-live="polite"
           >
             <template v-if="preview">
-              <p class="text-fg">Periode berjalan: {{ preview.current }}</p>
-              <p class="mt-1 text-fg-muted">Periode berikutnya mulai: {{ preview.next }}</p>
+              <p class="text-fg">{{ t('settings.cycle.current', { label: preview.current }) }}</p>
+              <p class="mt-1 text-fg-muted">
+                {{ t('settings.cycle.next', { date: preview.next }) }}
+              </p>
             </template>
-            <p v-else class="text-fg-muted">Isi tanggal 1–31 untuk melihat pratinjau.</p>
+            <p v-else class="text-fg-muted">{{ t('settings.cycle.previewEmpty') }}</p>
           </div>
 
           <FormAlert v-if="cycleFormError" :message="cycleFormError" />
 
           <div class="flex justify-end">
             <AppButton type="submit" variant="primary" :loading="cycleSaving">
-              Simpan siklus
+              {{ t('settings.cycle.save') }}
             </AppButton>
           </div>
         </form>
       </GlassCard>
 
+      <GlassCard
+        as="section"
+        padding="none"
+        class="p-5 md:p-6"
+        aria-labelledby="language-heading"
+        data-test="language-card"
+      >
+        <h2 id="language-heading" class="flex items-center gap-2 text-xl text-fg">
+          <Languages class="text-accent" :size="20" :stroke-width="1.75" aria-hidden="true" />
+          {{ t('settings.language.title') }}
+        </h2>
+        <p class="mt-1 text-sm text-fg-muted">{{ t('settings.language.desc') }}</p>
+        <div
+          class="mt-4 flex flex-wrap gap-2"
+          role="group"
+          :aria-label="t('settings.language.aria')"
+        >
+          <AppButton
+            v-for="l in LANGUAGES"
+            :key="l.value"
+            size="sm"
+            :lang="l.value"
+            :variant="session.me?.language === l.value ? 'primary' : 'ghost'"
+            :aria-pressed="session.me?.language === l.value"
+            :loading="languageSaving === l.value"
+            :disabled="languageSaving != null && languageSaving !== l.value"
+            :data-test="`language-${l.value}`"
+            @click="pickLanguage(l.value)"
+          >
+            {{ l.label }}
+          </AppButton>
+        </div>
+      </GlassCard>
+
       <GlassCard as="section" padding="none" class="p-5 md:p-6" aria-labelledby="linked-heading">
-        <h2 id="linked-heading" class="text-xl text-fg">Akun Terhubung</h2>
+        <h2 id="linked-heading" class="text-xl text-fg">{{ t('settings.linked') }}</h2>
         <div
           class="mt-4 flex items-center gap-3 rounded-inner border border-glass-border bg-glass px-4 py-3"
         >
@@ -340,7 +404,7 @@ async function logout() {
               {{
                 session.me?.telegram_username
                   ? `@${session.me.telegram_username}`
-                  : 'Belum terhubung'
+                  : t('settings.notLinked')
               }}
             </p>
           </div>
@@ -350,11 +414,11 @@ async function logout() {
       <InstallAppCard />
 
       <GlassCard as="section" padding="none" class="p-5 md:p-6" aria-labelledby="session-heading">
-        <h2 id="session-heading" class="text-xl text-fg">Sesi</h2>
-        <p class="mt-1 text-sm text-fg-muted">Keluar dari dashboard di perangkat ini.</p>
+        <h2 id="session-heading" class="text-xl text-fg">{{ t('settings.session') }}</h2>
+        <p class="mt-1 text-sm text-fg-muted">{{ t('settings.sessionDesc') }}</p>
         <AppButton class="mt-4" variant="danger" :loading="loggingOut" @click="logout">
           <LogOut :size="18" :stroke-width="1.75" aria-hidden="true" />
-          Keluar
+          {{ t('common.logout') }}
         </AppButton>
       </GlassCard>
     </div>

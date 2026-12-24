@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { computed } from 'vue'
 import type { Category, Member, TxKind, Wallet } from '@/shared/api/types'
 import AppInput from '@/shared/ui/AppInput.vue'
@@ -12,11 +13,12 @@ const props = defineProps<{
   members: Member[]
 }>()
 const model = defineModel<TxFilters>({ required: true })
+const { t } = useI18n()
 
-const kindOptions: { value: TxKind; label: string }[] = [
-  { value: 'expense', label: 'Pengeluaran' },
-  { value: 'income', label: 'Pemasukan' },
-]
+const kindOptions = computed<{ value: TxKind; label: string }[]>(() => [
+  { value: 'expense', label: t('common.expense') },
+  { value: 'income', label: t('common.income') },
+])
 const categoryOptions = computed(() =>
   props.categories
     .filter((c) => !model.value.kind || c.kind === model.value.kind)
@@ -43,43 +45,43 @@ const date = (v: string | number | null) => (v ? String(v) : null)
 <template>
   <AppSelect
     :model-value="model.kind"
-    label="Tipe"
-    placeholder="Semua tipe"
+    :label="t('common.type')"
+    :placeholder="t('transactions.filters.allTypes')"
     :options="kindOptions"
     @update:model-value="set('kind', $event)"
   />
   <AppSelect
     :model-value="model.category_id"
-    label="Kategori"
-    placeholder="Semua kategori"
+    :label="t('common.category')"
+    :placeholder="t('transactions.filters.allCategories')"
     :options="categoryOptions"
     @update:model-value="set('category_id', $event)"
   />
   <AppSelect
     :model-value="model.wallet_id"
-    label="Kantong"
-    placeholder="Semua kantong"
+    :label="t('common.wallet')"
+    :placeholder="t('transactions.filters.allWallets')"
     :options="walletOptions"
     @update:model-value="set('wallet_id', $event)"
   />
   <AppSelect
     v-if="members.length > 0"
     :model-value="model.created_by"
-    label="Anggota"
-    placeholder="Semua anggota"
+    :label="t('common.member')"
+    :placeholder="t('transactions.filters.allMembers')"
     :options="memberOptions"
     @update:model-value="set('created_by', $event)"
   />
   <AppInput
     :model-value="model.from ?? ''"
-    label="Dari tanggal"
+    :label="t('transactions.filters.from')"
     type="date"
     :max="model.to ?? undefined"
     @update:model-value="set('from', date($event))"
   />
   <AppInput
     :model-value="model.to ?? ''"
-    label="Sampai tanggal"
+    :label="t('transactions.filters.to')"
     type="date"
     :min="model.from ?? undefined"
     @update:model-value="set('to', date($event))"

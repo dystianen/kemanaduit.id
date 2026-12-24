@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { ArrowRight, CloudOff, MessageSquarePlus, Plus, Send } from 'lucide-vue-next'
 import { computed } from 'vue'
+import { I18nT, useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import { useAppConfig } from '@/features/auth/api'
 import { useSessionStore } from '@/features/auth/store'
 import TxList from '@/features/transactions/components/TxList.vue'
 import { useTxComposer } from '@/features/transactions/composer'
-import { walletIcons, walletKinds } from '@/features/wallets/kinds'
+import { walletIcons, walletKindKey } from '@/features/wallets/kinds'
 import { telegramUrl } from '@/layouts/nav'
 import { ApiError } from '@/shared/api/client'
 import { formatRupiah } from '@/shared/lib/format'
@@ -24,6 +25,7 @@ import TrendChart from '../components/TrendChart.vue'
 const session = useSessionStore()
 const config = useAppConfig()
 const composer = useTxComposer()
+const { t } = useI18n()
 const gid = computed(() => session.activeGroup?.id)
 
 const today = computed(() => toIsoDate(todayInTimezone(session.me?.timezone ?? 'Asia/Jakarta')))
@@ -36,7 +38,9 @@ const month = computed(() =>
 )
 const monthLabel = computed(() => periodLabel('month', month.value))
 const heroTitle = computed(() =>
-  (session.me?.period_start_day ?? 1) === 1 ? 'Selisih bulan ini' : 'Selisih periode ini',
+  (session.me?.period_start_day ?? 1) === 1
+    ? t('overview.netThisMonth')
+    : t('overview.netThisPeriod'),
 )
 
 const overview = useOverview(gid, month)
@@ -51,7 +55,9 @@ const prev30 = useDaily(gid, () => ({
   to: addDays(today.value, -30),
 }))
 
-const firstName = computed(() => (session.me?.display_name ?? '').trim().split(/\s+/)[0] || 'kamu')
+const firstName = computed(
+  () => (session.me?.display_name ?? '').trim().split(/\s+/)[0] || t('overview.you'),
+)
 const botUrl = computed(() =>
   config.data.value?.bot_username ? telegramUrl(config.data.value.bot_username) : null,
 )
@@ -61,7 +67,7 @@ const loading = computed(() => overview.isPending.value)
 const net = computed(() => o.value?.net ?? 0)
 const money = (n: number | undefined) => formatRupiah(n ?? 0)
 const errorMessage = (e: unknown) =>
-  e instanceof ApiError ? e.message : 'Periksa koneksi lalu coba lagi.'
+  e instanceof ApiError ? e.message : t('errors.checkConnection')
 
 const total30 = computed(() => (last30.data.value ?? []).reduce((s, d) => s + d.total, 0))
 const totalPrev30 = computed(() => (prev30.data.value ?? []).reduce((s, d) => s + d.total, 0))
@@ -77,13 +83,13 @@ const trendDelta = computed(() => {
 <template>
   <EmptyState
     v-if="overview.isError.value"
-    title="Gagal memuat overview"
+    :title="t('overview.loadFailed')"
     :description="errorMessage(overview.error.value)"
     :icon="CloudOff"
   >
-    <AppButton :loading="overview.isFetching.value" @click="overview.refetch()"
-      >Coba lagi</AppButton
-    >
+    <AppButton :loading="overview.isFetching.value" @click="overview.refetch()">{{
+      t('common.retry')
+    }}</AppButton>
   </EmptyState>
 
   <div v-else class="grid grid-cols-1 gap-5 md:grid-cols-6 lg:grid-cols-12">
@@ -102,9 +108,16 @@ const trendDelta = computed(() => {
         <div class="relative flex flex-col gap-6">
           <div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-5">
             <div class="min-w-0">
-              <p id="hero-title" class="text-[15px] text-fg-muted">
-                Halo, <span class="font-semibold text-fg">{{ firstName }}</span> 👋
-              </p>
+              <I18nT
+                id="hero-title"
+                keypath="overview.hello"
+                tag="p"
+                class="text-[15px] text-fg-muted"
+              >
+                <template #name>
+                  <span class="font-semibold text-fg">{{ firstName }}</span>
+                </template>
+              </I18nT>
               <p class="mt-4 text-sm text-fg-muted">{{ heroTitle }} · {{ monthLabel }}</p>
               <Skeleton v-if="loading" class="mt-2 h-14 w-64 max-w-full" />
               <div v-else class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -122,13 +135,13 @@ const trendDelta = computed(() => {
                   ]"
                 >
                   <span aria-hidden="true">{{ net >= 0 ? '▲' : '▼' }}</span>
-                  {{ net >= 0 ? 'Surplus' : 'Defisit' }}
+                  {{ net >= 0 ? t('overview.surplus') : t('overview.deficit') }}
                 </span>
               </div>
             </div>
             <AppButton v-if="botUrl" :href="botUrl" variant="primary" size="lg">
               <Send :size="18" :stroke-width="1.75" aria-hidden="true" />
-              Catat via Telegram
+              {{ t('nav.recordViaTelegram') }}
             </AppButton>
             <AppButton
               v-else
@@ -138,28 +151,33 @@ const trendDelta = computed(() => {
               @click="composer.openNew()"
             >
               <Plus :size="20" :stroke-width="1.75" aria-hidden="true" />
-              Catat transaksi
+              {{ t('overview.recordTx') }}
             </AppButton>
           </div>
           <div class="@container">
             <div
               class="grid grid-cols-2 gap-2 rounded-card border border-glass-border bg-glass p-1.5 md:p-2 @[46rem]:grid-cols-4"
             >
-              <StatCard label="Pemasukan" :amount="o?.income ?? 0" tone="cyan" :loading="loading" />
               <StatCard
-                label="Pengeluaran"
+                :label="t('common.income')"
+                :amount="o?.income ?? 0"
+                tone="cyan"
+                :loading="loading"
+              />
+              <StatCard
+                :label="t('common.expense')"
                 :amount="o?.expense ?? 0"
                 strip="expense"
                 :loading="loading"
               />
               <StatCard
-                label="Selisih"
+                :label="t('common.net')"
                 :amount="o?.net ?? 0"
                 :strip="(o?.net ?? 0) < 0 ? 'expense' : 'income'"
                 :loading="loading"
               />
               <StatCard
-                label="Total saldo"
+                :label="t('common.totalBalance')"
                 :amount="o?.total_balance ?? 0"
                 strip="neutral"
                 :loading="loading"
@@ -173,13 +191,13 @@ const trendDelta = computed(() => {
         v-if="!loading && o && o.recent.length === 0"
         class="reveal order-4 md:col-span-6 lg:order-none"
         :style="{ '--i': 3 }"
-        title="Belum ada transaksi."
-        description="Coba ketik “kopi 18rb” di bot Telegram."
+        :title="t('overview.emptyTitle')"
+        :description="t('overview.emptyDesc')"
         :icon="MessageSquarePlus"
       >
         <AppButton v-if="botUrl" :href="botUrl" variant="accent">
           <Send :size="18" :stroke-width="1.75" aria-hidden="true" />
-          Buka bot Telegram
+          {{ t('overview.openBot') }}
         </AppButton>
       </EmptyState>
       <GlassCard
@@ -190,12 +208,12 @@ const trendDelta = computed(() => {
         aria-labelledby="recent-title"
       >
         <div class="mb-4 flex items-center justify-between gap-3">
-          <h2 id="recent-title" class="text-lg text-fg">Transaksi Terbaru</h2>
+          <h2 id="recent-title" class="text-lg text-fg">{{ t('overview.recent') }}</h2>
           <RouterLink
             :to="{ name: 'transactions' }"
             class="-mr-2 inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-fg-muted transition-colors hover:bg-glass-strong hover:text-fg"
           >
-            Lihat semua
+            {{ t('overview.seeAll') }}
             <ArrowRight :size="16" :stroke-width="1.75" aria-hidden="true" />
           </RouterLink>
         </div>
@@ -217,7 +235,7 @@ const trendDelta = computed(() => {
       >
         <div class="flex items-start justify-between gap-3">
           <div class="min-w-0">
-            <h2 id="trend-title" class="text-lg">Pengeluaran 30 hari</h2>
+            <h2 id="trend-title" class="text-lg">{{ t('overview.trendTitle') }}</h2>
             <Skeleton v-if="last30.isPending.value" on-accent class="mt-2 h-7 w-32" />
             <p v-else class="mt-1 font-display text-2xl font-semibold tabular-nums">
               {{ money(total30) }}
@@ -226,7 +244,11 @@ const trendDelta = computed(() => {
           <span
             v-if="trendDelta"
             class="mt-1 shrink-0 rounded-full bg-on-accent px-2.5 py-1 text-xs font-semibold text-accent tabular-nums"
-            :aria-label="`${trendDelta.up ? 'Naik' : 'Turun'} ${Math.abs(trendDelta.pct)}% dibanding 30 hari sebelumnya`"
+            :aria-label="
+              t(trendDelta.up ? 'overview.trendUp' : 'overview.trendDown', {
+                pct: Math.abs(trendDelta.pct),
+              })
+            "
           >
             {{ trendDelta.up ? '+' : '' }}{{ trendDelta.pct }}%
           </span>
@@ -236,13 +258,15 @@ const trendDelta = computed(() => {
           class="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs font-medium text-on-accent/75"
         >
           <span class="inline-flex items-center gap-1.5">
-            <span class="h-0.5 w-4 rounded-full bg-on-accent" aria-hidden="true" />30 hari terakhir
+            <span class="h-0.5 w-4 rounded-full bg-on-accent" aria-hidden="true" />{{
+              t('overview.last30')
+            }}
           </span>
           <span class="inline-flex items-center gap-1.5">
             <span
               class="h-0 w-4 border-t-2 border-dashed border-on-accent/35"
               aria-hidden="true"
-            />30 hari sebelumnya
+            />{{ t('overview.prev30') }}
           </span>
         </div>
         <div class="mt-4 h-48 lg:h-64">
@@ -251,21 +275,30 @@ const trendDelta = computed(() => {
             v-else-if="last30.isError.value"
             class="grid h-full place-items-center content-center gap-3 text-center text-sm text-on-accent/75"
           >
-            <p>Grafik gagal dimuat.</p>
-            <AppButton variant="ink" size="sm" @click="last30.refetch()">Coba lagi</AppButton>
+            <p>{{ t('common.chartFailed') }}</p>
+            <AppButton variant="ink" size="sm" @click="last30.refetch()">{{
+              t('common.retry')
+            }}</AppButton>
           </div>
           <p
             v-else-if="trendEmpty"
             class="grid h-full place-items-center px-4 text-center text-sm text-on-accent/75"
           >
-            Belum ada pengeluaran dalam 30 hari terakhir.
+            {{ t('overview.trendEmpty') }}
           </p>
           <TrendChart
             v-else
             variant="onAccent"
             :current="last30.data.value ?? []"
             :previous="prev30.data.value"
-            :label="`Grafik pengeluaran kumulatif 30 hari terakhir, total ${money(total30)}${prev30.data.value ? `, periode lalu ${money(totalPrev30)}` : ''}`"
+            :label="
+              prev30.data.value
+                ? t('overview.trendAriaPrev', {
+                    total: money(total30),
+                    previous: money(totalPrev30),
+                  })
+                : t('overview.trendAria', { total: money(total30) })
+            "
           />
         </div>
       </section>
@@ -278,8 +311,8 @@ const trendDelta = computed(() => {
       >
         <div class="flex items-start justify-between gap-3">
           <div class="min-w-0">
-            <h2 id="wallets-title" class="text-lg text-fg">Saldo per Kantong</h2>
-            <p class="mt-1 text-sm text-fg-muted">Total saldo</p>
+            <h2 id="wallets-title" class="text-lg text-fg">{{ t('overview.walletsTitle') }}</h2>
+            <p class="mt-1 text-sm text-fg-muted">{{ t('common.totalBalance') }}</p>
             <Skeleton v-if="loading" class="mt-1 h-8 w-40" />
             <p
               v-else
@@ -294,7 +327,7 @@ const trendDelta = computed(() => {
           <RouterLink
             :to="{ name: 'wallets' }"
             class="grid size-11 shrink-0 place-items-center rounded-control bg-fg text-on-accent transition-[filter,scale] hover:brightness-95 active:scale-[0.97]"
-            aria-label="Kelola kantong"
+            :aria-label="t('overview.manageWallets')"
           >
             <ArrowRight :size="18" :stroke-width="1.75" />
           </RouterLink>
@@ -316,7 +349,7 @@ const trendDelta = computed(() => {
             </span>
             <div class="min-w-0 flex-1">
               <p class="truncate text-sm font-semibold text-fg">{{ w.name }}</p>
-              <p class="text-xs text-fg-subtle">{{ walletKinds[w.kind] }}</p>
+              <p class="text-xs text-fg-subtle">{{ t(walletKindKey(w.kind)) }}</p>
             </div>
             <span
               :class="[

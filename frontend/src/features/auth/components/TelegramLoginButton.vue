@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { ApiError } from '@/shared/api/client'
 import type { TelegramAuthPayload } from '@/shared/api/types'
@@ -14,6 +15,7 @@ const props = defineProps<{ botUsername: string }>()
 const emit = defineEmits<{ success: []; error: [message: string] }>()
 
 const session = useSessionStore()
+const { t } = useI18n()
 const container = ref<HTMLElement | null>(null)
 const busy = ref(false)
 
@@ -25,7 +27,7 @@ onMounted(() => {
       await session.loginTelegram(user)
       emit('success')
     } catch (e) {
-      emit('error', e instanceof ApiError ? e.message : 'Login Telegram gagal. Coba lagi.')
+      emit('error', e instanceof ApiError ? e.message : t('auth.telegram.failed'))
     } finally {
       busy.value = false
     }
@@ -54,12 +56,14 @@ onBeforeUnmount(() => {
     :aria-busy="busy || undefined"
   >
     <div ref="container" class="flex min-h-12 items-center justify-center" />
-    <p v-if="busy" class="text-sm text-fg-muted" role="status">Memverifikasi akun Telegram…</p>
+    <p v-if="busy" class="text-sm text-fg-muted" role="status">
+      {{ t('auth.telegram.verifying') }}
+    </p>
   </div>
   <p
     v-else
     class="rounded-control border border-glass-border bg-glass px-4 py-3 text-center text-sm text-fg-muted"
   >
-    Login lewat Telegram belum dikonfigurasi di server ini.
+    {{ t('auth.telegram.notConfigured') }}
   </p>
 </template>

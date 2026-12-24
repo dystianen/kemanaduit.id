@@ -1,17 +1,19 @@
 import { apiBlob, withQuery } from '@/shared/api/client'
 import type { TxFilter } from '@/shared/api/types'
-import { fromIsoDate, periodRange, shiftPeriod } from '@/shared/lib/period'
+import { t } from '@/shared/i18n'
+import { formatShortDate, fromIsoDate, periodRange, shiftPeriod } from '@/shared/lib/period'
 import { toApiFilter, type TxFilters } from './filters'
 
 /** Period shortcut of the export dialog. `filter` keeps the page's own date range. */
 export type ExportPeriod = 'filter' | 'this-month' | 'last-month' | 'this-year' | 'all'
 
-export const EXPORT_PERIODS: { value: ExportPeriod; label: string }[] = [
-  { value: 'filter', label: 'Sesuai filter' },
-  { value: 'this-month', label: 'Bulan ini' },
-  { value: 'last-month', label: 'Bulan lalu' },
-  { value: 'this-year', label: 'Tahun ini' },
-  { value: 'all', label: 'Semua' },
+/** `labelKey`: i18n key of the shortcut's button label. */
+export const EXPORT_PERIODS: { value: ExportPeriod; labelKey: string }[] = [
+  { value: 'filter', labelKey: 'transactions.exportModal.periods.filter' },
+  { value: 'this-month', labelKey: 'transactions.exportModal.periods.thisMonth' },
+  { value: 'last-month', labelKey: 'transactions.exportModal.periods.lastMonth' },
+  { value: 'this-year', labelKey: 'transactions.exportModal.periods.thisYear' },
+  { value: 'all', labelKey: 'transactions.exportModal.periods.all' },
 ]
 
 export const FALLBACK_FILENAME = 'northstar-transaksi.xlsx'
@@ -28,16 +30,16 @@ export function exportRange(
   today: string,
   startDay: number,
 ): ExportRange {
-  const t = fromIsoDate(today)
+  const todayDate = fromIsoDate(today)
   switch (period) {
     case 'filter':
       return { from: filters.from, to: filters.to }
     case 'this-month':
-      return periodRange('month', t, startDay)
+      return periodRange('month', todayDate, startDay)
     case 'last-month':
       return periodRange('month', fromIsoDate(shiftPeriod('month', today, -1, startDay)), startDay)
     case 'this-year':
-      return periodRange('year', t, startDay)
+      return periodRange('year', todayDate, startDay)
     case 'all':
       return { from: null, to: null }
   }
@@ -82,31 +84,12 @@ export function filenameFromDisposition(header: string | null | undefined): stri
   return safe && safe !== '.' && safe !== '..' ? safe : FALLBACK_FILENAME
 }
 
-const MONTHS_SHORT = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'Mei',
-  'Jun',
-  'Jul',
-  'Agu',
-  'Sep',
-  'Okt',
-  'Nov',
-  'Des',
-]
-const day = (iso: string) => {
-  const d = fromIsoDate(iso)
-  return `${d.getDate()} ${MONTHS_SHORT[d.getMonth()]} ${d.getFullYear()}`
-}
-
 /** "1 Des 2026 – 31 Des 2026", "Sejak …", "Sampai …", "Semua waktu". */
 export function rangeLabel(r: ExportRange): string {
-  if (r.from && r.to) return `${day(r.from)} – ${day(r.to)}`
-  if (r.from) return `Sejak ${day(r.from)}`
-  if (r.to) return `Sampai ${day(r.to)}`
-  return 'Semua waktu'
+  if (r.from && r.to) return `${formatShortDate(r.from)} – ${formatShortDate(r.to)}`
+  if (r.from) return t('transactions.exportModal.since', { date: formatShortDate(r.from) })
+  if (r.to) return t('transactions.exportModal.until', { date: formatShortDate(r.to) })
+  return t('transactions.exportModal.allTime')
 }
 
 export interface FilterNames {
@@ -115,15 +98,17 @@ export interface FilterNames {
   member?: string | null
 }
 
-/** Plain-Indonesian list of the non-date filters, e.g. `["Pengeluaran", "Kategori Makanan", "Cari “kopi”"]`. */
+/** Plain-language list (UI language) of the non-date filters, e.g. `["Pengeluaran", "Kategori Makanan", "Cari “kopi”"]`. */
 export function describeFilters(f: TxFilters, names: FilterNames = {}): string[] {
+  const m = (key: string, values?: Record<string, string>) =>
+    t(`transactions.exportModal.${key}`, values ?? {})
   const out: string[] = []
-  if (f.kind) out.push(f.kind === 'income' ? 'Hanya pemasukan' : 'Hanya pengeluaran')
-  if (f.category_id != null) out.push(`Kategori ${names.category ?? 'terpilih'}`)
-  if (f.wallet_id != null) out.push(`Kantong ${names.wallet ?? 'terpilih'}`)
-  if (f.created_by != null) out.push(`Dicatat oleh ${names.member ?? 'anggota terpilih'}`)
+  if (f.kind) out.push(m(f.kind === 'income' ? 'onlyIncome' : 'onlyExpense'))
+  if (f.category_id != null) out.push(m('byCategory', { name: names.category ?? m('selected') }))
+  if (f.wallet_id != null) out.push(m('byWallet', { name: names.wallet ?? m('selected') }))
+  if (f.created_by != null) out.push(m('byMember', { name: names.member ?? m('selectedMember') }))
   const q = f.q.trim()
-  if (q) out.push(`Cari “${q}”`)
+  if (q) out.push(m('search', { q }))
   return out
 }
 

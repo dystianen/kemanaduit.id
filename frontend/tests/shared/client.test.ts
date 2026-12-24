@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api, ApiError, setUnauthorizedHandler } from '@/shared/api/client'
+import { setLocale } from '@/shared/i18n'
 
 function jsonResponse(status: number, body?: unknown): Response {
   return new Response(body === undefined ? null : JSON.stringify(body), {
@@ -107,5 +108,24 @@ describe('api client', () => {
     expect(err.status).toBe(200)
     expect(err.code).toBe('internal')
     expect(err.message).toBe('Respons server tidak valid.')
+  })
+
+  it('sends Accept-Language with the current UI language', async () => {
+    fetchMock.mockImplementation(async () => jsonResponse(200, {}))
+    await api('GET', '/me')
+    setLocale('en')
+    await api('PATCH', '/me', { display_name: 'x' })
+
+    const lang = (i: number) =>
+      (fetchMock.mock.calls[i][1]?.headers as Record<string, string>)['Accept-Language']
+    expect(lang(0)).toBe('id')
+    expect(lang(1)).toBe('en')
+  })
+
+  it('localizes its own fallback messages', async () => {
+    setLocale('en')
+    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'))
+    const err = (await api('GET', '/me').catch((e: unknown) => e)) as ApiError
+    expect(err.message).toBe("Can't connect to the server. Check your connection.")
   })
 })

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { computed, ref, useId, watch } from 'vue'
 import { useSessionStore } from '@/features/auth/store'
 import type { Category, Tx, TxKind, Wallet } from '@/shared/api/types'
@@ -30,6 +31,7 @@ const MAX_AMOUNT = 1_000_000_000_000
 const NOTE_MAX = 200
 
 const session = useSessionStore()
+const { t } = useI18n()
 const formId = useId()
 
 const kind = ref<TxKind>('expense')
@@ -95,12 +97,14 @@ function onSubmit() {
   const value = amount.value() ?? 0
   amountError.value =
     value <= 0
-      ? 'Jumlah harus lebih dari 0.'
+      ? t('transactions.form.amountPositive')
       : value > MAX_AMOUNT
-        ? 'Jumlah maksimal Rp1.000.000.000.000.'
+        ? t('transactions.form.amountMax')
         : null
-  dateError.value = /^\d{4}-\d{2}-\d{2}$/.test(date.value) ? null : 'Tanggal wajib diisi.'
-  walletError.value = walletId.value == null ? 'Pilih kantong.' : null
+  dateError.value = /^\d{4}-\d{2}-\d{2}$/.test(date.value)
+    ? null
+    : t('transactions.form.dateRequired')
+  walletError.value = walletId.value == null ? t('transactions.form.walletRequired') : null
   if (amountError.value || dateError.value || walletId.value == null) return
   emit('submit', {
     kind: kind.value,
@@ -116,7 +120,7 @@ function onSubmit() {
 <template>
   <Modal
     :open="open"
-    :title="initial ? 'Ubah Transaksi' : 'Tambah Transaksi'"
+    :title="initial ? t('transactions.edit') : t('transactions.add')"
     @close="emit('close')"
   >
     <form
@@ -126,11 +130,15 @@ function onSubmit() {
       novalidate
       @submit.prevent="onSubmit"
     >
-      <KindToggle :model-value="kind" label="Jenis transaksi" @update:model-value="setKind" />
+      <KindToggle
+        :model-value="kind"
+        :label="t('transactions.form.kind')"
+        @update:model-value="setKind"
+      />
 
       <AppInput
         v-model="amount.model.value"
-        label="Jumlah"
+        :label="t('transactions.form.amount')"
         prefix="Rp"
         data-test="tx-amount"
         inputmode="numeric"
@@ -145,14 +153,14 @@ function onSubmit() {
       <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <AppSelect
           v-model="categoryId"
-          label="Kategori"
+          :label="t('common.category')"
           data-test="tx-category"
-          placeholder="Tanpa kategori"
+          :placeholder="t('common.noCategory')"
           :options="categoryOptions"
         />
         <AppSelect
           v-model="walletId"
-          label="Kantong"
+          :label="t('common.wallet')"
           data-test="tx-wallet"
           :options="walletOptions"
           :error="walletError"
@@ -161,7 +169,7 @@ function onSubmit() {
 
       <AppInput
         v-model="date"
-        label="Tanggal"
+        :label="t('transactions.form.date')"
         type="date"
         data-test="tx-date"
         required
@@ -170,9 +178,9 @@ function onSubmit() {
 
       <AppInput
         v-model="note"
-        label="Catatan"
+        :label="t('transactions.form.note')"
         data-test="tx-note"
-        placeholder="mis. kopi susu"
+        :placeholder="t('transactions.form.notePlaceholder')"
         :maxlength="NOTE_MAX"
         autocomplete="off"
       />
@@ -181,7 +189,7 @@ function onSubmit() {
     </form>
 
     <template #footer>
-      <AppButton variant="ghost" @click="emit('close')">Batal</AppButton>
+      <AppButton variant="ghost" @click="emit('close')">{{ t('common.cancel') }}</AppButton>
       <AppButton
         variant="primary"
         type="submit"
@@ -189,7 +197,7 @@ function onSubmit() {
         :loading="submitting"
         :disabled="wallets.length === 0"
       >
-        Simpan
+        {{ t('common.save') }}
       </AppButton>
     </template>
   </Modal>

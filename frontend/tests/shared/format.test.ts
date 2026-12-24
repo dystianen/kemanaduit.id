@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { setLocale } from '@/shared/i18n'
 import { formatDate, formatRupiah, parseRupiahInput } from '@/shared/lib/format'
 
 describe('formatRupiah', () => {
@@ -35,5 +36,19 @@ describe('formatDate', () => {
   it('formats an RFC3339 timestamp by its local date', () => {
     const iso = new Date(2026, 7, 17, 10, 0).toISOString()
     expect(formatDate(iso)).toBe('17 Agu 2026')
+  })
+})
+
+describe('formatDate in English', () => {
+  it('uses English short months', () => {
+    expect(formatDate('2026-12-24', 'en')).toBe('24 Dec 2026')
+    expect(formatDate('2027-05-01', 'en')).toBe('1 May 2027')
+    expect(formatDate(new Date(2026, 9, 3, 10, 0).toISOString(), 'en')).toBe('3 Oct 2026')
+  })
+
+  it('follows the current UI language by default; rupiah never changes', () => {
+    setLocale('en')
+    expect(formatDate('2026-08-17')).toBe('17 Aug 2026')
+    expect(formatRupiah(18000)).toBe('Rp18.000')
   })
 })

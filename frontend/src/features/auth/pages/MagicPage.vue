@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { CircleAlert } from 'lucide-vue-next'
 import { onMounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
@@ -11,12 +12,13 @@ import { useSessionStore } from '../store'
 const route = useRoute()
 const router = useRouter()
 const session = useSessionStore()
+const { t } = useI18n()
 const error = ref<string | null>(null)
 
 onMounted(async () => {
   const token = typeof route.query.token === 'string' ? route.query.token : ''
   if (!token) {
-    error.value = 'Link login tidak lengkap.'
+    error.value = t('auth.magic.incomplete')
     return
   }
   try {
@@ -25,10 +27,10 @@ onMounted(async () => {
   } catch (e) {
     error.value =
       e instanceof ApiError && e.status !== 0 && e.status < 500
-        ? 'Link login tidak valid atau sudah kedaluwarsa. Minta link baru dengan /dashboard di bot Telegram.'
+        ? t('auth.magic.invalid')
         : e instanceof ApiError
           ? e.message
-          : 'Login gagal.'
+          : t('auth.loginFailed')
   }
 })
 </script>
@@ -38,8 +40,10 @@ onMounted(async () => {
     <GlassCard padding="lg" class="flex flex-col items-center text-center">
       <template v-if="!error">
         <AppLogo :size="56" class="animate-pulse" />
-        <h1 class="mt-6 text-2xl text-fg">Sebentar…</h1>
-        <p class="mt-2 text-[15px] text-fg-muted" role="status">Memverifikasi link login Anda.</p>
+        <h1 class="mt-6 text-2xl text-fg">{{ t('auth.magic.wait') }}</h1>
+        <p class="mt-2 text-[15px] text-fg-muted" role="status">
+          {{ t('auth.magic.verifying') }}
+        </p>
       </template>
       <template v-else>
         <span
@@ -48,13 +52,13 @@ onMounted(async () => {
         >
           <CircleAlert :size="28" :stroke-width="1.75" />
         </span>
-        <h1 class="mt-6 text-2xl text-fg">Gagal masuk</h1>
+        <h1 class="mt-6 text-2xl text-fg">{{ t('auth.magic.failed') }}</h1>
         <p class="mt-2 text-[15px] leading-relaxed text-fg-muted" role="alert">{{ error }}</p>
         <RouterLink
           :to="{ name: 'login' }"
           class="mt-8 inline-flex h-12 items-center rounded-full bg-fg px-6 font-semibold text-on-accent transition-[filter,scale] hover:brightness-95 active:scale-[0.97]"
         >
-          Ke halaman masuk
+          {{ t('auth.magic.toLogin') }}
         </RouterLink>
       </template>
     </GlassCard>

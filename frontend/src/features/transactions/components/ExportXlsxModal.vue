@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { FileSpreadsheet } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 import { ApiError } from '@/shared/api/client'
+import { intlTag } from '@/shared/i18n'
 import type { Category, Member, Wallet } from '@/shared/api/types'
 import AppButton from '@/shared/ui/AppButton.vue'
 import Modal from '@/shared/ui/Modal.vue'
@@ -43,6 +45,7 @@ const props = withDefaults(
 )
 const emit = defineEmits<{ close: [] }>()
 const toast = useToast()
+const { t } = useI18n()
 
 const period = ref<ExportPeriod>('filter')
 const busy = ref(false)
@@ -64,8 +67,9 @@ const filterParts = computed(() =>
 /** The page count only describes the page's own range. */
 const countLabel = computed(() => {
   if (period.value !== 'filter' || props.count == null) return null
-  const n = props.count.toLocaleString('id-ID')
-  return props.countIsLowerBound ? `Lebih dari ${n} transaksi` : `≈${n} transaksi`
+  const n = props.count.toLocaleString(intlTag())
+  const key = props.countIsLowerBound ? 'countMore' : 'countApprox'
+  return t(`transactions.exportModal.${key}`, { n }, props.count)
 })
 
 async function download() {
@@ -74,10 +78,10 @@ async function download() {
   try {
     const query = buildExportQuery(props.filters, period.value, props.today, props.startDay)
     await downloadXlsx(props.gid, query)
-    toast.success('File Excel diunduh.')
+    toast.success(t('transactions.exportModal.downloaded'))
     emit('close')
   } catch (e) {
-    toast.error(e instanceof ApiError ? e.message : 'Gagal mengunduh file. Coba lagi.')
+    toast.error(e instanceof ApiError ? e.message : t('transactions.exportModal.failed'))
   } finally {
     busy.value = false
   }
@@ -87,15 +91,21 @@ async function download() {
 <template>
   <Modal
     :open="open"
-    title="Ekspor ke Excel"
-    description="Unduh transaksi sebagai file .xlsx berisi daftar transaksi dan ringkasannya."
+    :title="t('transactions.exportModal.title')"
+    :description="t('transactions.exportModal.description')"
     size="sm"
     @close="emit('close')"
   >
     <div class="flex flex-col gap-5">
       <fieldset class="flex flex-col gap-2">
-        <legend class="mb-2 text-sm font-semibold text-fg">Periode</legend>
-        <div class="flex flex-wrap gap-2" role="radiogroup" aria-label="Periode ekspor">
+        <legend class="mb-2 text-sm font-semibold text-fg">
+          {{ t('transactions.exportModal.period') }}
+        </legend>
+        <div
+          class="flex flex-wrap gap-2"
+          role="radiogroup"
+          :aria-label="t('transactions.exportModal.periodAria')"
+        >
           <button
             v-for="o in EXPORT_PERIODS"
             :key="o.value"
@@ -111,7 +121,7 @@ async function download() {
             ]"
             @click="period = o.value"
           >
-            {{ o.label }}
+            {{ t(o.labelKey) }}
           </button>
         </div>
       </fieldset>
@@ -127,7 +137,9 @@ async function download() {
           <p class="font-semibold text-fg">{{ rangeLabel(range) }}</p>
           <p class="text-fg-muted">
             {{
-              filterParts.length ? filterParts.join(' · ') : 'Semua jenis, kategori, dan kantong'
+              filterParts.length
+                ? filterParts.join(' · ')
+                : t('transactions.exportModal.allFilters')
             }}
           </p>
           <p v-if="countLabel" class="text-fg-subtle tabular-nums">{{ countLabel }}</p>
@@ -136,9 +148,11 @@ async function download() {
     </div>
 
     <template #footer>
-      <AppButton variant="ghost" :disabled="busy" @click="emit('close')">Batal</AppButton>
+      <AppButton variant="ghost" :disabled="busy" @click="emit('close')">{{
+        t('common.cancel')
+      }}</AppButton>
       <AppButton variant="primary" :loading="busy" :disabled="gid == null" @click="download">
-        Unduh .xlsx
+        {{ t('transactions.exportModal.download') }}
       </AppButton>
     </template>
   </Modal>

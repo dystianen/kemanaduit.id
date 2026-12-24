@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { ApiError } from '@/shared/api/client'
 import { queryClient } from '@/shared/api/queryClient'
 import type { GroupSummary, Me, TelegramAuthPayload } from '@/shared/api/types'
+import { currentLocale, loginLanguage, normalizeLocale, setLocale, t } from '@/shared/i18n'
 import { authApi } from './api'
 
 export const useSessionStore = defineStore('session', () => {
@@ -53,22 +54,27 @@ export const useSessionStore = defineStore('session', () => {
         return null
       }
       if (seq === requestSeq) {
-        loadError.value = e instanceof ApiError ? e.message : 'Gagal memuat sesi.'
+        loadError.value = e instanceof ApiError ? e.message : t('auth.sessionFailed')
       }
       throw e
     }
   }
 
-  /** Sets the user; drops cached server data if it belonged to someone else. */
+  /** Sets the user; drops cached server data if it belonged to someone else.
+   *  Applies the account's language (and remembers it for logged-out pages); when it changes
+   *  for the same user, cached server-localized data is refetched. */
   function setMe(m: Me) {
-    if (cachedUserId !== null && cachedUserId !== m.id) queryClient.clear()
+    const sameUser = cachedUserId === m.id
+    if (cachedUserId !== null && !sameUser) queryClient.clear()
     cachedUserId = m.id
     known = true
     me.value = m
+    const changed = setLocale(normalizeLocale(m.language) ?? currentLocale(), { persist: true })
+    if (changed && sameUser) void queryClient.invalidateQueries()
   }
 
   async function loginTelegram(payload: TelegramAuthPayload) {
-    setMe(await authApi.telegram(payload))
+    setMe(await authApi.telegram(payload, loginLanguage()))
   }
 
   async function loginMagic(token: string) {
@@ -76,7 +82,7 @@ export const useSessionStore = defineStore('session', () => {
   }
 
   async function devLogin(telegramId: number, name: string) {
-    setMe(await authApi.devLogin(telegramId, name))
+    setMe(await authApi.devLogin(telegramId, name, loginLanguage()))
   }
 
   /** Forgets the user and every cached server response.

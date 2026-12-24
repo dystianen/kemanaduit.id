@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { setLocale } from '@/shared/i18n'
 import {
   allocationSegments,
   compactRupiah,
@@ -96,5 +97,27 @@ describe('series', () => {
     )
     expect(segs.map((s) => s.label)).toEqual(['A', 'B'])
     expect(allocationSegments([{ name: 'A', total: 0 }], ['a'], 'o')).toEqual([])
+  })
+})
+
+describe('series in English', () => {
+  it('compactRupiah uses k / M', () => {
+    expect(compactRupiah(0, 'en')).toBe('0')
+    expect(compactRupiah(50_000, 'en')).toBe('50k')
+    expect(compactRupiah(1_200_000, 'en')).toBe('1.2M')
+  })
+
+  it('toMonthly labels and the merged segment follow the UI language', () => {
+    setLocale('en')
+    expect(toMonthly([{ date: '2026-08-01', total: 1 }]).map((m) => m.label)).toEqual(['Aug'])
+    const segs = allocationSegments(
+      [
+        { name: 'A', total: 99 },
+        { name: 'B', total: 1 },
+      ],
+      ['a', 'b'],
+      'other',
+    )
+    expect(segs.at(-1)?.label).toBe('Other')
   })
 })

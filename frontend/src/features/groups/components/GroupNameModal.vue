@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { ref, useId, watch } from 'vue'
 import AppButton from '@/shared/ui/AppButton.vue'
 import AppInput from '@/shared/ui/AppInput.vue'
@@ -16,6 +17,7 @@ const props = withDefaults(
   { initial: undefined, error: null, submitting: false },
 )
 const emit = defineEmits<{ submit: [name: string]; close: [] }>()
+const { t } = useI18n()
 
 const MAX = 100
 const formId = useId()
@@ -36,9 +38,9 @@ watch(name, () => (nameError.value = null))
 function onSubmit() {
   const n = name.value.trim()
   nameError.value = !n
-    ? 'Nama grup wajib diisi.'
+    ? t('groups.form.nameRequired')
     : [...n].length > MAX
-      ? `Nama grup maksimal ${MAX} karakter.`
+      ? t('groups.form.nameMax', { max: MAX })
       : null
   if (!nameError.value) emit('submit', n)
 }
@@ -47,7 +49,7 @@ function onSubmit() {
 <template>
   <Modal
     :open="open"
-    :title="initial === undefined ? 'Buat Grup' : 'Ganti Nama Grup'"
+    :title="initial === undefined ? t('groups.create') : t('groups.rename')"
     size="sm"
     @close="emit('close')"
   >
@@ -60,9 +62,9 @@ function onSubmit() {
     >
       <AppInput
         v-model="name"
-        label="Nama Grup"
+        :label="t('groups.form.name')"
         data-test="group-name"
-        placeholder="Contoh: Keluarga, Kos Melati"
+        :placeholder="t('groups.form.namePlaceholder')"
         :maxlength="MAX"
         autocomplete="off"
         data-autofocus
@@ -71,9 +73,9 @@ function onSubmit() {
       <FormAlert v-if="error" :message="error" />
     </form>
     <template #footer>
-      <AppButton variant="ghost" @click="emit('close')">Batal</AppButton>
+      <AppButton variant="ghost" @click="emit('close')">{{ t('common.cancel') }}</AppButton>
       <AppButton variant="primary" type="submit" :form="formId" :loading="submitting">
-        {{ initial === undefined ? 'Buat Grup' : 'Simpan' }}
+        {{ initial === undefined ? t('groups.create') : t('common.save') }}
       </AppButton>
     </template>
   </Modal>

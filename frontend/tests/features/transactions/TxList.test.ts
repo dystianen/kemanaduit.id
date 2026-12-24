@@ -34,6 +34,7 @@ function me(isPersonal: boolean): Me {
     telegram_username: null,
     timezone: 'Asia/Jakarta',
     period_start_day: 1,
+    language: 'id',
     active_group_id: 1,
     groups: [{ id: 1, name: 'G', is_personal: isPersonal, role: 'owner', member_count: 2 }],
   }

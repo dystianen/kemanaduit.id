@@ -67,6 +67,7 @@ function setup(meId: number, role: 'owner' | 'member', activeGroupId = 5) {
     telegram_username: null,
     timezone: 'Asia/Jakarta',
     period_start_day: 1,
+    language: 'id',
     active_group_id: activeGroupId,
     groups: [personal, g],
   }

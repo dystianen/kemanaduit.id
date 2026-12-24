@@ -1,4 +1,5 @@
 import { fileURLToPath, URL } from 'node:url'
+import VueI18nPlugin from '@intlify/unplugin-vue-i18n/vite'
 import tailwindcss from '@tailwindcss/vite'
 import vue from '@vitejs/plugin-vue'
 import { VitePWA } from 'vite-plugin-pwa'
@@ -7,11 +8,20 @@ import { defineConfig } from 'vitest/config'
 const BG = '#161617'
 /** Served by the backend: never answered from the SPA shell or a cache. */
 const BACKEND = /^\/(api|telegram|healthz)(\/|$)/
-const proxy = { '/api': 'http://localhost:8080' }
+/** Backend for the dev/preview proxy; override e.g. `VITE_API_TARGET=http://127.0.0.1:8099`. */
+const proxy = { '/api': process.env.VITE_API_TARGET || 'http://localhost:8080' }
 
 export default defineConfig({
   plugins: [
     vue(),
+    // Precompiles src/locales/*.json, so the runtime-only vue-i18n build (no compiler) is used.
+    VueI18nPlugin({
+      include: [fileURLToPath(new URL('./src/locales/**', import.meta.url))],
+      runtimeOnly: true,
+      compositionOnly: true,
+      fullInstall: false,
+      strictMessage: true,
+    }),
     tailwindcss(),
     VitePWA({
       registerType: 'prompt',
@@ -91,6 +101,7 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     include: ['tests/**/*.test.ts'],
+    setupFiles: ['tests/setup.ts'],
     alias: {
       'virtual:pwa-register/vue': fileURLToPath(
         new URL('./tests/mocks/pwa-register-vue.ts', import.meta.url),

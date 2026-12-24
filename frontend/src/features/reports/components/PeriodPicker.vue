@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { ChevronLeft, ChevronRight } from 'lucide-vue-next'
 import { computed } from 'vue'
 import {
@@ -21,13 +22,9 @@ const props = defineProps<{
   today: string
 }>()
 const model = defineModel<PeriodValue>({ required: true })
+const { t } = useI18n()
 
-const options: { value: Period; label: string }[] = [
-  { value: 'day', label: 'Hari' },
-  { value: 'week', label: 'Minggu' },
-  { value: 'month', label: 'Bulan' },
-  { value: 'year', label: 'Tahun' },
-]
+const options: Period[] = ['day', 'week', 'month', 'year']
 
 const range = computed(() =>
   periodRange(model.value.period, fromIsoDate(model.value.anchor), props.startDay),
@@ -48,26 +45,30 @@ function shift(dir: -1 | 1) {
 
 <template>
   <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-    <div class="glass flex rounded-full p-1" role="radiogroup" aria-label="Jenis periode">
+    <div
+      class="glass flex rounded-full p-1"
+      role="radiogroup"
+      :aria-label="t('summary.period.kindAria')"
+    >
       <button
         v-for="o in options"
-        :key="o.value"
+        :key="o"
         type="button"
-        :aria-pressed="model.period === o.value"
+        :aria-pressed="model.period === o"
         :class="[
           'h-11 flex-1 rounded-full px-4 text-sm font-semibold transition-colors sm:flex-none',
-          model.period === o.value ? 'bg-fg text-on-accent' : 'text-fg-muted hover:text-fg',
+          model.period === o ? 'bg-fg text-on-accent' : 'text-fg-muted hover:text-fg',
         ]"
-        @click="select(o.value)"
+        @click="select(o)"
       >
-        {{ o.label }}
+        {{ t(`summary.period.${o}`) }}
       </button>
     </div>
     <div class="glass flex items-center gap-1 rounded-full p-1">
       <button
         type="button"
         class="grid size-11 shrink-0 place-items-center rounded-full text-fg transition-colors hover:bg-glass-strong"
-        aria-label="Periode sebelumnya"
+        :aria-label="t('summary.period.previous')"
         @click="shift(-1)"
       >
         <ChevronLeft :size="20" :stroke-width="1.75" />
@@ -81,7 +82,7 @@ function shift(dir: -1 | 1) {
       <button
         type="button"
         class="grid size-11 shrink-0 place-items-center rounded-full text-fg transition-colors hover:bg-glass-strong disabled:pointer-events-none disabled:opacity-30"
-        aria-label="Periode berikutnya"
+        :aria-label="t('summary.period.next')"
         :disabled="atLatest"
         @click="shift(1)"
       >

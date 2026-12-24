@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { Check } from 'lucide-vue-next'
-import { ref, useId, watch } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 import type { Wallet, WalletInput, WalletKind } from '@/shared/api/types'
 import { anyLongerThan, splitCommaList } from '@/shared/lib/list'
 import { useRupiahInput } from '@/shared/lib/useRupiahInput'
@@ -9,7 +10,7 @@ import AppInput from '@/shared/ui/AppInput.vue'
 import AppSelect from '@/shared/ui/AppSelect.vue'
 import FormAlert from '@/shared/ui/FormAlert.vue'
 import Modal from '@/shared/ui/Modal.vue'
-import { walletKinds } from '../kinds'
+import { WALLET_KINDS, walletKindKey } from '../kinds'
 import { MAX_ALIAS_CHARS, MAX_INITIAL_BALANCE } from '../limits'
 
 const props = withDefaults(
@@ -23,6 +24,7 @@ const props = withDefaults(
   { initial: undefined, error: null, submitting: false },
 )
 const emit = defineEmits<{ submit: [input: WalletInput]; close: [] }>()
+const { t } = useI18n()
 
 const formId = useId()
 const defaultId = useId()
@@ -58,19 +60,18 @@ watch(
 watch(name, () => (nameError.value = null))
 watch(aliases, () => (aliasesError.value = null))
 
-const kindOptions = (Object.keys(walletKinds) as WalletKind[]).map((k) => ({
-  value: k,
-  label: walletKinds[k],
-}))
+const kindOptions = computed(() =>
+  WALLET_KINDS.map((k) => ({ value: k, label: t(walletKindKey(k)) })),
+)
 
 function onSubmit() {
   const initialBalance = balance.value() ?? 0
-  nameError.value = name.value.trim() ? null : 'Nama kantong wajib diisi.'
+  nameError.value = name.value.trim() ? null : t('wallets.form.nameRequired')
   balanceError.value =
-    Math.abs(initialBalance) > MAX_INITIAL_BALANCE ? 'Saldo awal terlalu besar.' : null
+    Math.abs(initialBalance) > MAX_INITIAL_BALANCE ? t('wallets.form.balanceTooLarge') : null
   const aliasList = splitCommaList(aliases.value)
   aliasesError.value = anyLongerThan(aliasList, MAX_ALIAS_CHARS)
-    ? `Alias maksimal ${MAX_ALIAS_CHARS} karakter.`
+    ? t('wallets.form.aliasMax', { max: MAX_ALIAS_CHARS })
     : null
   if (nameError.value || balanceError.value || aliasesError.value) return
   emit('submit', {
@@ -84,7 +85,11 @@ function onSubmit() {
 </script>
 
 <template>
-  <Modal :open="open" :title="initial ? 'Ubah Kantong' : 'Tambah Kantong'" @close="emit('close')">
+  <Modal
+    :open="open"
+    :title="initial ? t('wallets.edit') : t('wallets.add')"
+    @close="emit('close')"
+  >
     <form
       :id="formId"
       data-test="wallet-form"
@@ -95,39 +100,44 @@ function onSubmit() {
       <div class="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_11rem]">
         <AppInput
           v-model="name"
-          label="Nama"
+          :label="t('common.name')"
           data-test="wallet-name"
-          placeholder="Contoh: BCA, GoPay, Tunai"
+          :placeholder="t('wallets.form.namePlaceholder')"
           maxlength="50"
           autocomplete="off"
           data-autofocus
           :error="nameError"
         />
-        <AppSelect v-model="kind" label="Tipe" data-test="wallet-kind" :options="kindOptions" />
+        <AppSelect
+          v-model="kind"
+          :label="t('common.type')"
+          data-test="wallet-kind"
+          :options="kindOptions"
+        />
       </div>
 
       <AppInput
         v-model="balance.model.value"
-        label="Saldo Awal"
+        :label="t('wallets.form.initialBalance')"
         prefix="Rp"
         data-test="wallet-balance"
         inputmode="numeric"
         autocomplete="off"
         placeholder="0"
         class="font-display text-lg font-semibold tabular-nums"
-        hint="Saldo sebelum transaksi tercatat."
+        :hint="t('wallets.form.balanceHint')"
         :error="balanceError"
         @input="balance.onInput"
       />
 
       <AppInput
         v-model="aliases"
-        label="Alias untuk bot"
+        :label="t('wallets.aliases')"
         data-test="wallet-aliases"
-        placeholder="bca, m-banking"
+        :placeholder="t('wallets.form.aliasesPlaceholder')"
         autocomplete="off"
         autocapitalize="off"
-        hint="Kata yang kamu ketik di chat, mis. bca, m-banking"
+        :hint="t('wallets.form.aliasesHint')"
         :error="aliasesError"
       />
 
@@ -154,12 +164,12 @@ function onSubmit() {
           <Check v-if="isDefault" :size="16" :stroke-width="2.5" />
         </span>
         <span class="flex min-w-0 flex-col">
-          <span class="text-[15px] font-medium text-fg">Jadikan kantong utama</span>
+          <span class="text-[15px] font-medium text-fg">{{ t('wallets.form.makeDefault') }}</span>
           <span v-if="initial?.is_default" :id="`${defaultId}-hint`" class="text-sm text-fg-subtle">
-            Pilih kantong lain sebagai utama untuk menggantinya.
+            {{ t('wallets.form.defaultLocked') }}
           </span>
           <span v-else class="text-sm text-fg-subtle">
-            Dipakai bot kalau pesan tidak menyebut kantong.
+            {{ t('wallets.form.defaultHint') }}
           </span>
         </span>
       </label>
@@ -168,9 +178,9 @@ function onSubmit() {
     </form>
 
     <template #footer>
-      <AppButton variant="ghost" @click="emit('close')">Batal</AppButton>
+      <AppButton variant="ghost" @click="emit('close')">{{ t('common.cancel') }}</AppButton>
       <AppButton variant="primary" type="submit" :form="formId" :loading="submitting">
-        Simpan
+        {{ t('common.save') }}
       </AppButton>
     </template>
   </Modal>

@@ -5,6 +5,7 @@ export type WalletKind = 'cash' | 'bank' | 'ewallet' | 'other'
 export type Role = 'owner' | 'member'
 export type TxSource = 'telegram' | 'web'
 export type InviteStatus = 'valid' | 'expired' | 'used' | 'revoked'
+export type Language = 'id' | 'en'
 
 export interface AppConfig {
   bot_username: string
@@ -25,6 +26,8 @@ export interface Me {
   telegram_username: string | null
   timezone: string
   period_start_day: number
+  /** UI, bot and export language. */
+  language: Language
   active_group_id: number
   groups: GroupSummary[]
 }
@@ -33,6 +36,7 @@ export interface MePatch {
   display_name?: string
   timezone?: string
   period_start_day?: number
+  language?: Language
 }
 
 /** Payload passed by the Telegram Login Widget to `data-onauth`. */

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { CloudOff, Plus, Tags } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 import { useSessionStore } from '@/features/auth/store'
@@ -16,6 +17,7 @@ import CategoryFormModal from '../components/CategoryFormModal.vue'
 
 const session = useSessionStore()
 const toast = useToast()
+const { t } = useI18n()
 const gid = computed(() => session.activeGroup?.id)
 
 const list = useCategories(gid)
@@ -23,8 +25,8 @@ const all = computed(() => list.data.value ?? [])
 const sections = computed(() =>
   (
     [
-      { kind: 'expense', title: 'Pengeluaran', empty: 'Belum ada kategori pengeluaran.' },
-      { kind: 'income', title: 'Pemasukan', empty: 'Belum ada kategori pemasukan.' },
+      { kind: 'expense', title: t('common.expense'), empty: t('categories.emptyExpense') },
+      { kind: 'income', title: t('common.income'), empty: t('categories.emptyIncome') },
     ] as const satisfies readonly { kind: TxKind; title: string; empty: string }[]
   ).map((s) => ({ ...s, items: all.value.filter((c) => c.kind === s.kind) })),
 )
@@ -59,9 +61,9 @@ async function onSubmit(input: CategoryInput) {
     if (editing.value) await update.mutateAsync({ id: editing.value.id, input })
     else await create.mutateAsync(input)
     formOpen.value = false
-    toast.success('Kategori disimpan.')
+    toast.success(t('categories.saved'))
   } catch (e) {
-    formError.value = e instanceof ApiError ? e.message : 'Gagal menyimpan kategori. Coba lagi.'
+    formError.value = e instanceof ApiError ? e.message : t('categories.saveFailed')
     if (!(e instanceof ApiError && e.status === 422)) toast.error(formError.value)
   }
 }
@@ -75,9 +77,9 @@ async function confirmDelete() {
   try {
     await remove.mutateAsync(c.id)
     pendingDelete.value = null
-    toast.success('Kategori dihapus.')
+    toast.success(t('categories.deleted'))
   } catch (e) {
-    toast.error(e instanceof ApiError ? e.message : 'Gagal menghapus kategori. Coba lagi.')
+    toast.error(e instanceof ApiError ? e.message : t('categories.deleteFailed'))
   }
 }
 
@@ -89,28 +91,30 @@ watch(gid, (now, before) => {
 })
 
 const errorMessage = (e: unknown) =>
-  e instanceof ApiError ? e.message : 'Periksa koneksi lalu coba lagi.'
+  e instanceof ApiError ? e.message : t('errors.checkConnection')
 </script>
 
 <template>
   <div class="stagger flex flex-col gap-6">
     <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
       <p class="max-w-xl text-[15px] text-fg-muted">
-        Kata kunci membantu bot menebak kategori dari pesanmu, mis. “kopi” → Makanan.
+        {{ t('categories.intro') }}
       </p>
       <AppButton variant="accent" aria-haspopup="dialog" @click="openNew">
         <Plus :size="20" :stroke-width="1.75" aria-hidden="true" />
-        Tambah Kategori
+        {{ t('categories.add') }}
       </AppButton>
     </div>
 
     <EmptyState
       v-if="list.isError.value"
-      title="Gagal memuat kategori"
+      :title="t('categories.loadFailed')"
       :description="errorMessage(list.error.value)"
       :icon="CloudOff"
     >
-      <AppButton :loading="list.isFetching.value" @click="list.refetch()">Coba lagi</AppButton>
+      <AppButton :loading="list.isFetching.value" @click="list.refetch()">{{
+        t('common.retry')
+      }}</AppButton>
     </EmptyState>
 
     <div v-else-if="list.isPending.value" class="flex flex-col gap-4" aria-busy="true">
@@ -122,13 +126,13 @@ const errorMessage = (e: unknown) =>
 
     <EmptyState
       v-else-if="all.length === 0"
-      title="Belum ada kategori."
-      description="Buat kategori agar transaksi lebih mudah dikelompokkan."
+      :title="t('categories.emptyTitle')"
+      :description="t('categories.emptyDesc')"
       :icon="Tags"
     >
       <AppButton variant="accent" aria-haspopup="dialog" @click="openNew">
         <Plus :size="20" :stroke-width="1.75" aria-hidden="true" />
-        Tambah Kategori
+        {{ t('categories.add') }}
       </AppButton>
     </EmptyState>
 
@@ -183,8 +187,8 @@ const errorMessage = (e: unknown) =>
 
     <ConfirmDialog
       :open="pendingDelete != null"
-      title="Hapus kategori?"
-      message="Kategori ini akan dihapus. Transaksinya menjadi Tanpa kategori. Lanjutkan?"
+      :title="t('categories.deleteTitle')"
+      :message="t('categories.deleteMessage')"
       :loading="remove.isPending.value"
       @confirm="confirmDelete"
       @cancel="pendingDelete = null"

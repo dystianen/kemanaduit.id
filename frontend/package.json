@@ -23,10 +23,12 @@
     "pinia": "^4.1.1",
     "vue": "^3.5.48",
     "vue-chartjs": "^5.3.7",
+    "vue-i18n": "^11.6.0",
     "vue-router": "^5.7.6"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@intlify/unplugin-vue-i18n": "^11.2.10",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.12",
     "@vite-pwa/assets-generator": "^2.0.0",

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { setLocale } from '@/shared/i18n'
 import {
   addDays,
+  formatShortDate,
   periodLabel,
   periodRange,
   shiftPeriod,
@@ -130,5 +132,25 @@ describe('period navigation', () => {
     )
     expect(periodLabel('day', { from: '2026-12-24', to: '2026-12-24' })).toBe('24 Desember 2026')
     expect(periodLabel('year', { from: '2026-01-01', to: '2026-12-31' })).toBe('2026')
+  })
+})
+
+describe('periodLabel / formatShortDate in English', () => {
+  it('uses English month names when the locale is en', () => {
+    const en = (p: Parameters<typeof periodLabel>[0], from: string, to: string) =>
+      periodLabel(p, { from, to }, 'en')
+    expect(en('month', '2026-12-01', '2026-12-31')).toBe('December 2026')
+    expect(en('month', '2026-11-25', '2026-12-24')).toBe('25 Nov – 24 Dec 2026')
+    expect(en('week', '2026-12-28', '2027-01-03')).toBe('28 Dec 2026 – 3 Jan 2027')
+    expect(en('day', '2026-05-24', '2026-05-24')).toBe('24 May 2026')
+    expect(en('year', '2026-01-01', '2026-12-31')).toBe('2026')
+    expect(formatShortDate('2026-08-17', 'en')).toBe('17 Aug 2026')
+  })
+
+  it('follows the current UI language by default', () => {
+    setLocale('en')
+    expect(periodLabel('month', { from: '2026-10-01', to: '2026-10-31' })).toBe('October 2026')
+    setLocale('id')
+    expect(periodLabel('month', { from: '2026-10-01', to: '2026-10-31' })).toBe('Oktober 2026')
   })
 })

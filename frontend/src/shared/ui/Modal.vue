@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { X } from 'lucide-vue-next'
 import { nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 import { motionMs } from '@/shared/lib/motion'
@@ -14,6 +15,7 @@ const props = withDefaults(
   { description: undefined, size: 'md' },
 )
 const emit = defineEmits<{ close: [] }>()
+const { t } = useI18n()
 
 const titleId = useId()
 const descId = useId()
@@ -147,7 +149,7 @@ const duration = () => ({ enter: motionMs(360), leave: motionMs(240) })
           <button
             type="button"
             class="absolute top-3 right-3 grid size-11 place-items-center rounded-full text-fg-muted transition-colors hover:bg-glass-strong hover:text-fg md:top-5 md:right-5"
-            aria-label="Tutup"
+            :aria-label="t('common.close')"
             @click="emit('close')"
           >
             <X :size="20" :stroke-width="1.75" />

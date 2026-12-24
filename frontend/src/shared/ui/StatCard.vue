@@ -14,7 +14,7 @@ const props = withDefaults(
     tone?: 'glass' | 'lime' | 'cyan'
     /** Colour of the small accent strip under the value (glass tiles only). */
     strip?: 'income' | 'expense' | 'accent' | 'chart' | 'neutral'
-    /** Optional secondary line, e.g. "+12% vs bulan lalu". */
+    /** Optional secondary line, e.g. "+12% vs last month". */
     delta?: string
     deltaTone?: 'up' | 'down' | 'neutral'
     loading?: boolean

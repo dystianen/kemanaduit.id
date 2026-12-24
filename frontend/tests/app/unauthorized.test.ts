@@ -13,6 +13,7 @@ const me: Me = {
   telegram_username: null,
   timezone: 'Asia/Jakarta',
   period_start_day: 1,
+  language: 'id',
   active_group_id: 10,
   groups: [{ id: 10, name: 'Pribadi', is_personal: true, role: 'owner', member_count: 1 }],
 }

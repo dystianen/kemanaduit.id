@@ -6,12 +6,13 @@ import {
   type RouterHistory,
 } from 'vue-router'
 import { useSessionStore } from '@/features/auth/store'
+import { t } from '@/shared/i18n'
 import { useToast } from '@/shared/ui/useToast'
 
 declare module 'vue-router' {
   interface RouteMeta {
-    /** Page title shown in the TopBar and document title. */
-    title?: string
+    /** i18n key of the page title shown in the TopBar and document title. */
+    titleKey?: string
     requiresAuth?: boolean
     /** Logged-in users are sent on to the dashboard. */
     guestOnly?: boolean
@@ -24,19 +25,19 @@ export const routes: RouteRecordRaw[] = [
     path: '/login',
     name: 'login',
     component: () => import('@/features/auth/pages/LoginPage.vue'),
-    meta: { title: 'Masuk', guestOnly: true },
+    meta: { titleKey: 'nav.login', guestOnly: true },
   },
   {
     path: '/auth/magic',
     name: 'magic',
     component: () => import('@/features/auth/pages/MagicPage.vue'),
-    meta: { title: 'Masuk' },
+    meta: { titleKey: 'nav.login' },
   },
   {
     path: '/undangan/:token',
     name: 'invite',
     component: () => import('@/features/groups/pages/InvitePage.vue'),
-    meta: { title: 'Undangan Grup' },
+    meta: { titleKey: 'nav.invite' },
   },
   {
     path: '/dashboard',
@@ -47,43 +48,43 @@ export const routes: RouteRecordRaw[] = [
         path: '',
         name: 'overview',
         component: () => import('@/features/reports/pages/OverviewPage.vue'),
-        meta: { title: 'Overview' },
+        meta: { titleKey: 'nav.overview' },
       },
       {
         path: 'transactions',
         name: 'transactions',
         component: () => import('@/features/transactions/pages/TransactionsPage.vue'),
-        meta: { title: 'Transaksi' },
+        meta: { titleKey: 'nav.transactions' },
       },
       {
         path: 'wallets',
         name: 'wallets',
         component: () => import('@/features/wallets/pages/WalletsPage.vue'),
-        meta: { title: 'Kantong' },
+        meta: { titleKey: 'nav.wallets' },
       },
       {
         path: 'categories',
         name: 'categories',
         component: () => import('@/features/categories/pages/CategoriesPage.vue'),
-        meta: { title: 'Kategori' },
+        meta: { titleKey: 'nav.categories' },
       },
       {
         path: 'summary',
         name: 'summary',
         component: () => import('@/features/reports/pages/SummaryPage.vue'),
-        meta: { title: 'Summary' },
+        meta: { titleKey: 'nav.summary' },
       },
       {
         path: 'groups',
         name: 'groups',
         component: () => import('@/features/groups/pages/GroupsPage.vue'),
-        meta: { title: 'Grup' },
+        meta: { titleKey: 'nav.groups' },
       },
       {
         path: 'settings',
         name: 'settings',
         component: () => import('@/features/settings/pages/SettingsPage.vue'),
-        meta: { title: 'Pengaturan' },
+        meta: { titleKey: 'nav.settings' },
       },
     ],
   },
@@ -121,7 +122,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()): Ro
         await session.load()
       } catch {
         // Network/5xx: stay on the route; DashboardLayout shows a retry state.
-        if (needsAuth) useToast().error(session.loadError ?? 'Tidak dapat terhubung ke server.')
+        if (needsAuth) useToast().error(session.loadError ?? t('errors.cannotConnect'))
         return true
       }
     }
@@ -129,10 +130,6 @@ export function createAppRouter(history: RouterHistory = createWebHistory()): Ro
     if (needsAuth && !session.me) return { name: 'login', query: { redirect: to.fullPath } }
     if (to.meta.guestOnly && session.me) return safeRedirect(to.query.redirect)
     return true
-  })
-
-  router.afterEach((to) => {
-    document.title = to.meta.title ? `${to.meta.title} · Northstar` : 'Northstar'
   })
 
   return router

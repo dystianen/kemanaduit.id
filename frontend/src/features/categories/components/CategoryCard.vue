@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { Pencil, Plus, Trash2, X } from 'lucide-vue-next'
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { withAlpha } from '@/shared/lib/color'
@@ -14,6 +15,7 @@ const props = defineProps<{ category: Category; gid: number }>()
 const emit = defineEmits<{ edit: []; delete: [] }>()
 
 const toast = useToast()
+const { t } = useI18n()
 const update = useUpdateCategory(() => props.gid)
 const pending = computed(() => update.isPending.value)
 
@@ -37,7 +39,7 @@ async function saveKeywords(keywords: string[]): Promise<boolean> {
     })
     return true
   } catch (e) {
-    error.value = e instanceof ApiError ? e.message : 'Gagal menyimpan keyword. Coba lagi.'
+    error.value = e instanceof ApiError ? e.message : t('categories.card.saveFailed')
     if (!(e instanceof ApiError && e.status === 422)) toast.error(error.value)
     return false
   }
@@ -87,13 +89,15 @@ async function remove(keyword: string) {
         <h3 class="truncate font-sans text-base font-semibold tracking-normal text-fg">
           {{ category.name }}
         </h3>
-        <p class="text-xs text-fg-subtle tabular-nums">{{ category.keywords.length }} keyword</p>
+        <p class="text-xs text-fg-subtle tabular-nums">
+          {{ t('categories.card.keywordCount', category.keywords.length) }}
+        </p>
       </div>
       <div class="-mr-1.5 flex shrink-0">
         <button
           type="button"
           class="grid size-11 place-items-center rounded-full text-fg-muted transition-colors hover:bg-glass-strong hover:text-fg"
-          :aria-label="`Ubah kategori ${category.name}`"
+          :aria-label="t('categories.card.editAria', { name: category.name })"
           aria-haspopup="dialog"
           @click="emit('edit')"
         >
@@ -102,7 +106,7 @@ async function remove(keyword: string) {
         <button
           type="button"
           class="grid size-11 place-items-center rounded-full text-fg-muted transition-colors hover:bg-expense/15 hover:text-expense"
-          :aria-label="`Hapus kategori ${category.name}`"
+          :aria-label="t('categories.card.deleteAria', { name: category.name })"
           aria-haspopup="dialog"
           @click="emit('delete')"
         >
@@ -114,7 +118,7 @@ async function remove(keyword: string) {
     <ul
       v-if="category.keywords.length"
       class="flex flex-wrap gap-2"
-      :aria-label="`Keyword ${category.name}`"
+      :aria-label="t('categories.card.keywordsAria', { name: category.name })"
       :class="pending && 'opacity-60'"
     >
       <li
@@ -127,7 +131,7 @@ async function remove(keyword: string) {
         <button
           type="button"
           class="relative grid size-6 shrink-0 place-items-center rounded-full text-fg-subtle transition-colors after:absolute after:-inset-2.5 after:content-[''] hover:bg-glass-strong hover:text-fg disabled:pointer-events-none"
-          :aria-label="`Hapus keyword ${k}`"
+          :aria-label="t('categories.card.removeKeyword', { keyword: k })"
           :disabled="pending"
           @click="remove(k)"
         >
@@ -135,14 +139,14 @@ async function remove(keyword: string) {
         </button>
       </li>
     </ul>
-    <p v-else class="text-sm text-fg-subtle">Belum ada keyword.</p>
+    <p v-else class="text-sm text-fg-subtle">{{ t('categories.card.noKeywords') }}</p>
 
     <div ref="field">
       <AppInput
         v-model="draft"
         data-test="keyword-input"
-        placeholder="Tambah keyword…"
-        :aria-label="`Tambah keyword ke ${category.name}`"
+        :placeholder="t('categories.card.addPlaceholder')"
+        :aria-label="t('categories.card.addAria', { name: category.name })"
         autocomplete="off"
         autocapitalize="off"
         enterkeyhint="done"
@@ -154,7 +158,7 @@ async function remove(keyword: string) {
           <button
             type="button"
             class="-mr-3 grid size-11 shrink-0 place-items-center rounded-full text-fg-muted transition-colors hover:text-accent disabled:opacity-40"
-            :aria-label="`Simpan keyword ke ${category.name}`"
+            :aria-label="t('categories.card.saveAria', { name: category.name })"
             :disabled="pending || !draft.trim()"
             @click="add"
           >

@@ -11,6 +11,7 @@ import {
 } from 'chart.js'
 import { computed } from 'vue'
 import { Bar } from 'vue-chartjs'
+import { currentLocale } from '@/shared/i18n'
 import { canvasColor, token, withAlpha } from '@/shared/lib/color'
 import { formatRupiah } from '@/shared/lib/format'
 import { compactRupiah } from '../lib/series'
@@ -66,6 +67,8 @@ const options = computed<ChartOptions<'bar'>>(() => {
   const subtle = canvasColor(token('color-fg-subtle'))
   const font = { family: token('font-sans'), size: 11 }
   const c = canvasColor(token('color-chart-1'))
+  // Read here so a language switch rebuilds the options (and the tick labels).
+  const lang = currentLocale()
   return {
     responsive: true,
     maintainAspectRatio: false,
@@ -95,7 +98,7 @@ const options = computed<ChartOptions<'bar'>>(() => {
           font,
           padding: 8,
           maxTicksLimit: 3,
-          callback: (v) => compactRupiah(Number(v)),
+          callback: (v) => compactRupiah(Number(v), lang),
         },
       },
     },

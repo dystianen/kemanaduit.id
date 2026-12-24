@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { CloudOff } from 'lucide-vue-next'
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
@@ -21,6 +22,7 @@ import TopBar from './TopBar.vue'
 const session = useSessionStore()
 const router = useRouter()
 const toast = useToast()
+const { t } = useI18n()
 
 const retrying = ref(false)
 
@@ -42,7 +44,7 @@ async function retry() {
   try {
     await session.refresh()
   } catch {
-    toast.error(session.loadError ?? 'Tidak dapat terhubung ke server.')
+    toast.error(session.loadError ?? t('errors.cannotConnect'))
   } finally {
     retrying.value = false
   }
@@ -52,7 +54,7 @@ async function logout() {
   try {
     await session.logout()
   } catch {
-    toast.error('Gagal keluar dari server, sesi lokal sudah dihapus.')
+    toast.error(t('common.logoutFailed'))
   }
   await router.replace({ name: 'login' })
 }
@@ -61,11 +63,11 @@ async function logout() {
 <template>
   <PublicLayout v-if="!session.me">
     <EmptyState
-      title="Tidak dapat memuat data"
-      :description="session.loadError ?? 'Server tidak dapat dihubungi.'"
+      :title="t('nav.loadFailed')"
+      :description="session.loadError ?? t('nav.serverUnreachable')"
       :icon="CloudOff"
     >
-      <AppButton :loading="retrying" @click="retry">Coba lagi</AppButton>
+      <AppButton :loading="retrying" @click="retry">{{ t('common.retry') }}</AppButton>
     </EmptyState>
   </PublicLayout>
   <template v-else>

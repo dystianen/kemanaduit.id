@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { LogOut } from 'lucide-vue-next'
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
@@ -6,6 +7,7 @@ import AppLogo from '@/shared/ui/AppLogo.vue'
 import { mainNav, settingsNav } from './nav'
 
 defineEmits<{ logout: [] }>()
+const { t } = useI18n()
 const route = useRoute()
 
 const rail = ref<HTMLElement | null>(null)
@@ -45,7 +47,7 @@ const itemClass = (name: string) => [
   <nav
     ref="rail"
     class="glass fixed top-[max(1rem,env(safe-area-inset-top))] bottom-[max(1rem,env(safe-area-inset-bottom))] left-4 z-30 hidden w-[72px] flex-col items-center rounded-card py-4 md:flex"
-    aria-label="Navigasi utama"
+    :aria-label="t('nav.main')"
   >
     <span
       :class="['rail-pill', ready && 'is-ready', !pill && 'opacity-0']"
@@ -56,7 +58,7 @@ const itemClass = (name: string) => [
     <RouterLink
       :to="{ name: 'overview' }"
       class="mb-6 rounded-[30%]"
-      aria-label="Northstar — Overview"
+      :aria-label="t('nav.logoHome')"
     >
       <AppLogo :size="44" />
     </RouterLink>
@@ -65,13 +67,13 @@ const itemClass = (name: string) => [
       <li v-for="item in mainNav" :key="item.name">
         <RouterLink
           :to="{ name: item.name }"
-          :aria-label="item.label"
+          :aria-label="t(item.labelKey)"
           :aria-current="route.name === item.name ? 'page' : undefined"
           data-rail-item
           :class="itemClass(item.name)"
         >
           <component :is="item.icon" :size="20" :stroke-width="1.75" />
-          <span class="rail-tip" aria-hidden="true">{{ item.label }}</span>
+          <span class="rail-tip" aria-hidden="true">{{ t(item.labelKey) }}</span>
         </RouterLink>
       </li>
     </ul>
@@ -79,22 +81,22 @@ const itemClass = (name: string) => [
     <div class="flex flex-col items-center gap-2">
       <RouterLink
         :to="{ name: settingsNav.name }"
-        :aria-label="settingsNav.label"
+        :aria-label="t(settingsNav.labelKey)"
         :aria-current="route.name === settingsNav.name ? 'page' : undefined"
         data-rail-item
         :class="itemClass(settingsNav.name)"
       >
         <component :is="settingsNav.icon" :size="20" :stroke-width="1.75" />
-        <span class="rail-tip" aria-hidden="true">{{ settingsNav.label }}</span>
+        <span class="rail-tip" aria-hidden="true">{{ t(settingsNav.labelKey) }}</span>
       </RouterLink>
       <button
         type="button"
-        aria-label="Keluar"
+        :aria-label="t('common.logout')"
         class="rail-item group relative z-[1] grid size-12 place-items-center rounded-inner text-fg-muted transition-colors hover:bg-glass hover:text-expense"
         @click="$emit('logout')"
       >
         <LogOut :size="20" :stroke-width="1.75" />
-        <span class="rail-tip" aria-hidden="true">Keluar</span>
+        <span class="rail-tip" aria-hidden="true">{{ t('common.logout') }}</span>
       </button>
     </div>
   </nav>

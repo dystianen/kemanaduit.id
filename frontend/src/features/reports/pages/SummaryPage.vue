@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { ChartColumn, ChartPie, CloudOff } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useSessionStore } from '@/features/auth/store'
 import { ApiError } from '@/shared/api/client'
+import { currentLocale } from '@/shared/i18n'
 import { formatDate, formatRupiah } from '@/shared/lib/format'
 import { fromIsoDate, periodRange, todayInTimezone, toIsoDate } from '@/shared/lib/period'
 import AppButton from '@/shared/ui/AppButton.vue'
@@ -18,6 +20,7 @@ import PeriodPicker, { type PeriodValue } from '../components/PeriodPicker.vue'
 import { toMonthly } from '../lib/series'
 
 const session = useSessionStore()
+const { t } = useI18n()
 const gid = computed(() => session.activeGroup?.id)
 const startDay = computed(() => session.me?.period_start_day ?? 1)
 const today = computed(() => toIsoDate(todayInTimezone(session.me?.timezone ?? 'Asia/Jakarta')))
@@ -44,15 +47,16 @@ const daily = useDaily(gid, () => ({ kind: 'expense' as const, ...range.value })
 const isYear = computed(() => value.value.period === 'year')
 const barPoints = computed<BarPoint[]>(() => {
   const points = daily.data.value ?? []
+  const lang = currentLocale()
   if (isYear.value)
-    return toMonthly(points).map((m) => ({
+    return toMonthly(points, lang).map((m) => ({
       tick: m.label,
       title: `${m.label} ${m.month.slice(0, 4)}`,
       total: m.total,
     }))
   return points.map((p) => ({
-    tick: formatDate(p.date).replace(/ \d{4}$/, ''),
-    title: formatDate(p.date),
+    tick: formatDate(p.date, lang).replace(/ \d{4}$/, ''),
+    title: formatDate(p.date, lang),
     total: p.total,
   }))
 })
@@ -60,7 +64,7 @@ const dailyTotal = computed(() => barPoints.value.reduce((sum, p) => sum + p.tot
 
 const money = (n: number | undefined) => formatRupiah(n ?? 0)
 const errorMessage = (e: unknown) =>
-  e instanceof ApiError ? e.message : 'Periksa koneksi lalu coba lagi.'
+  e instanceof ApiError ? e.message : t('errors.checkConnection')
 </script>
 
 <template>
@@ -72,27 +76,32 @@ const errorMessage = (e: unknown) =>
     <EmptyState
       v-if="summary.isError.value"
       class="col-span-full"
-      title="Gagal memuat summary"
+      :title="t('summary.loadFailed')"
       :description="errorMessage(summary.error.value)"
       :icon="CloudOff"
     >
       <AppButton :loading="summary.isFetching.value" @click="summary.refetch()">
-        Coba lagi
+        {{ t('common.retry') }}
       </AppButton>
     </EmptyState>
 
     <template v-else>
       <div class="col-span-full grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-5">
-        <StatCard label="Pemasukan" :amount="s?.income ?? 0" strip="income" :loading="loading" />
         <StatCard
-          label="Pengeluaran"
+          :label="t('common.income')"
+          :amount="s?.income ?? 0"
+          strip="income"
+          :loading="loading"
+        />
+        <StatCard
+          :label="t('common.expense')"
           :amount="s?.expense ?? 0"
           strip="expense"
           :loading="loading"
         />
         <div class="col-span-2 md:col-span-1">
           <StatCard
-            label="Selisih"
+            :label="t('common.net')"
             :amount="s?.net ?? 0"
             :strip="(s?.net ?? 0) < 0 ? 'expense' : 'chart'"
             :loading="loading"
@@ -103,10 +112,10 @@ const errorMessage = (e: unknown) =>
       <GlassCard v-if="showDaily" as="section" class="col-span-full" aria-labelledby="daily-title">
         <div class="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           <h2 id="daily-title" class="text-lg text-fg">
-            Pengeluaran {{ isYear ? 'bulanan' : 'harian' }}
+            {{ isYear ? t('summary.monthlyTitle') : t('summary.dailyTitle') }}
           </h2>
           <p v-if="!daily.isPending.value" class="text-sm text-fg-muted">
-            Total
+            {{ t('common.total') }}
             <span class="font-display font-semibold text-fg tabular-nums">{{
               money(dailyTotal)
             }}</span>
@@ -118,20 +127,24 @@ const errorMessage = (e: unknown) =>
             v-else-if="daily.isError.value"
             class="grid h-full place-items-center content-center gap-3 text-center text-sm text-fg-muted"
           >
-            <p>Grafik gagal dimuat.</p>
-            <AppButton variant="ghost" size="sm" @click="daily.refetch()">Coba lagi</AppButton>
+            <p>{{ t('common.chartFailed') }}</p>
+            <AppButton variant="ghost" size="sm" @click="daily.refetch()">{{
+              t('common.retry')
+            }}</AppButton>
           </div>
           <div
             v-else-if="dailyTotal === 0"
             class="flex h-full flex-col items-center justify-center gap-2 text-center text-sm text-fg-muted"
           >
             <ChartColumn :size="20" :stroke-width="1.75" aria-hidden="true" />
-            <p>Belum ada pengeluaran di periode ini.</p>
+            <p>{{ t('summary.noExpensePeriod') }}</p>
           </div>
           <DailyBars
             v-else
             :points="barPoints"
-            :label="`Grafik pengeluaran ${isYear ? 'bulanan' : 'harian'}, total ${money(dailyTotal)}`"
+            :label="
+              t(isYear ? 'summary.monthlyAria' : 'summary.dailyAria', { total: money(dailyTotal) })
+            "
           />
         </div>
       </GlassCard>
@@ -142,9 +155,11 @@ const errorMessage = (e: unknown) =>
         aria-labelledby="expense-cat-title"
       >
         <div class="mb-5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <h2 id="expense-cat-title" class="text-lg text-fg">Pengeluaran per Kategori</h2>
+          <h2 id="expense-cat-title" class="text-lg text-fg">
+            {{ t('summary.expenseByCategory') }}
+          </h2>
           <p v-if="!loading" class="text-sm text-fg-muted">
-            Total
+            {{ t('common.total') }}
             <span class="font-display font-semibold text-fg tabular-nums">{{
               money(s?.expense)
             }}</span>
@@ -157,8 +172,8 @@ const errorMessage = (e: unknown) =>
         <EmptyState
           v-else-if="!s?.expense_by_category.length"
           class="border-0 bg-transparent shadow-none backdrop-blur-none"
-          title="Belum ada data pengeluaran."
-          description="Pengeluaran di periode ini akan muncul di sini."
+          :title="t('summary.noExpenseData')"
+          :description="t('summary.noExpenseDataDesc')"
           :icon="ChartPie"
         />
         <CategoryBreakdown
@@ -176,9 +191,9 @@ const errorMessage = (e: unknown) =>
         aria-labelledby="income-src-title"
       >
         <div class="mb-5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <h2 id="income-src-title" class="text-lg text-fg">Sumber Pemasukan</h2>
+          <h2 id="income-src-title" class="text-lg text-fg">{{ t('summary.incomeSources') }}</h2>
           <p v-if="!loading" class="text-sm text-fg-muted">
-            Total
+            {{ t('common.total') }}
             <span class="font-display font-semibold text-fg tabular-nums">{{
               money(s?.income)
             }}</span>
@@ -191,7 +206,7 @@ const errorMessage = (e: unknown) =>
           v-else-if="!s?.income_by_category.length"
           class="rounded-inner bg-glass px-4 py-8 text-center text-sm text-fg-muted"
         >
-          Belum ada pemasukan di periode ini.
+          {{ t('summary.noIncome') }}
         </p>
         <CategoryBreakdown
           v-else

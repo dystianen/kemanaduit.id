@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { RefreshCw } from 'lucide-vue-next'
 import { computed } from 'vue'
 import { PULL_TRIGGER } from '@/shared/lib/usePullToRefresh'
 
 const props = defineProps<{ distance: number; refreshing: boolean; dragging: boolean }>()
+const { t } = useI18n()
 
 const armed = computed(() => props.refreshing || props.distance >= PULL_TRIGGER)
 /** The icon turns with the pull, a full turn at the trigger point. */
@@ -36,7 +38,7 @@ const rotation = computed(() => (props.distance / PULL_TRIGGER) * 300)
       />
     </div>
   </div>
-  <span class="sr-only" role="status">{{ refreshing ? 'Memuat ulang data…' : '' }}</span>
+  <span class="sr-only" role="status">{{ refreshing ? t('nav.pullRefreshing') : '' }}</span>
 </template>
 
 <style scoped>

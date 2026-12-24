@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { Pencil, Trash2 } from 'lucide-vue-next'
 import { computed } from 'vue'
 import { useSessionStore } from '@/features/auth/store'
@@ -9,6 +10,7 @@ const props = withDefaults(defineProps<{ items: Tx[]; compact?: boolean }>(), { 
 const emit = defineEmits<{ edit: [tx: Tx]; delete: [tx: Tx] }>()
 
 const session = useSessionStore()
+const { t } = useI18n()
 const showAuthor = computed(() => session.activeGroup != null && !session.activeGroup.is_personal)
 
 /** Consecutive rows sharing `occurred_on` (the API already sorts newest first). */
@@ -22,10 +24,14 @@ const groups = computed(() => {
   return out
 })
 
-const label = (tx: Tx) => tx.note || tx.category?.name || 'Transaksi'
+const label = (tx: Tx) => tx.note || tx.category?.name || t('transactions.list.fallback')
 /** Accessible name for row actions: note, amount and date identify the row. */
-const actionLabel = (verb: string, tx: Tx) =>
-  `${verb} transaksi ${label(tx)} ${formatRupiah(tx.amount)}, ${formatDate(tx.occurred_on)}`
+const actionLabel = (action: 'editAria' | 'deleteAria', tx: Tx) =>
+  t(`transactions.list.${action}`, {
+    label: label(tx),
+    amount: formatRupiah(tx.amount),
+    date: formatDate(tx.occurred_on),
+  })
 const amount = (tx: Tx) => `${tx.kind === 'income' ? '+' : '−'}${formatRupiah(tx.amount)}`
 /** Category colour tints the icon tile; it is user data, not a design token. */
 const tint = (tx: Tx) =>
@@ -72,8 +78,10 @@ function pin(el: Element) {
           <div class="min-w-0 flex-1">
             <p class="truncate text-[15px] font-semibold text-fg">{{ label(tx) }}</p>
             <p class="truncate text-[13px] text-fg-muted">
-              {{ tx.category?.name ?? 'Tanpa kategori' }} · {{ tx.wallet.name }}
-              <template v-if="showAuthor"> · Oleh: {{ tx.created_by.display_name }}</template>
+              {{ tx.category?.name ?? t('common.noCategory') }} · {{ tx.wallet.name }}
+              <template v-if="showAuthor">
+                · {{ t('transactions.list.by', { name: tx.created_by.display_name }) }}</template
+              >
             </p>
           </div>
           <div
@@ -95,7 +103,7 @@ function pin(el: Element) {
               <button
                 type="button"
                 class="grid size-11 place-items-center rounded-full text-fg-muted transition-colors hover:bg-glass-strong hover:text-fg"
-                :aria-label="actionLabel('Ubah', tx)"
+                :aria-label="actionLabel('editAria', tx)"
                 @click="emit('edit', tx)"
               >
                 <Pencil :size="18" :stroke-width="1.75" />
@@ -103,7 +111,7 @@ function pin(el: Element) {
               <button
                 type="button"
                 class="grid size-11 place-items-center rounded-full text-fg-muted transition-colors hover:bg-glass-strong hover:text-expense"
-                :aria-label="actionLabel('Hapus', tx)"
+                :aria-label="actionLabel('deleteAria', tx)"
                 @click="emit('delete', tx)"
               >
                 <Trash2 :size="18" :stroke-width="1.75" />

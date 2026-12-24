@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { RefreshCw } from 'lucide-vue-next'
 import { ref } from 'vue'
 import { useRegisterSW } from 'virtual:pwa-register/vue'
@@ -6,6 +7,7 @@ import AppButton from '@/shared/ui/AppButton.vue'
 
 /** How often an open tab asks the server for a new service worker. */
 const UPDATE_INTERVAL_MS = 60 * 60 * 1000
+const { t } = useI18n()
 
 const { needRefresh, updateServiceWorker } = useRegisterSW({
   onRegisteredSW(swUrl, registration) {
@@ -44,9 +46,9 @@ function reload() {
       data-test="pwa-update"
     >
       <RefreshCw class="shrink-0 text-accent" :size="20" :stroke-width="1.75" aria-hidden="true" />
-      <p class="min-w-0 flex-1 py-1.5 text-sm text-fg">Versi baru Northstar tersedia</p>
+      <p class="min-w-0 flex-1 py-1.5 text-sm text-fg">{{ t('pwa.updateAvailable') }}</p>
       <AppButton size="sm" variant="primary" :loading="reloading" @click="reload">
-        Muat ulang
+        {{ t('pwa.reload') }}
       </AppButton>
     </div>
   </Transition>

@@ -1,3 +1,6 @@
+import { currentLocale, type Locale } from '@/shared/i18n'
+import { MONTHS_LONG, MONTHS_SHORT } from './format'
+
 export type Period = 'day' | 'week' | 'month' | 'year'
 
 export interface DateRange {
@@ -64,35 +67,6 @@ export function todayInTimezone(tz: string, now: Date = new Date()): Date {
   return new Date(y, m - 1, d)
 }
 
-const MONTHS_LONG = [
-  'Januari',
-  'Februari',
-  'Maret',
-  'April',
-  'Mei',
-  'Juni',
-  'Juli',
-  'Agustus',
-  'September',
-  'Oktober',
-  'November',
-  'Desember',
-]
-const MONTHS_SHORT = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'Mei',
-  'Jun',
-  'Jul',
-  'Agu',
-  'Sep',
-  'Okt',
-  'Nov',
-  'Des',
-]
-
 /** `YYYY-MM-DD` → local Date (midnight). */
 export function fromIsoDate(iso: string): Date {
   const [y, m, d] = iso.split('-').map(Number)
@@ -110,18 +84,23 @@ export function shiftPeriod(p: Period, anchor: string, dir: -1 | 1, startDay: nu
   return dir < 0 ? addDays(r.from, -1) : addDays(r.to, 1)
 }
 
-/** `YYYY-MM-DD` → `25 Des 2026`. */
-export function formatShortDate(iso: string): string {
+/** `YYYY-MM-DD` → `25 Des 2026` / `25 Dec 2026`. */
+export function formatShortDate(iso: string, locale: Locale = currentLocale()): string {
   const a = fromIsoDate(iso)
-  return `${a.getDate()} ${MONTHS_SHORT[a.getMonth()]} ${a.getFullYear()}`
+  return `${a.getDate()} ${MONTHS_SHORT[locale][a.getMonth()]} ${a.getFullYear()}`
 }
 
-/** Indonesian label: `Desember 2026`, `25 Nov – 24 Des 2026`, `24 Desember 2026`, `2026`. */
-export function periodLabel(p: Period, r: DateRange): string {
+/**
+ * `Desember 2026`, `25 Nov – 24 Des 2026`, `24 Desember 2026`, `2026`
+ * (en: `December 2026`, `25 Nov – 24 Dec 2026`, `24 December 2026`).
+ */
+export function periodLabel(p: Period, r: DateRange, locale: Locale = currentLocale()): string {
+  const long = MONTHS_LONG[locale]
+  const short = MONTHS_SHORT[locale]
   const a = fromIsoDate(r.from)
   const b = fromIsoDate(r.to)
   if (p === 'year') return String(a.getFullYear())
-  if (p === 'day') return `${a.getDate()} ${MONTHS_LONG[a.getMonth()]} ${a.getFullYear()}`
+  if (p === 'day') return `${a.getDate()} ${long[a.getMonth()]} ${a.getFullYear()}`
   const lastDay = new Date(b.getFullYear(), b.getMonth() + 1, 0).getDate()
   if (
     p === 'month' &&
@@ -129,10 +108,10 @@ export function periodLabel(p: Period, r: DateRange): string {
     b.getDate() === lastDay &&
     a.getMonth() === b.getMonth()
   )
-    return `${MONTHS_LONG[a.getMonth()]} ${a.getFullYear()}`
-  const end = `${b.getDate()} ${MONTHS_SHORT[b.getMonth()]} ${b.getFullYear()}`
+    return `${long[a.getMonth()]} ${a.getFullYear()}`
+  const end = `${b.getDate()} ${short[b.getMonth()]} ${b.getFullYear()}`
   if (a.getFullYear() !== b.getFullYear())
-    return `${a.getDate()} ${MONTHS_SHORT[a.getMonth()]} ${a.getFullYear()} – ${end}`
-  if (a.getMonth() !== b.getMonth()) return `${a.getDate()} ${MONTHS_SHORT[a.getMonth()]} – ${end}`
+    return `${a.getDate()} ${short[a.getMonth()]} ${a.getFullYear()} – ${end}`
+  if (a.getMonth() !== b.getMonth()) return `${a.getDate()} ${short[a.getMonth()]} – ${end}`
   return `${a.getDate()} – ${end}`
 }

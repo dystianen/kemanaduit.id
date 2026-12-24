@@ -7,6 +7,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { useSessionStore } from '@/features/auth/store'
 import SettingsPage from '@/features/settings/pages/SettingsPage.vue'
 import type { Me } from '@/shared/api/types'
+import { currentLocale, LOCALE_KEY } from '@/shared/i18n'
 import { useToast } from '@/shared/ui/useToast'
 
 const json = (body: unknown, status = 200) =>
@@ -18,6 +19,7 @@ const me: Me = {
   telegram_username: 'budi_tg',
   timezone: 'Asia/Jakarta',
   period_start_day: 1,
+  language: 'id',
   active_group_id: 1,
   groups: [{ id: 1, name: 'Personal', is_personal: true, role: 'owner', member_count: 1 }],
 }
@@ -188,6 +190,56 @@ describe('SettingsPage', () => {
       expect(JSON.parse(String(init?.body))).toEqual({ period_start_day: 25 })
       expect(useSessionStore().me?.period_start_day).toBe(25)
       expect(useToast().toasts.value.map((t) => t.message)).toContain('Siklus bulanan disimpan.')
+    })
+  })
+
+  describe('Bahasa / Language', () => {
+    it('PATCHes the language, switches the UI without a reload and toasts in English', async () => {
+      fetchMock.mockImplementation(async () => json({ ...me, language: 'en' }))
+      await mountPage()
+      expect(el('#profile-heading').textContent).toBe('Profil')
+      expect(el('[data-test="language-id"]').getAttribute('aria-pressed')).toBe('true')
+
+      el<HTMLButtonElement>('[data-test="language-en"]').click()
+      await flushPromises()
+
+      const [url, init] = fetchMock.mock.calls[0]
+      expect(url).toBe('/api/me')
+      expect(init?.method).toBe('PATCH')
+      expect(JSON.parse(String(init?.body))).toEqual({ language: 'en' })
+      expect(useSessionStore().me?.language).toBe('en')
+      expect(currentLocale()).toBe('en')
+      expect(localStorage.getItem(LOCALE_KEY)).toBe('en')
+      expect(document.documentElement.lang).toBe('en')
+      // Same mounted page, re-rendered in English.
+      expect(el('#profile-heading').textContent).toBe('Profile')
+      expect(el('[data-test="language-en"]').getAttribute('aria-pressed')).toBe('true')
+      expect(useToast().toasts.value.map((t) => t.message)).toContain('Language set to English.')
+    })
+
+    it('switching back to Indonesian toasts in Indonesian', async () => {
+      useSessionStore().setMe({ ...me, language: 'en' })
+      fetchMock.mockImplementation(async () => json(me))
+      await mountPage()
+
+      el<HTMLButtonElement>('[data-test="language-id"]').click()
+      await flushPromises()
+
+      expect(currentLocale()).toBe('id')
+      expect(useToast().toasts.value.map((t) => t.message)).toContain(
+        'Bahasa diganti ke Bahasa Indonesia.',
+      )
+    })
+
+    it('a failed PATCH keeps the language', async () => {
+      fetchMock.mockImplementation(async () =>
+        json({ error: 'internal', message: 'Server error' }, 500),
+      )
+      await mountPage()
+      el<HTMLButtonElement>('[data-test="language-en"]').click()
+      await flushPromises()
+      expect(currentLocale()).toBe('id')
+      expect(useSessionStore().me?.language).toBe('id')
     })
   })
 })

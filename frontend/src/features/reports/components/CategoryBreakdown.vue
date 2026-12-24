@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { computed, onMounted, ref } from 'vue'
 import type { CategoryTotal } from '@/shared/api/types'
 import { token, withAlpha } from '@/shared/lib/color'
@@ -17,6 +18,7 @@ const props = defineProps<{
   showAllocation: boolean
   tone: 'expense' | 'income'
 }>()
+const { t } = useI18n()
 
 const reduced = prefersReducedMotion()
 /** Fills start at 0 and grow once on first show (then tween on data changes). */
@@ -43,11 +45,13 @@ const activeSegment = computed(() =>
   active.value == null ? -1 : segments.value.findIndex((s) => s.indices.includes(active.value!)),
 )
 
-const kindLabel = computed(() => (props.tone === 'expense' ? 'Pengeluaran' : 'Pemasukan'))
-const barLabel = computed(
-  () =>
-    `Alokasi ${kindLabel.value.toLowerCase()}: ` +
-    segments.value.map((s) => `${s.label} ${formatPercent(s.share)}`).join(', '),
+const listLabel = computed(() =>
+  t(props.tone === 'expense' ? 'summary.perCategoryExpense' : 'summary.perCategoryIncome'),
+)
+const barLabel = computed(() =>
+  t(props.tone === 'expense' ? 'summary.allocationExpense' : 'summary.allocationIncome', {
+    list: segments.value.map((s) => `${s.label} ${formatPercent(s.share)}`).join(', '),
+  }),
 )
 
 const share = (n: number) => (total.value ? n / total.value : 0)
@@ -75,7 +79,7 @@ const tile = (color: string) => ({ backgroundColor: withAlpha(color, 0.14) })
       />
     </div>
 
-    <ul class="flex flex-col gap-1" :aria-label="`${kindLabel} per kategori`">
+    <ul class="flex flex-col gap-1" :aria-label="listLabel">
       <li
         v-for="(c, i) in items"
         :key="c.category_id ?? 'none'"

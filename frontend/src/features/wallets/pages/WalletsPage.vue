@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { CloudOff, Pencil, Plus, Star, Trash2, WalletCards } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 import { useSessionStore } from '@/features/auth/store'
@@ -14,10 +15,11 @@ import Skeleton from '@/shared/ui/Skeleton.vue'
 import { useToast } from '@/shared/ui/useToast'
 import { useCreateWallet, useDeleteWallet, useUpdateWallet, useWallets } from '../api'
 import WalletFormModal from '../components/WalletFormModal.vue'
-import { walletIcons, walletKinds } from '../kinds'
+import { walletIcons, walletKindKey } from '../kinds'
 
 const session = useSessionStore()
 const toast = useToast()
+const { t } = useI18n()
 const gid = computed(() => session.activeGroup?.id)
 
 const list = useWallets(gid)
@@ -47,9 +49,9 @@ async function onSubmit(input: WalletInput) {
     if (editing.value) await update.mutateAsync({ id: editing.value.id, input })
     else await create.mutateAsync(input)
     formOpen.value = false
-    toast.success('Kantong disimpan.')
+    toast.success(t('wallets.saved'))
   } catch (e) {
-    formError.value = e instanceof ApiError ? e.message : 'Gagal menyimpan kantong. Coba lagi.'
+    formError.value = e instanceof ApiError ? e.message : t('wallets.saveFailed')
     if (!(e instanceof ApiError && e.status === 422)) toast.error(formError.value)
   }
 }
@@ -63,9 +65,9 @@ async function confirmDelete() {
   try {
     await remove.mutateAsync(w.id)
     pendingDelete.value = null
-    toast.success('Kantong dihapus.')
+    toast.success(t('wallets.deleted'))
   } catch (e) {
-    toast.error(e instanceof ApiError ? e.message : 'Gagal menghapus kantong. Coba lagi.')
+    toast.error(e instanceof ApiError ? e.message : t('wallets.deleteFailed'))
   }
 }
 
@@ -78,28 +80,30 @@ watch(gid, (now, before) => {
 
 const money = formatRupiah
 const errorMessage = (e: unknown) =>
-  e instanceof ApiError ? e.message : 'Periksa koneksi lalu coba lagi.'
+  e instanceof ApiError ? e.message : t('errors.checkConnection')
 </script>
 
 <template>
   <div class="stagger flex flex-col gap-5">
     <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
       <p class="max-w-xl text-[15px] text-fg-muted">
-        Tempat uangmu disimpan. Alias membantu bot mengenali kantong dari pesanmu.
+        {{ t('wallets.intro') }}
       </p>
       <AppButton variant="accent" aria-haspopup="dialog" @click="openForm(null)">
         <Plus :size="20" :stroke-width="1.75" aria-hidden="true" />
-        Tambah Kantong
+        {{ t('wallets.add') }}
       </AppButton>
     </div>
 
     <EmptyState
       v-if="list.isError.value"
-      title="Gagal memuat kantong"
+      :title="t('wallets.loadFailed')"
       :description="errorMessage(list.error.value)"
       :icon="CloudOff"
     >
-      <AppButton :loading="list.isFetching.value" @click="list.refetch()">Coba lagi</AppButton>
+      <AppButton :loading="list.isFetching.value" @click="list.refetch()">{{
+        t('common.retry')
+      }}</AppButton>
     </EmptyState>
 
     <template v-else>
@@ -112,7 +116,9 @@ const errorMessage = (e: unknown) =>
       >
         <div class="relative flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
           <div class="min-w-0">
-            <p id="wallet-total-label" class="text-sm text-fg-muted">Total saldo</p>
+            <p id="wallet-total-label" class="text-sm text-fg-muted">
+              {{ t('common.totalBalance') }}
+            </p>
             <Skeleton v-if="list.isPending.value" class="mt-2 h-14 w-64 max-w-full" />
             <p
               v-else
@@ -126,7 +132,7 @@ const errorMessage = (e: unknown) =>
             </p>
           </div>
           <p v-if="!list.isPending.value" class="text-sm text-fg-muted tabular-nums">
-            {{ wallets.length }} kantong
+            {{ t('wallets.count', wallets.length) }}
           </p>
         </div>
       </GlassCard>
@@ -141,12 +147,16 @@ const errorMessage = (e: unknown) =>
 
       <EmptyState
         v-else-if="wallets.length === 0"
-        title="Belum ada kantong."
-        description="Tambahkan kantong seperti Tunai, BCA, atau GoPay."
+        :title="t('wallets.emptyTitle')"
+        :description="t('wallets.emptyDesc')"
         :icon="WalletCards"
       />
 
-      <ul v-else class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label="Daftar kantong">
+      <ul
+        v-else
+        class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
+        :aria-label="t('wallets.listAria')"
+      >
         <li v-for="w in wallets" :key="w.id">
           <GlassCard
             as="article"
@@ -169,13 +179,13 @@ const errorMessage = (e: unknown) =>
                   {{ w.name }}
                 </h3>
                 <p class="flex items-center gap-2 text-xs text-fg-subtle">
-                  {{ walletKinds[w.kind] }}
+                  {{ t(walletKindKey(w.kind)) }}
                   <span
                     v-if="w.is_default"
                     class="inline-flex items-center gap-1 rounded-full bg-accent/15 px-2 py-0.5 font-semibold text-accent"
                   >
                     <Star :size="11" :stroke-width="2" fill="currentColor" aria-hidden="true" />
-                    Utama
+                    {{ t('wallets.default') }}
                   </span>
                 </p>
               </div>
@@ -183,7 +193,7 @@ const errorMessage = (e: unknown) =>
                 <button
                   type="button"
                   class="grid size-11 place-items-center rounded-full text-fg-muted transition-colors hover:bg-glass-strong hover:text-fg"
-                  :aria-label="`Ubah kantong ${w.name}`"
+                  :aria-label="t('wallets.editAria', { name: w.name })"
                   aria-haspopup="dialog"
                   @click="openForm(w)"
                 >
@@ -193,7 +203,7 @@ const errorMessage = (e: unknown) =>
                   v-if="!w.is_default"
                   type="button"
                   class="grid size-11 place-items-center rounded-full text-fg-muted transition-colors hover:bg-expense/15 hover:text-expense"
-                  :aria-label="`Hapus kantong ${w.name}`"
+                  :aria-label="t('wallets.deleteAria', { name: w.name })"
                   aria-haspopup="dialog"
                   @click="pendingDelete = w"
                 >
@@ -203,7 +213,7 @@ const errorMessage = (e: unknown) =>
             </div>
 
             <div>
-              <p class="text-xs text-fg-subtle">Saldo</p>
+              <p class="text-xs text-fg-subtle">{{ t('wallets.balance') }}</p>
               <p
                 :class="[
                   'font-display text-[28px] leading-tight font-semibold tabular-nums [overflow-wrap:anywhere]',
@@ -213,12 +223,12 @@ const errorMessage = (e: unknown) =>
                 {{ money(w.balance) }}
               </p>
               <p class="mt-0.5 text-xs text-fg-subtle tabular-nums">
-                Saldo awal {{ money(w.initial_balance) }}
+                {{ t('wallets.initialBalanceOf', { amount: money(w.initial_balance) }) }}
               </p>
             </div>
 
             <div class="mt-auto border-t border-glass-border pt-4">
-              <p class="mb-2 text-xs text-fg-subtle">Alias untuk bot</p>
+              <p class="mb-2 text-xs text-fg-subtle">{{ t('wallets.aliases') }}</p>
               <ul v-if="w.aliases.length" class="flex flex-wrap gap-1.5">
                 <li
                   v-for="a in w.aliases"
@@ -228,7 +238,7 @@ const errorMessage = (e: unknown) =>
                   {{ a }}
                 </li>
               </ul>
-              <p v-else class="text-sm text-fg-muted">Belum ada alias.</p>
+              <p v-else class="text-sm text-fg-muted">{{ t('wallets.noAliases') }}</p>
             </div>
           </GlassCard>
         </li>
@@ -246,8 +256,8 @@ const errorMessage = (e: unknown) =>
 
     <ConfirmDialog
       :open="pendingDelete != null"
-      title="Hapus kantong?"
-      message="Transaksi di kantong ini akan dipindahkan ke kantong utama. Lanjutkan?"
+      :title="t('wallets.deleteTitle')"
+      :message="t('wallets.deleteMessage')"
       :loading="remove.isPending.value"
       @confirm="confirmDelete"
       @cancel="pendingDelete = null"

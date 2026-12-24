@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { CircleCheck, Download, Share, ShieldAlert, Smartphone } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 import { useInstallPrompt } from '@/shared/lib/useInstallPrompt'
@@ -8,6 +9,7 @@ import { useToast } from '@/shared/ui/useToast'
 
 const pwa = useInstallPrompt()
 const toast = useToast()
+const { t } = useI18n()
 const installing = ref(false)
 
 type State = 'installed' | 'prompt' | 'ios' | 'insecure' | 'unsupported'
@@ -22,9 +24,9 @@ async function install() {
   installing.value = true
   try {
     const outcome = await pwa.install()
-    if (outcome === 'accepted') toast.success('Northstar sedang dipasang.')
+    if (outcome === 'accepted') toast.success(t('pwa.card.installing'))
   } catch {
-    toast.error('Gagal membuka dialog install. Coba lagi.')
+    toast.error(t('pwa.card.installFailed'))
   } finally {
     installing.value = false
   }
@@ -33,7 +35,7 @@ async function install() {
 
 <template>
   <GlassCard as="section" padding="none" class="p-5 md:p-6" aria-labelledby="install-heading">
-    <h2 id="install-heading" class="text-xl text-fg">Install Aplikasi</h2>
+    <h2 id="install-heading" class="text-xl text-fg">{{ t('pwa.card.title') }}</h2>
 
     <div
       v-if="state === 'installed'"
@@ -46,12 +48,12 @@ async function install() {
       >
         <CircleCheck :size="18" :stroke-width="1.75" />
       </span>
-      <p class="text-sm text-fg">Northstar sudah terpasang di perangkat ini.</p>
+      <p class="text-sm text-fg">{{ t('pwa.card.installed') }}</p>
     </div>
 
     <template v-else-if="state === 'prompt'">
       <p class="mt-1 text-sm text-fg-muted" data-test="install-prompt">
-        Pasang Northstar di layar utama supaya bisa dibuka seperti aplikasi, tanpa browser.
+        {{ t('pwa.card.promptDesc') }}
       </p>
       <AppButton
         class="mt-4"
@@ -61,13 +63,13 @@ async function install() {
         @click="install"
       >
         <Download :size="18" :stroke-width="1.75" aria-hidden="true" />
-        Install Northstar
+        {{ t('pwa.card.button') }}
       </AppButton>
     </template>
 
     <template v-else-if="state === 'ios'">
       <p class="mt-1 text-sm text-fg-muted">
-        Pasang Northstar di layar utama supaya bisa dibuka seperti aplikasi.
+        {{ t('pwa.card.iosDesc') }}
       </p>
       <ol class="mt-4 flex flex-col gap-2 text-sm text-fg" data-test="install-ios">
         <li class="flex items-start gap-3">
@@ -77,7 +79,7 @@ async function install() {
             :stroke-width="1.75"
             aria-hidden="true"
           />
-          <span>Tap tombol Share (kotak dengan panah ke atas) di Safari</span>
+          <span>{{ t('pwa.card.iosStep1') }}</span>
         </li>
         <li class="flex items-start gap-3">
           <Smartphone
@@ -86,7 +88,7 @@ async function install() {
             :stroke-width="1.75"
             aria-hidden="true"
           />
-          <span>Pilih 'Add to Home Screen'</span>
+          <span>{{ t('pwa.card.iosStep2') }}</span>
         </li>
         <li class="flex items-start gap-3">
           <CircleCheck
@@ -95,7 +97,7 @@ async function install() {
             :stroke-width="1.75"
             aria-hidden="true"
           />
-          <span>Tap 'Add'</span>
+          <span>{{ t('pwa.card.iosStep3') }}</span>
         </li>
       </ol>
     </template>
@@ -111,14 +113,11 @@ async function install() {
         :stroke-width="1.75"
         aria-hidden="true"
       />
-      <span>
-        Install hanya tersedia lewat alamat HTTPS. Buka Northstar dari domain https atau localhost.
-      </span>
+      <span>{{ t('pwa.card.insecure') }}</span>
     </p>
 
     <p v-else class="mt-1 text-sm text-fg-muted" data-test="install-unsupported">
-      Browser ini belum menawarkan install. Buka Northstar di Chrome atau Edge, atau pakai menu
-      browser → "Install app" / "Add to Home screen".
+      {{ t('pwa.card.unsupported') }}
     </p>
   </GlassCard>
 </template>

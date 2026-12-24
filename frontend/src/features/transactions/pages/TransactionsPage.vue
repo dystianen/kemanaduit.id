@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import {
   CloudOff,
   FileSpreadsheet,
@@ -47,6 +48,7 @@ const route = useRoute()
 const router = useRouter()
 const toast = useToast()
 const composer = useTxComposer()
+const { t } = useI18n()
 
 const gid = computed(() => session.activeGroup?.id)
 const shared = computed(() => session.activeGroup != null && !session.activeGroup.is_personal)
@@ -141,28 +143,28 @@ async function confirmDelete() {
   try {
     await remove.mutateAsync(tx.id)
     pendingDelete.value = null
-    toast.success('Transaksi dihapus.')
+    toast.success(t('transactions.deleted'))
   } catch (e) {
-    toast.error(e instanceof ApiError ? e.message : 'Gagal menghapus transaksi. Coba lagi.')
+    toast.error(e instanceof ApiError ? e.message : t('transactions.deleteFailed'))
   }
 }
 
 const errorMessage = (e: unknown) =>
-  e instanceof ApiError ? e.message : 'Periksa koneksi lalu coba lagi.'
+  e instanceof ApiError ? e.message : t('errors.checkConnection')
 </script>
 
 <template>
   <div class="stagger flex flex-col gap-5">
     <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-      <p class="text-[15px] text-fg-muted">Riwayat semua pemasukan dan pengeluaran.</p>
+      <p class="text-[15px] text-fg-muted">{{ t('transactions.intro') }}</p>
       <div class="hidden items-center gap-3 md:flex">
         <AppButton variant="ghost" aria-haspopup="dialog" @click="exportOpen = true">
           <FileSpreadsheet :size="20" :stroke-width="1.75" aria-hidden="true" />
-          Ekspor Excel
+          {{ t('transactions.export') }}
         </AppButton>
         <AppButton variant="accent" aria-haspopup="dialog" @click="composer.openNew()">
           <Plus :size="20" :stroke-width="1.75" aria-hidden="true" />
-          Tambah Transaksi
+          {{ t('transactions.add') }}
         </AppButton>
       </div>
     </div>
@@ -173,8 +175,8 @@ const errorMessage = (e: unknown) =>
           <AppInput
             v-model="search"
             type="search"
-            placeholder="Cari catatan…"
-            aria-label="Cari transaksi"
+            :placeholder="t('transactions.searchPlaceholder')"
+            :aria-label="t('transactions.searchAria')"
             enterkeyhint="search"
             autocomplete="off"
           >
@@ -193,8 +195,8 @@ const errorMessage = (e: unknown) =>
             type="button"
             class="glass grid size-12 shrink-0 place-items-center rounded-full text-fg transition-colors hover:border-fg/20 hover:bg-glass-strong"
             aria-haspopup="dialog"
-            aria-label="Ekspor Excel"
-            title="Ekspor Excel"
+            :aria-label="t('transactions.export')"
+            :title="t('transactions.export')"
             @click="exportOpen = true"
           >
             <FileSpreadsheet :size="18" :stroke-width="1.75" aria-hidden="true" />
@@ -202,11 +204,15 @@ const errorMessage = (e: unknown) =>
           <AppButton
             variant="ghost"
             aria-haspopup="dialog"
-            :aria-label="filterCount ? `Filter, ${filterCount} aktif` : 'Filter'"
+            :aria-label="
+              filterCount
+                ? t('transactions.filterActiveAria', { n: filterCount })
+                : t('transactions.filter')
+            "
             @click="sheetOpen = true"
           >
             <ListFilter :size="18" :stroke-width="1.75" aria-hidden="true" />
-            Filter
+            {{ t('transactions.filter') }}
             <span
               v-if="filterCount"
               class="grid size-6 place-items-center rounded-full bg-accent text-xs font-bold text-on-accent tabular-nums"
@@ -230,25 +236,29 @@ const errorMessage = (e: unknown) =>
       </div>
 
       <div v-if="hasFilters" class="-mt-1 flex flex-wrap items-center gap-2 text-sm text-fg-muted">
-        <span v-if="filterCount" class="hidden md:inline">{{ filterCount }} filter aktif</span>
+        <span v-if="filterCount" class="hidden md:inline">{{
+          t('transactions.activeFilters', filterCount)
+        }}</span>
         <button
           type="button"
           class="-mx-2 inline-flex h-11 items-center gap-1.5 rounded-full px-3 font-semibold text-fg-muted transition-colors hover:bg-glass-strong hover:text-fg"
           @click="clearFilters"
         >
           <X :size="16" :stroke-width="1.75" aria-hidden="true" />
-          Hapus semua filter
+          {{ t('transactions.clearFilters') }}
         </button>
       </div>
     </GlassCard>
 
     <EmptyState
       v-if="list.isError.value && items.length === 0"
-      title="Gagal memuat transaksi"
+      :title="t('transactions.loadFailed')"
       :description="errorMessage(list.error.value)"
       :icon="CloudOff"
     >
-      <AppButton :loading="list.isFetching.value" @click="list.refetch()">Coba lagi</AppButton>
+      <AppButton :loading="list.isFetching.value" @click="list.refetch()">{{
+        t('common.retry')
+      }}</AppButton>
     </EmptyState>
 
     <div v-else-if="loadingFirst" class="flex flex-col gap-2" aria-busy="true">
@@ -258,22 +268,24 @@ const errorMessage = (e: unknown) =>
 
     <EmptyState
       v-else-if="items.length === 0 && hasFilters"
-      title="Tidak ada transaksi yang cocok."
-      description="Coba ubah kata kunci atau filter."
+      :title="t('transactions.noMatch')"
+      :description="t('transactions.noMatchDesc')"
       :icon="SearchX"
     >
-      <AppButton variant="ghost" @click="clearFilters">Hapus semua filter</AppButton>
+      <AppButton variant="ghost" @click="clearFilters">{{
+        t('transactions.clearFilters')
+      }}</AppButton>
     </EmptyState>
 
     <EmptyState
       v-else-if="items.length === 0"
-      title="Belum ada transaksi."
-      description="Catat pemasukan atau pengeluaran pertamamu."
+      :title="t('transactions.emptyTitle')"
+      :description="t('transactions.emptyDesc')"
       :icon="ReceiptText"
     >
       <AppButton variant="accent" aria-haspopup="dialog" @click="composer.openNew()">
         <Plus :size="20" :stroke-width="1.75" aria-hidden="true" />
-        Tambah Transaksi
+        {{ t('transactions.add') }}
       </AppButton>
     </EmptyState>
 
@@ -286,18 +298,18 @@ const errorMessage = (e: unknown) =>
           :loading="list.isFetchingNextPage.value"
           @click="loadMore"
         >
-          Muat lebih banyak
+          {{ t('transactions.loadMore') }}
         </AppButton>
         <p v-else-if="items.length > PAGE_SIZE" class="py-2 text-sm text-fg-subtle">
-          Semua transaksi sudah ditampilkan.
+          {{ t('transactions.allShown') }}
         </p>
       </div>
     </template>
 
     <Modal
       :open="sheetOpen"
-      title="Filter"
-      description="Saring transaksi berdasarkan tipe, kategori, kantong, dan tanggal."
+      :title="t('transactions.filter')"
+      :description="t('transactions.filterDesc')"
       @close="sheetOpen = false"
     >
       <div class="flex flex-col gap-4">
@@ -310,9 +322,11 @@ const errorMessage = (e: unknown) =>
       </div>
       <template #footer>
         <AppButton variant="ghost" :disabled="filterCount === 0" @click="clearFilters">
-          Hapus semua filter
+          {{ t('transactions.clearFilters') }}
         </AppButton>
-        <AppButton variant="primary" @click="sheetOpen = false">Tampilkan hasil</AppButton>
+        <AppButton variant="primary" @click="sheetOpen = false">{{
+          t('transactions.showResults')
+        }}</AppButton>
       </template>
     </Modal>
 
@@ -332,8 +346,8 @@ const errorMessage = (e: unknown) =>
 
     <ConfirmDialog
       :open="pendingDelete != null"
-      title="Hapus transaksi?"
-      message="Transaksi ini akan dihapus permanen. Lanjutkan?"
+      :title="t('transactions.deleteTitle')"
+      :message="t('transactions.deleteMessage')"
       :loading="remove.isPending.value"
       @confirm="confirmDelete"
       @cancel="pendingDelete = null"

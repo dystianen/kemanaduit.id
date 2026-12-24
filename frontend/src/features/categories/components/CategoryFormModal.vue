@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { ref, useId, watch } from 'vue'
 import type { Category, CategoryInput, TxKind } from '@/shared/api/types'
 import { anyLongerThan, splitCommaList } from '@/shared/lib/list'
@@ -22,6 +23,7 @@ const props = withDefaults(
   { initial: undefined, defaultColor: null, error: null, submitting: false },
 )
 const emit = defineEmits<{ submit: [input: CategoryInput]; close: [] }>()
+const { t } = useI18n()
 
 const formId = useId()
 const colorId = useId()
@@ -60,16 +62,16 @@ watch(keywords, () => (keywordsError.value = null))
 
 function onSubmit() {
   const list = splitCommaList(keywords.value)
-  nameError.value = name.value.trim() ? null : 'Nama kategori wajib diisi.'
+  nameError.value = name.value.trim() ? null : t('categories.form.nameRequired')
   iconError.value =
     new TextEncoder().encode(icon.value.trim()).length > MAX_ICON_BYTES
-      ? 'Ikon terlalu panjang.'
+      ? t('categories.form.iconTooLong')
       : null
   keywordsError.value =
     list.length > MAX_KEYWORDS
-      ? `Maksimal ${MAX_KEYWORDS} keyword per kategori.`
+      ? t('categories.form.keywordsMaxCount', { max: MAX_KEYWORDS })
       : anyLongerThan(list, MAX_KEYWORD_CHARS)
-        ? `Keyword maksimal ${MAX_KEYWORD_CHARS} karakter.`
+        ? t('categories.form.keywordMaxChars', { max: MAX_KEYWORD_CHARS })
         : null
   if (nameError.value || iconError.value || keywordsError.value) return
   const input: CategoryInput = { name: name.value.trim(), kind: kind.value, keywords: list }
@@ -81,7 +83,11 @@ function onSubmit() {
 </script>
 
 <template>
-  <Modal :open="open" :title="initial ? 'Ubah Kategori' : 'Tambah Kategori'" @close="emit('close')">
+  <Modal
+    :open="open"
+    :title="initial ? t('categories.edit') : t('categories.add')"
+    @close="emit('close')"
+  >
     <form
       :id="formId"
       data-test="category-form"
@@ -89,13 +95,13 @@ function onSubmit() {
       novalidate
       @submit.prevent="onSubmit"
     >
-      <KindToggle v-model="kind" label="Jenis kategori" />
+      <KindToggle v-model="kind" :label="t('categories.form.kind')" />
 
       <AppInput
         v-model="name"
-        label="Nama"
+        :label="t('common.name')"
         data-test="category-name"
-        placeholder="Contoh: Makanan & Minuman"
+        :placeholder="t('categories.form.namePlaceholder')"
         maxlength="50"
         autocomplete="off"
         data-autofocus
@@ -105,17 +111,19 @@ function onSubmit() {
       <div class="grid grid-cols-2 gap-4">
         <AppInput
           v-model="icon"
-          label="Ikon"
+          :label="t('categories.form.icon')"
           data-test="category-icon"
           placeholder="📦"
           maxlength="8"
           autocomplete="off"
           class="text-lg"
-          hint="Satu emoji."
+          :hint="t('categories.form.iconHint')"
           :error="iconError"
         />
         <div class="flex flex-col gap-1.5">
-          <label :for="colorId" class="text-sm font-medium text-fg-muted">Warna</label>
+          <label :for="colorId" class="text-sm font-medium text-fg-muted">{{
+            t('categories.form.color')
+          }}</label>
           <div
             class="relative flex h-12 items-center gap-3 rounded-control border border-glass-border bg-glass px-3 transition-colors focus-within:border-accent focus-within:bg-glass-strong hover:border-fg-subtle/50"
           >
@@ -125,7 +133,7 @@ function onSubmit() {
               aria-hidden="true"
             />
             <span class="truncate text-[15px] text-fg tabular-nums uppercase">
-              {{ color || 'Otomatis' }}
+              {{ color || t('categories.form.auto') }}
             </span>
             <!-- The native picker covers the whole control so any tap opens it. -->
             <input
@@ -141,11 +149,11 @@ function onSubmit() {
 
       <AppInput
         v-model="keywords"
-        label="Kata Kunci"
+        :label="t('categories.form.keywords')"
         data-test="category-keywords"
-        placeholder="kopi, makan siang"
+        :placeholder="t('categories.form.keywordsPlaceholder')"
         autocomplete="off"
-        hint="Pisahkan dengan koma. Bot memakai kata ini untuk menebak kategori."
+        :hint="t('categories.form.keywordsHint')"
         :error="keywordsError"
       />
 
@@ -153,9 +161,9 @@ function onSubmit() {
     </form>
 
     <template #footer>
-      <AppButton variant="ghost" @click="emit('close')">Batal</AppButton>
+      <AppButton variant="ghost" @click="emit('close')">{{ t('common.cancel') }}</AppButton>
       <AppButton variant="primary" type="submit" :form="formId" :loading="submitting">
-        Simpan
+        {{ t('common.save') }}
       </AppButton>
     </template>
   </Modal>

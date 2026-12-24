@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { Copy, Link2, Send, Trash2 } from 'lucide-vue-next'
 import { computed, ref, useId } from 'vue'
 import { ApiError } from '@/shared/api/client'
 import type { Invite } from '@/shared/api/types'
+import { currentLocale } from '@/shared/i18n'
 import { formatDate } from '@/shared/lib/format'
 import AppButton from '@/shared/ui/AppButton.vue'
 import AppInput from '@/shared/ui/AppInput.vue'
@@ -13,10 +15,11 @@ import Skeleton from '@/shared/ui/Skeleton.vue'
 import { useToast } from '@/shared/ui/useToast'
 import { useCreateInvite, useInvites, useRevokeInvite } from '../api'
 
-/** "Link Undangan" section of a shared group (rendered for the owner only). */
+/** "Link Undangan" / "Invite links" section of a shared group (rendered for the owner only). */
 const props = defineProps<{ groupId: number }>()
 
 const toast = useToast()
+const { t } = useI18n()
 const gid = computed(() => props.groupId)
 const list = useInvites(gid)
 const create = useCreateInvite(gid)
@@ -31,22 +34,22 @@ async function onCreate() {
   try {
     await create.mutateAsync(label.value.trim() || null)
     label.value = ''
-    toast.success('Link undangan dibuat.')
+    toast.success(t('groups.invites.created'))
   } catch (e) {
-    error.value = e instanceof ApiError ? e.message : 'Gagal membuat link. Coba lagi.'
+    error.value = e instanceof ApiError ? e.message : t('groups.invites.createFailed')
   }
 }
 
-/** `25 Des 2026, 17.11` in the browser's local time. */
+/** `25 Des 2026, 17.11` / `25 Dec 2026, 17:11` in the browser's local time. */
 const expiry = (iso: string) => {
-  const t = new Date(iso)
-  const hh = String(t.getHours()).padStart(2, '0')
-  const mm = String(t.getMinutes()).padStart(2, '0')
-  return `${formatDate(iso)}, ${hh}.${mm}`
+  const d = new Date(iso)
+  const hh = String(d.getHours()).padStart(2, '0')
+  const mm = String(d.getMinutes()).padStart(2, '0')
+  return `${formatDate(iso)}, ${hh}${currentLocale() === 'en' ? ':' : '.'}${mm}`
 }
 
 const shareUrl = (i: Invite) =>
-  `https://t.me/share/url?url=${encodeURIComponent(i.url)}&text=${encodeURIComponent('Gabung ke grup Northstar kita')}`
+  `https://t.me/share/url?url=${encodeURIComponent(i.url)}&text=${encodeURIComponent(t('groups.invites.shareText'))}`
 
 /** URL inputs per invite token (for the clipboard fallback). */
 const urlInputs = new Map<string, HTMLInputElement>()
@@ -58,13 +61,13 @@ function setUrlInput(token: string, el: unknown) {
 async function copy(i: Invite) {
   try {
     await navigator.clipboard.writeText(i.url)
-    toast.success('Link disalin.')
+    toast.success(t('groups.invites.copied'))
   } catch {
     // Clipboard blocked (insecure context / permissions): select the text for a manual copy.
     const input = urlInputs.get(i.token)
     input?.focus()
     input?.select()
-    toast.show('Tekan Ctrl+C / ⌘C untuk menyalin link.')
+    toast.show(t('groups.invites.copyManual'))
   }
 }
 
@@ -75,9 +78,9 @@ async function confirmRevoke() {
   try {
     await revoke.mutateAsync(i.token)
     pendingRevoke.value = null
-    toast.success('Link undangan dicabut.')
+    toast.success(t('groups.invites.revoked'))
   } catch (e) {
-    toast.error(e instanceof ApiError ? e.message : 'Gagal mencabut link. Coba lagi.')
+    toast.error(e instanceof ApiError ? e.message : t('groups.invites.revokeFailed'))
   }
 }
 </script>
@@ -85,11 +88,10 @@ async function confirmRevoke() {
 <template>
   <GlassCard as="section" padding="none" class="p-4 md:p-6" :aria-labelledby="headingId">
     <h3 :id="headingId" class="font-sans text-base font-semibold tracking-normal text-fg">
-      Link Undangan
+      {{ t('groups.invites.title') }}
     </h3>
     <p class="mt-1 text-sm leading-relaxed text-fg-muted" data-test="invite-note">
-      Kirim link ini ke orang yang diundang, jangan dibuka sendiri: siapa pun yang memakainya lebih
-      dulu menjadi anggota.
+      {{ t('groups.invites.note') }}
     </p>
 
     <form
@@ -101,15 +103,15 @@ async function confirmRevoke() {
       <AppInput
         v-model="label"
         class="sm:flex-1"
-        label="Untuk siapa? (opsional)"
+        :label="t('groups.invites.labelLabel')"
         data-test="invite-label"
-        placeholder="mis. Ibu"
+        :placeholder="t('groups.invites.labelPlaceholder')"
         maxlength="100"
         autocomplete="off"
       />
       <AppButton type="submit" variant="primary" :loading="create.isPending.value">
         <Link2 :size="18" :stroke-width="1.75" aria-hidden="true" />
-        Buat link baru
+        {{ t('groups.invites.create') }}
       </AppButton>
     </form>
     <FormAlert v-if="error" class="mt-3" :message="error" />
@@ -118,12 +120,12 @@ async function confirmRevoke() {
       <Skeleton v-for="i in 2" :key="i" class="h-28" rounded="inner" />
     </div>
     <p v-else-if="list.isError.value" class="mt-5 text-sm text-expense" role="alert">
-      {{ list.error.value?.message ?? 'Gagal memuat link undangan.' }}
+      {{ list.error.value?.message ?? t('groups.invites.loadFailed') }}
     </p>
     <p v-else-if="!list.data.value?.length" class="mt-5 text-sm text-fg-subtle">
-      Belum ada link aktif.
+      {{ t('groups.invites.none') }}
     </p>
-    <ul v-else class="mt-5 flex flex-col gap-3" aria-label="Link undangan aktif">
+    <ul v-else class="mt-5 flex flex-col gap-3" :aria-label="t('groups.invites.listAria')">
       <li
         v-for="i in list.data.value"
         :key="i.token"
@@ -132,27 +134,29 @@ async function confirmRevoke() {
       >
         <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           <p class="min-w-0 truncate text-[15px] font-semibold text-fg">
-            {{ i.label ?? 'Tanpa label' }}
+            {{ i.label ?? t('groups.invites.noLabel') }}
           </p>
-          <p class="text-xs text-fg-subtle">Berlaku sampai {{ expiry(i.expires_at) }}</p>
+          <p class="text-xs text-fg-subtle">
+            {{ t('groups.invites.validUntil', { date: expiry(i.expires_at) }) }}
+          </p>
         </div>
         <input
           :ref="(el) => setUrlInput(i.token, el)"
           :value="i.url"
           data-test="invite-url"
           readonly
-          :aria-label="`Link undangan ${i.label ?? ''}`.trim()"
+          :aria-label="t('groups.invites.urlAria', { label: i.label ?? '' }).trim()"
           class="h-11 w-full min-w-0 truncate rounded-control border border-glass-border bg-glass-strong px-3 text-sm text-fg-muted focus:border-accent focus:outline-none"
           @focus="($event.target as HTMLInputElement).select()"
         />
         <div class="flex flex-wrap gap-2">
           <AppButton size="sm" variant="ghost" @click="copy(i)">
             <Copy :size="16" :stroke-width="1.75" aria-hidden="true" />
-            Salin
+            {{ t('groups.invites.copy') }}
           </AppButton>
           <AppButton size="sm" variant="ghost" :href="shareUrl(i)">
             <Send :size="16" :stroke-width="1.75" aria-hidden="true" />
-            Bagikan ke Telegram
+            {{ t('groups.invites.share') }}
           </AppButton>
           <AppButton
             size="sm"
@@ -162,7 +166,7 @@ async function confirmRevoke() {
             @click="pendingRevoke = i"
           >
             <Trash2 :size="16" :stroke-width="1.75" aria-hidden="true" />
-            Cabut
+            {{ t('groups.invites.revoke') }}
           </AppButton>
         </div>
       </li>
@@ -170,9 +174,9 @@ async function confirmRevoke() {
 
     <ConfirmDialog
       :open="pendingRevoke != null"
-      title="Cabut link undangan?"
-      message="Link ini tidak bisa dipakai lagi untuk bergabung."
-      confirm-label="Cabut"
+      :title="t('groups.invites.revokeTitle')"
+      :message="t('groups.invites.revokeMessage')"
+      :confirm-label="t('groups.invites.revoke')"
       :loading="revoke.isPending.value"
       @confirm="confirmRevoke"
       @cancel="pendingRevoke = null"

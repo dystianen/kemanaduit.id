@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { CircleAlert, CircleCheck, Info, X } from 'lucide-vue-next'
 import { useToast } from './useToast'
 
 const { toasts, dismiss } = useToast()
+const { t } = useI18n()
 const icons = { success: CircleCheck, error: CircleAlert, info: Info }
 const tones = { success: 'text-income', error: 'text-expense', info: 'text-accent-2' }
 
@@ -26,24 +28,24 @@ function pin(el: Element) {
   >
     <TransitionGroup name="toast" @before-leave="pin">
       <div
-        v-for="t in toasts"
-        :key="t.id"
+        v-for="item in toasts"
+        :key="item.id"
         data-toast
-        :role="t.tone === 'error' ? 'alert' : 'status'"
+        :role="item.tone === 'error' ? 'alert' : 'status'"
         class="glass-strong pointer-events-auto flex w-full max-w-sm items-center gap-3 rounded-inner py-2 pr-2 pl-4"
       >
         <component
-          :is="icons[t.tone]"
-          :class="['shrink-0', tones[t.tone]]"
+          :is="icons[item.tone]"
+          :class="['shrink-0', tones[item.tone]]"
           :size="20"
           :stroke-width="1.75"
         />
-        <p class="min-w-0 flex-1 py-1.5 text-sm text-fg">{{ t.message }}</p>
+        <p class="min-w-0 flex-1 py-1.5 text-sm text-fg">{{ item.message }}</p>
         <button
           type="button"
           class="grid size-11 shrink-0 place-items-center rounded-full text-fg-subtle transition-colors hover:bg-glass-strong hover:text-fg"
-          aria-label="Tutup notifikasi"
-          @click="dismiss(t.id)"
+          :aria-label="t('common.dismissToast')"
+          @click="dismiss(item.id)"
         >
           <X :size="18" :stroke-width="1.75" />
         </button>

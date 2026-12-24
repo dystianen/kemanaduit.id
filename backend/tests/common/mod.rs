@@ -15,7 +15,7 @@ use cash_tracker::{
         users::{self, TelegramIdentity, User},
     },
     state::AppState,
-    telegram::client::NoopBotApi,
+    telegram::client::RecordingBotApi,
 };
 use http_body_util::BodyExt;
 use serde_json::Value;
@@ -25,6 +25,7 @@ use tower::ServiceExt;
 pub struct TestApp {
     pub router: Router,
     pub pool: PgPool,
+    pub bot: Arc<RecordingBotApi>,
 }
 
 impl TestApp {
@@ -33,14 +34,16 @@ impl TestApp {
     }
 
     pub fn with_config(pool: PgPool, config: Config) -> TestApp {
+        let bot = Arc::new(RecordingBotApi::default());
         let state = AppState {
             pool: pool.clone(),
             config: Arc::new(config),
-            bot: Arc::new(NoopBotApi),
+            bot: bot.clone(),
         };
         TestApp {
             router: build_app(state),
             pool,
+            bot,
         }
     }
 

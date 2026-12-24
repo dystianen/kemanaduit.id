@@ -1,7 +1,15 @@
 use std::sync::Arc;
 
 use anyhow::Context;
-use cash_tracker::{build_app, config::Config, state::AppState, telegram::client::NoopBotApi};
+use cash_tracker::{
+    build_app,
+    config::{Config, TelegramMode},
+    state::AppState,
+    telegram::{
+        client::{BotApi, HttpBotApi, NoopBotApi},
+        polling,
+    },
+};
 use sqlx::postgres::PgPoolOptions;
 
 #[tokio::main]
@@ -25,11 +33,21 @@ async fn main() -> anyhow::Result<()> {
         .context("run migrations")?;
 
     let bind_addr = config.bind_addr.clone();
+    let mode = config.telegram_mode;
+    let bot: Arc<dyn BotApi> = if mode == TelegramMode::Off {
+        Arc::new(NoopBotApi)
+    } else {
+        Arc::new(HttpBotApi::new(&config.bot_token))
+    };
+    let polling_api = (mode == TelegramMode::Polling).then(|| HttpBotApi::new(&config.bot_token));
     let state = AppState {
         pool,
         config: Arc::new(config),
-        bot: Arc::new(NoopBotApi),
+        bot,
     };
+    if let Some(api) = polling_api {
+        tokio::spawn(polling::run(state.clone(), api));
+    }
     let app = build_app(state);
 
     let listener = tokio::net::TcpListener::bind(&bind_addr)

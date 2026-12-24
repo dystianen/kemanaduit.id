@@ -15,6 +15,7 @@ pub fn build_app(state: AppState) -> Router {
     Router::new()
         .route("/healthz", get(healthz))
         .nest("/api", api::router(state.config.dev_login))
+        .merge(telegram::webhook::router())
         .with_state(state)
 }
 

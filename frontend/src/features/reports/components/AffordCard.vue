@@ -110,7 +110,7 @@ const rows = computed(() => {
 </script>
 
 <template>
-  <GlassCard as="section" aria-labelledby="afford-title" data-test="afford-card">
+  <GlassCard as="section" class="@container" aria-labelledby="afford-title" data-test="afford-card">
     <div class="flex items-start gap-3">
       <span
         class="grid size-11 shrink-0 place-items-center rounded-control bg-accent/15 text-accent"
@@ -125,7 +125,7 @@ const rows = computed(() => {
     </div>
 
     <form
-      class="mt-4 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-start"
+      class="mt-4 grid grid-cols-2 gap-3 @2xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] @2xl:items-start"
       novalidate
       data-test="afford-form"
       @submit.prevent="onSubmit"
@@ -150,7 +150,12 @@ const rows = computed(() => {
         :error="amountError"
         @input="amount.onInput"
       />
-      <AppButton type="submit" variant="accent" class="sm:mt-[1.625rem]" :loading="loading">
+      <AppButton
+        type="submit"
+        variant="accent"
+        class="col-span-2 @2xl:col-span-1 @2xl:mt-[1.625rem] @2xl:px-7"
+        :loading="loading"
+      >
         {{ t('afford.check') }}
       </AppButton>
     </form>

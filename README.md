@@ -95,3 +95,7 @@ cd frontend && npm run lint && npm run typecheck && npm run test
 ```
 
 CI (`.github/workflows/ci.yml`) menjalankan kedua gate di atas pada setiap push dan pull request.
+
+## Kredit
+
+- Foto latar dashboard: [Levente Gyulai](https://unsplash.com/@gyulailevi) di [Unsplash](https://unsplash.com/photos/0Lmk3BC5GEE) (Unsplash License). File: `frontend/public/bg/`.

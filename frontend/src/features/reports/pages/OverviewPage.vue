@@ -18,6 +18,7 @@ import GlassCard from '@/shared/ui/GlassCard.vue'
 import Skeleton from '@/shared/ui/Skeleton.vue'
 import StatCard from '@/shared/ui/StatCard.vue'
 import { useDaily, useOverview } from '../api'
+import InstallHint from '../components/InstallHint.vue'
 import TrendChart from '../components/TrendChart.vue'
 
 const session = useSessionStore()
@@ -83,6 +84,8 @@ const trendDelta = computed(() => {
   </EmptyState>
 
   <div v-else class="grid grid-cols-1 gap-5 md:grid-cols-6 lg:grid-cols-12">
+    <!-- Mobile install nudge (only while the browser offers install); sits above the hero. -->
+    <InstallHint />
     <!-- Left column (lg): hero + recent. Below lg the wrappers dissolve so cards can be reordered. -->
     <div class="contents lg:col-span-8 lg:flex lg:flex-col lg:gap-5">
       <GlassCard

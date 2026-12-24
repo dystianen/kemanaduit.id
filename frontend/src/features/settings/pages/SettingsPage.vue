@@ -12,6 +12,7 @@ import AppSelect from '@/shared/ui/AppSelect.vue'
 import FormAlert from '@/shared/ui/FormAlert.vue'
 import GlassCard from '@/shared/ui/GlassCard.vue'
 import { useToast } from '@/shared/ui/useToast'
+import InstallAppCard from '../components/InstallAppCard.vue'
 
 const session = useSessionStore()
 const router = useRouter()
@@ -194,6 +195,8 @@ async function logout() {
           </div>
         </div>
       </GlassCard>
+
+      <InstallAppCard />
 
       <GlassCard as="section" padding="none" class="p-5 md:p-6" aria-labelledby="session-heading">
         <h2 id="session-heading" class="text-xl text-fg">Sesi</h2>

@@ -25,7 +25,7 @@ const initials = computed(() => {
 
 <template>
   <header
-    class="flex flex-wrap items-center gap-3 pt-[max(1rem,env(safe-area-inset-top))] pb-5 md:flex-nowrap md:gap-4 md:pt-6 md:pb-7"
+    class="flex flex-wrap items-center gap-3 pt-[max(1rem,env(safe-area-inset-top))] pb-5 md:flex-nowrap md:gap-4 md:pt-[max(1.5rem,env(safe-area-inset-top))] md:pb-7"
   >
     <h1
       class="order-last w-full truncate text-[28px] leading-tight text-fg md:order-first md:w-auto md:flex-1 lg:text-[32px]"

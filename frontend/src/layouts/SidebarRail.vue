@@ -44,7 +44,7 @@ const itemClass = (name: string) => [
 <template>
   <nav
     ref="rail"
-    class="glass fixed top-4 bottom-4 left-4 z-30 hidden w-[72px] flex-col items-center rounded-card py-4 md:flex"
+    class="glass fixed top-[max(1rem,env(safe-area-inset-top))] bottom-[max(1rem,env(safe-area-inset-bottom))] left-4 z-30 hidden w-[72px] flex-col items-center rounded-card py-4 md:flex"
     aria-label="Navigasi utama"
   >
     <span

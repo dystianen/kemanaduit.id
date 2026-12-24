@@ -22,7 +22,7 @@ function pin(el: Element) {
 <template>
   <div
     aria-live="polite"
-    class="pointer-events-none fixed inset-x-0 bottom-[calc(6.5rem+env(safe-area-inset-bottom))] z-[60] flex flex-col items-center gap-2 px-4 md:top-6 md:right-6 md:bottom-auto md:left-auto md:w-96 md:items-end md:px-0"
+    class="pointer-events-none fixed inset-x-0 bottom-[calc(6.5rem+env(safe-area-inset-bottom))] z-[60] flex flex-col items-center gap-2 px-4 md:top-[max(1.5rem,env(safe-area-inset-top))] md:right-6 md:bottom-auto md:left-auto md:w-96 md:items-end md:px-0"
   >
     <TransitionGroup name="toast" @before-leave="pin">
       <div

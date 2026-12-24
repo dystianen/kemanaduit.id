@@ -75,6 +75,11 @@ describe('SettingsPage', () => {
     expect(el('[data-test="settings-telegram"]').textContent?.trim()).toBe('@budi_tg')
   })
 
+  it('includes the Install Aplikasi card', async () => {
+    await mountPage()
+    expect(el('#install-heading').textContent).toBe('Install Aplikasi')
+  })
+
   it('save PATCHes /me and puts the response in the session (period follows)', async () => {
     fetchMock.mockImplementation(async (_u, init) =>
       json({ ...me, ...(JSON.parse(String(init?.body)) as object) }),

@@ -83,6 +83,29 @@ DOMAIN=localhost HTTP_PORT=8088 HTTPS_PORT=8443 podman compose up -d --build
 curl -k https://localhost:8443/healthz
 ```
 
+## Install sebagai aplikasi (PWA)
+
+Dashboard bisa dipasang ke layar utama/desktop dan dibuka seperti aplikasi (tanpa bar browser). Syaratnya **HTTPS** (atau `http://localhost`): service worker dan install tidak jalan di alamat `http://` biasa, termasuk IP LAN seperti `http://192.168.x.x:5173`. Di produksi Caddy sudah memberi HTTPS.
+
+- **Android (Chrome):** buka dashboard → menu ⋮ → **Install app** / **Tambahkan ke layar utama**. Bisa juga lewat **Pengaturan → Install Aplikasi → Install Northstar** (atau kartu kecil di Overview).
+- **iOS/iPadOS (Safari):** tap tombol **Share** (kotak dengan panah ke atas) → **Add to Home Screen** → **Add**. iOS tidak punya tombol install otomatis.
+- **Desktop (Chrome/Edge):** klik ikon install di address bar, atau **Pengaturan → Install Aplikasi**.
+
+Saat ada deploy baru, aplikasi yang terbuka menampilkan "Versi baru Northstar tersedia" dengan tombol **Muat ulang** (cek otomatis tiap jam). Data `/api/*` tidak pernah di-cache oleh service worker, hanya kerangka aplikasinya (JS, CSS, font, ikon).
+
+Ikon PWA dibuat dari `frontend/public/pwa-icon.svg` dan `pwa-maskable.svg`; setelah mengubahnya jalankan `npm run generate-pwa-assets` lalu commit PNG-nya.
+
+### Uji PWA di HP saat dev
+
+Service worker hanya aktif di hasil build (`npm run dev` sengaja tanpa SW). `vite preview` meneruskan `/api` ke backend `:8080` sama seperti dev server (`preview.proxy` di `vite.config.ts`).
+
+```sh
+cd frontend && npm run build && npm run preview -- --host    # http://localhost:4173
+cloudflared tunnel --url http://localhost:4173               # terminal lain: URL https://*.trycloudflare.com
+```
+
+Buka URL `https://….trycloudflare.com` di HP (domain itu sudah diizinkan di `preview.allowedHosts`). Login pakai dev-login (`DEV_LOGIN=true`) atau link `/dashboard` dari bot. Untuk melihat perubahan, build ulang lalu tap **Muat ulang** di kartu update.
+
 ## Tes
 
 ```sh

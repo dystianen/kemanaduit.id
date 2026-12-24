@@ -181,6 +181,12 @@
     -webkit-tap-highlight-color: transparent;
   }
 
+  /* No rubber-band bounce or pull-to-refresh on the page itself (feels native when installed). */
+  html,
+  body {
+    overscroll-behavior: none;
+  }
+
   body {
     min-height: 100dvh;
     overflow-x: hidden;

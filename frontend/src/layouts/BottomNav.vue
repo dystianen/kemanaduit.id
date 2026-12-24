@@ -50,12 +50,12 @@ function logout() {
 
 <template>
   <nav
-    class="glass-strong fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 grid h-[68px] grid-cols-5 items-center rounded-card bg-bg/40 px-1 md:hidden"
+    class="nav-bar fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] z-30 grid h-[72px] grid-cols-5 gap-1 p-2 md:hidden"
     aria-label="Navigasi utama"
   >
     <span
       :class="['tab-indicator', activeCell < 0 && 'opacity-0']"
-      :style="{ transform: `translate3d(${indicatorCell * 100}%, 0, 0)` }"
+      :style="{ transform: `translate3d(calc(${indicatorCell} * (100% + 0.25rem)), 0, 0)` }"
       aria-hidden="true"
     />
     <RouterLink
@@ -69,10 +69,10 @@ function logout() {
       <span>{{ item.label }}</span>
     </RouterLink>
 
-    <div class="flex justify-center">
+    <div class="flex items-center justify-center">
       <button
         type="button"
-        class="fab grid size-14 -translate-y-4 place-items-center rounded-full bg-accent text-on-accent ring-4 ring-bg/80"
+        class="fab grid h-full w-full max-w-16 place-items-center rounded-[18px] bg-accent text-on-accent"
         aria-label="Catat transaksi baru"
         aria-haspopup="dialog"
         @click="composer.openNew()"
@@ -149,14 +149,26 @@ function logout() {
 <style scoped>
 @reference '@/styles/main.css';
 
+/*
+ * Docked glass bar: denser than the content cards so rows scrolling behind it don't show
+ * through, with radii that nest (bar 26px = cell 18px + 8px padding).
+ */
+.nav-bar {
+  @apply rounded-[26px] border border-glass-border;
+  background: color-mix(in srgb, var(--color-bg) 82%, transparent);
+  backdrop-filter: blur(24px) saturate(140%);
+  -webkit-backdrop-filter: blur(24px) saturate(140%);
+  box-shadow: 0 12px 32px color-mix(in srgb, var(--color-black) 45%, transparent);
+}
+
 .tab {
-  @apply relative z-[1] flex h-full min-h-11 flex-col items-center justify-center gap-1 rounded-inner text-[11px] font-medium transition-colors;
+  @apply relative z-[1] flex h-full min-h-11 flex-col items-center justify-center gap-1 rounded-[18px] text-[11px] font-medium transition-colors;
 }
 
 /* One white pill that slides between the five grid cells (spring); the active tab turns dark. */
 .tab-indicator {
-  @apply pointer-events-none absolute inset-y-2 left-1 rounded-inner bg-fg;
-  width: calc((100% - 0.5rem) / 5);
+  @apply pointer-events-none absolute top-2 bottom-2 left-2 rounded-[18px] bg-fg;
+  width: calc((100% - 1rem - 4 * 0.25rem) / 5);
   transition:
     transform var(--duration-slow) var(--ease-spring),
     opacity var(--duration-fast) var(--ease-out);

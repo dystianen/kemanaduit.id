@@ -82,6 +82,11 @@ async function logout() {
         </main>
       </div>
     </div>
+    <!-- Fades content out under the floating bottom bar so nothing peeks out below it. -->
+    <div
+      class="pointer-events-none fixed inset-x-0 bottom-0 z-20 h-32 bg-linear-to-t from-bg via-bg/85 to-transparent md:hidden"
+      aria-hidden="true"
+    />
     <BottomNav @logout="logout" />
     <TxComposer />
   </template>

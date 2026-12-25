@@ -8,6 +8,7 @@
 
 pub mod afford;
 pub mod bot;
+pub mod challenges;
 mod errors;
 pub mod insights;
 pub mod plans;

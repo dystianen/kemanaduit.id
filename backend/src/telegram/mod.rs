@@ -1,5 +1,6 @@
 pub mod afford;
 pub mod callbacks;
+pub mod challenges;
 pub mod client;
 pub mod commands;
 pub mod format;

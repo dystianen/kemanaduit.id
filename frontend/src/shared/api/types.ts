@@ -486,3 +486,33 @@ export interface MemberProgress {
   streak: number
   today_done: boolean
 }
+
+export type ChallengeKind = 'category_cap' | 'total_cap' | 'no_spend' | 'save_goal' | 'record_days'
+
+export interface ChallengeOffer {
+  kind: ChallengeKind
+  category: { id: number; name: string; icon: string } | null
+  target: number
+  /** Average per week in the 4 weeks before (amount, or days for no_spend). */
+  baseline: number
+  xp: number
+}
+
+export interface Challenge extends ChallengeOffer {
+  id: number
+  group_id: number
+  week_start: string
+  week_end: string
+  current: number
+  status: 'active' | 'won' | 'lost'
+  /** A spending cap already went over. */
+  over: boolean
+}
+
+export interface ChallengeWeek {
+  week_start: string
+  week_end: string
+  current: Challenge | null
+  offers: ChallengeOffer[]
+  last: Challenge | null
+}

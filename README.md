@@ -188,6 +188,14 @@ Biar semangat mencatat. Kartu **Level & runtutan** di Overview menampilkan level
 - Bot: balasan setelah mencatat menampilkan `✨ +12 XP · 🔥 5 hari`, ditambah ucapan saat naik level atau mencapai runtutan 7/30/100/200/365 hari. `/xp` menampilkan ringkasannya. Pengingat malam menyebut runtutan yang akan putus.
 - Web: notifikasi muncul saat naik level atau mencapai runtutan tersebut.
 
+## Tantangan hemat mingguan
+
+Tiap Senin, kartu **Tantangan minggu ini** di Overview (atau `/tantangan` di bot) menawarkan 3 tantangan yang disusun dari 4 minggu terakhir grup aktif. User memilih 1, berlaku Senin–Minggu.
+
+- Jenisnya: kategori terbesar maks 80% dari biasanya, total pengeluaran maks 90% dari biasanya, N hari tanpa pengeluaran (biasanya + 1), setor ke target tabungan, atau mencatat 6 dari 7 hari (untuk user baru).
+- Progres terlihat langsung. Batas pengeluaran yang terlewati ditandai merah. Tantangan "hari tanpa belanja", "setor tabungan", dan "catat 6 hari" langsung selesai begitu tercapai, sedangkan tantangan batas pengeluaran dinilai setelah minggunya habis.
+- Berhasil = XP (+70 sampai +120). Hasil minggu lalu ditampilkan di kartu dan di ringkasan mingguan bot.
+
 ## Tag grup di bot
 
 Tambahkan `#namagrup` di pesan untuk mencatat ke grup lain tanpa pindah grup aktif: `bakso 20rb #keluarga`, `/hari #keluarga`. `#pribadi` = grup Personal. Pesan berisi tag saja (`#keluarga`) memindah grup aktif.

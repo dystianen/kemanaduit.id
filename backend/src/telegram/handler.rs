@@ -249,6 +249,9 @@ async fn handle_message(
                 let today = today_in(&user.timezone, sent_at);
                 splits::command(state, &user, chat_id, arg.as_deref(), today).await?
             }
+            Some(Command::Tantangan) => {
+                super::challenges::command(state, &user, chat_id, sent_at).await?;
+            }
             Some(Command::Xp) => {
                 let p = crate::domain::progress::get(&state.pool, &user, sent_at)
                     .await
@@ -371,6 +374,9 @@ async fn process_callback(state: &AppState, cb: &CallbackQuery) -> anyhow::Resul
         }
         Callback::RecurringRecord(id, on) => {
             return recurring::handle_record(state, &user, (chat_id, message_id), id, on).await;
+        }
+        Callback::ChallengePick(i) => {
+            return super::challenges::handle_pick(state, &user, (chat_id, message_id), i).await;
         }
         _ => {}
     }

@@ -309,6 +309,26 @@ async fn award_budgets(pool: &PgPool, user: &User, today: NaiveDate) -> AppResul
     Ok(gained)
 }
 
+/// XP for a won weekly challenge (once per challenge).
+pub async fn award_challenge(
+    pool: &PgPool,
+    user_id: i64,
+    challenge_id: i64,
+    day: NaiveDate,
+    points: i32,
+) -> AppResult<()> {
+    award(
+        pool,
+        user_id,
+        "challenge",
+        &challenge_id.to_string(),
+        day,
+        points,
+    )
+    .await?;
+    Ok(())
+}
+
 /// Records an action: marks today as active, awards its XP and the daily
 /// streak bonus. Never fails the caller's action: errors are logged by callers.
 pub async fn reward(

@@ -8,6 +8,7 @@ use crate::state::AppState;
 pub mod afford;
 pub mod auth;
 pub mod categories;
+pub mod challenges;
 pub mod debts;
 pub mod extract;
 pub mod goals;
@@ -34,6 +35,7 @@ pub fn router(dev_login: bool) -> Router<AppState> {
         .route("/me", get(me::get_me).patch(me::patch_me))
         .route("/me/active-group", put(me::set_active_group))
         .route("/me/progress", get(progress::mine))
+        .route("/me/challenge", get(challenges::get).post(challenges::pick))
         .route("/groups", get(groups::list).post(groups::create))
         .route(
             "/groups/{gid}",

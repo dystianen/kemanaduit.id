@@ -1,6 +1,7 @@
 pub mod afford;
 pub mod budgets;
 pub mod categories;
+pub mod challenges;
 pub mod debts;
 pub mod goals;
 pub mod groups;

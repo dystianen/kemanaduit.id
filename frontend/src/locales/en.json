@@ -969,5 +969,35 @@
       "boss": "Boss",
       "tycoon": "Tycoon"
     }
+  },
+  "challenge": {
+    "title": "This week's challenge",
+    "pickDesc": "Pick one, it runs until Sunday.",
+    "daysLeft": "Last day | 1 day left | {n} days left",
+    "forGroup": "group {name}",
+    "loadFailed": "Couldn't load the challenge.",
+    "aCategory": "Category",
+    "kind": {
+      "category_cap": "{cat} under {amount}",
+      "total_cap": "Total spending under {amount}",
+      "no_spend": "{n} no-spend days",
+      "save_goal": "Put {amount} into savings goals",
+      "record_days": "Record your money on {n} of 7 days"
+    },
+    "usually": "Usually {amount} a week",
+    "usuallyDays": "Usually no spending-free days | Usually 1 day a week | Usually {n} days a week",
+    "hint": {
+      "save_goal": "Deposits to any goal count",
+      "record_days": "At least 1 record a day"
+    },
+    "won": "Done! +{xp} XP",
+    "lost": "Not this time. Try again next week.",
+    "over": "{spent} so far, over the {target} limit",
+    "left": "{left} left · {spent} used",
+    "progress": "{now} of {target}",
+    "picked": "Challenge picked. You've got this!",
+    "lastWeek": "Last week",
+    "wonShort": "done +{xp} XP",
+    "lostShort": "not done"
   }
 }

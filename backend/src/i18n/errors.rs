@@ -60,6 +60,8 @@ pub enum Msg {
     ImportFailed,
     RecurringRemind,
     RecurringInstallments,
+    ChallengeAlreadyPicked,
+    ChallengeInvalid,
     PersonLength,
     DebtAmount,
     PaymentTooMuch,
@@ -273,6 +275,14 @@ impl Msg {
             Msg::RecurringInstallments => (
                 "Jumlah cicilan 1–600 kali, dan yang sudah dibayar harus kurang dari itu.",
                 "Installments must be 1–600, and those already paid fewer than that.",
+            ),
+            Msg::ChallengeAlreadyPicked => (
+                "Tantangan minggu ini sudah dipilih. Pilihan baru muncul Senin depan.",
+                "This week's challenge is already picked. New choices come next Monday.",
+            ),
+            Msg::ChallengeInvalid => (
+                "Pilihan tantangan tidak ditemukan. Muat ulang lalu pilih lagi.",
+                "That challenge isn't available. Reload and pick again.",
             ),
             Msg::WalletUsedBySavings => (
                 "Kantong ini dipakai sebagai kantong tabungan target. Ubah targetnya dulu.",

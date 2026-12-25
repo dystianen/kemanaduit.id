@@ -4,6 +4,7 @@ import { computed } from 'vue'
 import { I18nT, useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import { useAppConfig } from '@/features/auth/api'
+import ChallengeCard from '@/features/progress/components/ChallengeCard.vue'
 import ProgressCard from '@/features/progress/components/ProgressCard.vue'
 import BillsCard from '@/features/recurring/components/BillsCard.vue'
 import { useSessionStore } from '@/features/auth/store'
@@ -236,6 +237,14 @@ const trendDelta = computed(() => {
         :gid="gid"
         :shared="session.activeGroup ? !session.activeGroup.is_personal : false"
         :user-id="session.me?.id"
+      />
+      <ChallengeCard
+        class="reveal order-1 md:col-span-6 lg:order-none"
+        :style="{ '--i': 1 }"
+        :today="today"
+        :group-name="
+          session.activeGroup && !session.activeGroup.is_personal ? session.activeGroup.name : null
+        "
       />
       <!-- Signature highlight: a solid lime card with dark ink text and a dark line chart. -->
       <section

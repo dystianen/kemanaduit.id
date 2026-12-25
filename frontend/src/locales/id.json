@@ -969,5 +969,35 @@
       "boss": "Juragan",
       "tycoon": "Sultan"
     }
+  },
+  "challenge": {
+    "title": "Tantangan minggu ini",
+    "pickDesc": "Pilih satu, berlaku sampai Minggu.",
+    "daysLeft": "Hari terakhir | Sisa 1 hari | Sisa {n} hari",
+    "forGroup": "grup {name}",
+    "loadFailed": "Tantangan belum bisa dimuat.",
+    "aCategory": "Kategori",
+    "kind": {
+      "category_cap": "{cat} maks {amount}",
+      "total_cap": "Total pengeluaran maks {amount}",
+      "no_spend": "{n} hari tanpa pengeluaran",
+      "save_goal": "Setor {amount} ke target tabungan",
+      "record_days": "Catat keuangan {n} dari 7 hari"
+    },
+    "usually": "Biasanya {amount} per minggu",
+    "usuallyDays": "Biasanya belum ada hari tanpa belanja | Biasanya 1 hari per minggu | Biasanya {n} hari per minggu",
+    "hint": {
+      "save_goal": "Setoran ke target mana pun dihitung",
+      "record_days": "Minimal 1 catatan per hari"
+    },
+    "won": "Berhasil! +{xp} XP",
+    "lost": "Belum berhasil. Coba lagi minggu depan.",
+    "over": "Sudah {spent}, lewat dari batas {target}",
+    "left": "Sisa {left} · terpakai {spent}",
+    "progress": "{now} dari {target}",
+    "picked": "Tantangan dipilih. Semangat!",
+    "lastWeek": "Minggu lalu",
+    "wonShort": "berhasil +{xp} XP",
+    "lostShort": "belum berhasil"
   }
 }

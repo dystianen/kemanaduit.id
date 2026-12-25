@@ -276,6 +276,7 @@ Lainnya\n\
 /rutin netflix 54rb tgl 15: tagihan & langganan rutin\n\
 /insight: insight pengeluaran periode ini (/insight lalu untuk periode lalu)\n\
 /xp: level, XP, dan runtutan mencatatmu\n\
+/tantangan: tantangan hemat minggu ini\n\
 /pengingat: atur pengingat harian & ringkasan mingguan\n\
 /bahasa: ganti bahasa (Indonesia / English)\n\
 /dashboard: buka dashboard";
@@ -313,6 +314,7 @@ More\n\
 /recurring netflix 54k day 15: bills & subscriptions\n\
 /insight: spending insights for this period (/insight last for the previous one)\n\
 /xp: your level, XP and recording streak\n\
+/challenge: this week's savings challenge\n\
 /reminder: daily reminder & weekly summary\n\
 /language: change language (English / Indonesia)\n\
 /dashboard: open the dashboard";

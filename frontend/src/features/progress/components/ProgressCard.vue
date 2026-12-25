@@ -123,8 +123,8 @@ const members = computed(() => (props.shared ? (board.data.value ?? []) : []))
           <span
             :class="[
               'grid size-8 place-items-center rounded-full',
-              d.state === 'done' && 'bg-accent text-on-accent',
-              d.state === 'off' && 'bg-accent/15 text-accent',
+              d.state === 'done' && 'bg-fg text-on-accent',
+              d.state === 'off' && 'bg-fg/15 text-fg',
               d.state === 'missed' && 'bg-glass-strong',
               d.state === 'pending' && 'border border-dashed border-fg/30',
             ]"

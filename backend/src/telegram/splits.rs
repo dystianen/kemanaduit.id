@@ -130,7 +130,28 @@ async fn split(
         people,
     };
     match splits::create(&state.pool, &state.crypto, gid, user.id, lang, input).await {
-        Ok(r) => Ok(txt::done(lang, &note, p.amount, r.my_share, &r.debts)),
+        Ok(r) => {
+            let mut text = txt::done(lang, &note, p.amount, r.my_share, &r.debts);
+            let key = r
+                .transaction
+                .as_ref()
+                .map(|t| format!("tx:{}", t.id))
+                .or_else(|| r.debts.first().map(|d| format!("debt:{}", d.id)));
+            if let Some(key) = key {
+                let action = crate::domain::progress::Action::Record { key };
+                if let Some(rw) = crate::domain::progress::reward_logged(
+                    &state.pool,
+                    user,
+                    action,
+                    (state.clock)(),
+                )
+                .await
+                {
+                    text.push_str(&crate::i18n::progress::reward_line(lang, &rw));
+                }
+            }
+            Ok(text)
+        }
         Err(AppError::Validation(m)) => Ok(m.render(lang)),
         Err(e) => Err(app_err(e)),
     }

@@ -96,7 +96,7 @@ async fn record(
         .map(|w| txt::balance_line(lang, &w.name, &format_rupiah(w.balance)))
         .collect();
     let fee = (t.fee > 0).then(|| format_rupiah(t.fee));
-    let text = txt::transfer_recorded(
+    let mut text = txt::transfer_recorded(
         lang,
         &t.from_wallet.name,
         &t.to_wallet.name,
@@ -104,6 +104,14 @@ async fn record(
         fee.as_deref(),
         &balances.join("\n"),
     );
+    let action = crate::domain::progress::Action::Record {
+        key: format!("transfer:{}", t.id),
+    };
+    if let Some(r) =
+        crate::domain::progress::reward_logged(&state.pool, user, action, (state.clock)()).await
+    {
+        text.push_str(&crate::i18n::progress::reward_line(lang, &r));
+    }
     reply(state, chat_id, &text).await
 }
 

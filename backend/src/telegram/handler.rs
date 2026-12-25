@@ -249,6 +249,13 @@ async fn handle_message(
                 let today = today_in(&user.timezone, sent_at);
                 splits::command(state, &user, chat_id, arg.as_deref(), today).await?
             }
+            Some(Command::Xp) => {
+                let p = crate::domain::progress::get(&state.pool, &user, sent_at)
+                    .await
+                    .map_err(app_err)?;
+                let text = crate::i18n::progress::summary(user.language, &p);
+                state.bot.send_message(chat_id, &text, None).await?;
+            }
             Some(Command::Insight(arg)) => {
                 let today = today_in(&user.timezone, sent_at);
                 notify::insight_command(state, &user, chat_id, arg.as_deref(), today).await?

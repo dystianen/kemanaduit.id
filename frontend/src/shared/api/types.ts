@@ -463,3 +463,26 @@ export interface SplitResult {
   my_share: number
   debts: Debt[]
 }
+
+export type DayState = 'done' | 'off' | 'missed' | 'pending'
+
+export interface Progress {
+  xp: number
+  level: number
+  level_xp: number
+  next_level_xp: number
+  streak: number
+  best_streak: number
+  today_done: boolean
+  day_off_used: boolean
+  /** The last 7 days, oldest first. */
+  week: { day: string; state: DayState }[]
+}
+
+export interface MemberProgress {
+  user_id: number
+  display_name: string
+  level: number
+  streak: number
+  today_done: boolean
+}

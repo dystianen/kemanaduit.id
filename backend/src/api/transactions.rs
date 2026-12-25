@@ -66,6 +66,13 @@ pub async fn create(
         created_by: cu.user.id,
     };
     let tx = transactions::create(&state.pool, &state.crypto, gid, new).await?;
+    crate::domain::progress::reward_logged(
+        &state.pool,
+        &cu.user,
+        crate::domain::progress::Action::tx(tx.id),
+        (state.clock)(),
+    )
+    .await;
     // Budget alerts go to the author's Telegram without delaying the response.
     {
         let (state, user, tx) = (state.clone(), cu.user.clone(), tx.clone());

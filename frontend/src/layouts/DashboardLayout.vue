@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ProgressCelebrator from '@/features/progress/components/ProgressCelebrator.vue'
 import { useI18n } from 'vue-i18n'
 import { CloudOff } from 'lucide-vue-next'
 import { ref } from 'vue'
@@ -72,6 +73,7 @@ async function logout() {
   </PublicLayout>
   <template v-else>
     <AppBackground />
+    <ProgressCelebrator :user-id="session.me.id" />
     <SidebarRail @logout="logout" />
     <!--
       The dashboard scrolls inside this container, not the document. Mobile browsers slide

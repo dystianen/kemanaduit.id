@@ -10,6 +10,7 @@ use crate::{
     domain::{
         categories, groups,
         period::today_in,
+        progress,
         prompts::{self, PromptKind},
         receipts, reports,
         transactions::{self, NewTx},
@@ -105,6 +106,7 @@ pub async fn record_items(
     let lang = user.language;
     let mut saved = Vec::new();
     let mut prompts_to_send = Vec::new();
+    let mut rewards = Vec::new();
     for p in items {
         if p.category_id.is_none() {
             let payload = serde_json::to_value(CategoryPayload {
@@ -142,6 +144,11 @@ pub async fn record_items(
         )
         .await
         .map_err(app_err)?;
+        if let Some(r) =
+            progress::reward_logged(&state.pool, user, progress::Action::tx(tx.id), now).await
+        {
+            rewards.push(r);
+        }
         saved.push(tx);
     }
 
@@ -159,6 +166,9 @@ pub async fn record_items(
             totals.expense,
             group.as_deref(),
         );
+        if let Some(r) = progress::Reward::merge(rewards) {
+            text.push_str(&crate::i18n::progress::reward_line(lang, &r));
+        }
         text.push_str(&format::skipped_line(lang, skipped));
         let alerts = notify::budget_alerts(state, user, gid, &saved).await?;
         if !alerts.is_empty() {
@@ -397,6 +407,11 @@ pub async fn handle_prompt_category(
         &tx,
         None,
     );
+    if let Some(r) =
+        progress::reward_logged(&state.pool, user, progress::Action::tx(tx.id), now).await
+    {
+        line.push_str(&crate::i18n::progress::reward_line(lang, &r));
+    }
     let alerts = notify::budget_alerts(state, user, gid, std::slice::from_ref(&tx)).await?;
     if !alerts.is_empty() {
         line.push_str("\n\n");

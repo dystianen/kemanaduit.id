@@ -11,6 +11,7 @@ pub mod invites;
 pub mod key_check;
 pub mod maintenance;
 pub mod period;
+pub mod progress;
 pub mod prompts;
 pub mod receipts;
 pub mod recurring;

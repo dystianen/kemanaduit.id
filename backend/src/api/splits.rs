@@ -30,5 +30,15 @@ pub async fn create(
         input,
     )
     .await?;
+    if let Some(key) = r
+        .transaction
+        .as_ref()
+        .map(|t| format!("tx:{}", t.id))
+        .or_else(|| r.debts.first().map(|d| format!("debt:{}", d.id)))
+    {
+        let action = crate::domain::progress::Action::Record { key };
+        crate::domain::progress::reward_logged(&state.pool, &cu.user, action, (state.clock)())
+            .await;
+    }
     Ok((StatusCode::CREATED, Json(r)))
 }

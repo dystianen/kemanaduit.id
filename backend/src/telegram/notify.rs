@@ -362,7 +362,18 @@ async fn tick_user(state: &AppState, user: &User, now: DateTime<Utc>) -> anyhow:
             .await
             .map_err(app_err)?
     {
-        send_logged(state, chat_id, Text::ReminderNudge.get(user.language)).await;
+        let streak = crate::domain::progress::streak(&state.pool, user, now)
+            .await
+            .unwrap_or(0);
+        let mut text = String::new();
+        if streak > 0 {
+            text.push_str(&crate::i18n::progress::reminder_streak(
+                user.language,
+                streak,
+            ));
+        }
+        text.push_str(Text::ReminderNudge.get(user.language));
+        send_logged(state, chat_id, &text).await;
         stats.reminders += 1;
     }
     Ok(stats)

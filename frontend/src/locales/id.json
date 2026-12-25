@@ -918,5 +918,50 @@
     "pay": "Catat",
     "payAria": "Catat pembayaran {name}",
     "paidToast": "{name} dicatat"
+  },
+  "progress": {
+    "title": "Level & runtutan",
+    "loadFailed": "Progres belum bisa dimuat.",
+    "level": "Level {level}",
+    "levelShort": "Lv {level}",
+    "toNext": "{n} XP lagi ke level {level}",
+    "days": "hari | hari",
+    "streakAria": "Runtutan {n} hari | Runtutan {n} hari",
+    "xpAria": "{xp} dari {next} XP",
+    "weekAria": "7 hari terakhir",
+    "day": {
+      "done": "tercatat",
+      "off": "libur (dimaafkan)",
+      "missed": "terlewat",
+      "pending": "belum dicatat"
+    },
+    "todayDone": "Hari ini sudah tercatat 👍",
+    "keepGoing": "Catat hari ini biar runtutan tidak putus.",
+    "start": "Catat 1 transaksi untuk mulai runtutan.",
+    "dayOffLeft": "Jatah libur minggu ini masih ada, bolos sehari aman",
+    "dayOffUsed": "Jatah libur minggu ini sudah terpakai",
+    "groupTitle": "Runtutan grup",
+    "you": "kamu",
+    "howTitle": "Cara dapat XP",
+    "how": {
+      "record": "Mencatat transaksi: +10 XP (maks 5 per hari)",
+      "streak": "Catatan pertama tiap hari: bonus runtutan +2 XP per hari runtutan (maks +20)",
+      "saving": "Setor ke target tabungan: +15 XP",
+      "bill": "Tagihan dicatat sebelum jatuh tempo: +10 XP",
+      "budget": "Sebulan tanpa budget jebol: +50 XP",
+      "dayOff": "Bolos 1 hari per minggu dimaafkan, runtutan tidak putus"
+    },
+    "levelUp": "🎉 Naik ke level {level} · {title}!",
+    "milestone": "🏆 Runtutan {n} hari! Pertahankan.",
+    "titles": {
+      "beginner": "Pemula",
+      "noteTaker": "Pencatat",
+      "diligent": "Rajin",
+      "meticulous": "Teliti",
+      "thrifty": "Hemat",
+      "savvy": "Cermat",
+      "boss": "Juragan",
+      "tycoon": "Sultan"
+    }
   }
 }

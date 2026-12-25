@@ -344,14 +344,19 @@ pub async fn handle_record(
     if tx.is_none() {
         return Ok(Some(txt::already_recorded(lang).into()));
     }
+    let mut text = txt::recorded_manual(lang, &r, date);
+    let action = crate::domain::progress::Action::Bill {
+        recurring_id: r.id,
+        due: date,
+    };
+    if let Some(rw) =
+        crate::domain::progress::reward_logged(&state.pool, user, action, (state.clock)()).await
+    {
+        text.push_str(&crate::i18n::progress::reward_line(lang, &rw));
+    }
     state
         .bot
-        .edit_message(
-            chat_id,
-            message_id,
-            &txt::recorded_manual(lang, &r, date),
-            None,
-        )
+        .edit_message(chat_id, message_id, &text, None)
         .await?;
     Ok(None)
 }

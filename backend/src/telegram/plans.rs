@@ -213,6 +213,14 @@ pub async fn deposit(
     } else {
         txt::deposited(lang, &format_rupiah(amount), &g.name, &saved, &target, p)
     };
+    if !withdraw {
+        let action = crate::domain::progress::Action::Saving { goal_id: g.id };
+        if let Some(r) =
+            crate::domain::progress::reward_logged(&state.pool, user, action, (state.clock)()).await
+        {
+            text.push_str(&crate::i18n::progress::reward_line(lang, &r));
+        }
+    }
     if !withdraw && !was_reached && g.saved_amount >= g.target_amount {
         text.push_str(&txt::goal_reached(lang, &g.name));
     }

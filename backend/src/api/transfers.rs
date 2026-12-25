@@ -45,6 +45,15 @@ pub async fn create(
         &txt::fee_note(cu.user.language),
     )
     .await?;
+    crate::domain::progress::reward_logged(
+        &state.pool,
+        &cu.user,
+        crate::domain::progress::Action::Record {
+            key: format!("transfer:{}", t.id),
+        },
+        (state.clock)(),
+    )
+    .await;
     Ok((StatusCode::CREATED, Json(t)))
 }
 

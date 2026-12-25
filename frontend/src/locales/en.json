@@ -918,5 +918,50 @@
     "pay": "Log",
     "payAria": "Log payment for {name}",
     "paidToast": "{name} logged"
+  },
+  "progress": {
+    "title": "Level & streak",
+    "loadFailed": "Couldn't load your progress.",
+    "level": "Level {level}",
+    "levelShort": "Lv {level}",
+    "toNext": "{n} XP to level {level}",
+    "days": "day | days",
+    "streakAria": "{n}-day streak | {n}-day streak",
+    "xpAria": "{xp} of {next} XP",
+    "weekAria": "Last 7 days",
+    "day": {
+      "done": "recorded",
+      "off": "day off (forgiven)",
+      "missed": "missed",
+      "pending": "not recorded yet"
+    },
+    "todayDone": "Today is recorded 👍",
+    "keepGoing": "Record something today to keep your streak.",
+    "start": "Record one transaction to start a streak.",
+    "dayOffLeft": "1 day off left this week: missing a day won't break your streak",
+    "dayOffUsed": "This week's day off is used",
+    "groupTitle": "Group streaks",
+    "you": "you",
+    "howTitle": "How to earn XP",
+    "how": {
+      "record": "Record a transaction: +10 XP (up to 5 a day)",
+      "streak": "First record of the day: streak bonus of +2 XP per streak day (up to +20)",
+      "saving": "Add to a savings goal: +15 XP",
+      "bill": "Record a bill by its due date: +10 XP",
+      "budget": "A month without a blown budget: +50 XP",
+      "dayOff": "One missed day per week is forgiven, the streak keeps going"
+    },
+    "levelUp": "🎉 Level up: {level} · {title}!",
+    "milestone": "🏆 {n}-day streak! Keep it going.",
+    "titles": {
+      "beginner": "Beginner",
+      "noteTaker": "Note-taker",
+      "diligent": "Diligent",
+      "meticulous": "Meticulous",
+      "thrifty": "Thrifty",
+      "savvy": "Savvy",
+      "boss": "Boss",
+      "tycoon": "Tycoon"
+    }
   }
 }

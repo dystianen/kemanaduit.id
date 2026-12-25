@@ -134,5 +134,16 @@ pub async fn commit(
         body.items,
     )
     .await?;
+    if created > 0 {
+        let now = (state.clock)();
+        let key = format!("import:{}", now.timestamp_micros());
+        crate::domain::progress::reward_logged(
+            &state.pool,
+            &cu.user,
+            crate::domain::progress::Action::Record { key },
+            now,
+        )
+        .await;
+    }
     Ok((StatusCode::CREATED, Json(Committed { created })))
 }

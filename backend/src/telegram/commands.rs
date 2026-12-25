@@ -41,6 +41,8 @@ pub enum Command {
     Insight(Option<String>),
     /// `/patungan <item> <amount> <names|dibagi N>`.
     Patungan(Option<String>),
+    /// `/xp`: level, XP and streak.
+    Xp,
 }
 
 /// Parses `/cmd`, `/cmd@AnyBot`, with arguments for `/hapus` and `/edit`.
@@ -90,6 +92,7 @@ pub fn parse(text: &str) -> Option<Command> {
         "transfer" | "tf" | "pindah" => Some(Command::Transfer(opt(args))),
         "bolehbeli" | "cekbeli" | "canibuy" | "afford" => Some(Command::BolehBeli(opt(args))),
         "insight" | "insights" | "analisis" => Some(Command::Insight(opt(args))),
+        "xp" | "level" | "runtutan" | "streak" => Some(Command::Xp),
         "patungan" | "split" | "splitbill" | "bagi" => Some(Command::Patungan(opt(args))),
         "rutin" | "langganan" | "tagihan" | "recurring" | "bills" => {
             Some(Command::Rutin(opt(args)))

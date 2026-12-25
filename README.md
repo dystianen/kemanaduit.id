@@ -178,6 +178,16 @@ Kamu bayar dulu, lalu dibagi: tombol **Patungan** di halaman Hutang-Piutang, ata
 - Dibagi rata, atau atur nominal per orang. Sisa pembulatan ikut bagianmu. Pilih "Cuma talangin" kalau kamu tidak ikut menanggung.
 - Di bot, `dibagi N` tanpa nama membuat satu piutang gabungan ("2 teman").
 
+## XP, level & runtutan
+
+Biar semangat mencatat. Kartu **Level & runtutan** di Overview menampilkan level, progres XP, api runtutan, dan 7 hari terakhir. Di grup bersama ada daftar runtutan dan level tiap anggota (tanpa nominal).
+
+- **Runtutan**: jumlah hari berturut-turut kamu mencatat minimal 1 transaksi (web atau bot), dihitung per zona waktu user. Bolos **1 hari per minggu** dimaafkan otomatis (ikon ☕). Hari ini yang belum dicatat tidak memutus runtutan.
+- **XP**: mencatat +10 (maks 5 per hari), bonus catatan pertama tiap hari +2 per hari runtutan (maks +20), setor tabungan +15 (sekali per target per hari), tagihan dicatat sebelum jatuh tempo +10, sebulan tanpa budget jebol +50 per grup. Transaksi otomatis dari jadwal rutin tidak dihitung.
+- **Level**: 100, 300, 600, 1000… XP, dengan gelar Pemula → Pencatat → Rajin → Teliti → Hemat → Cermat → Juragan → Sultan.
+- Bot: balasan setelah mencatat menampilkan `✨ +12 XP · 🔥 5 hari`, ditambah ucapan saat naik level atau mencapai runtutan 7/30/100/200/365 hari. `/xp` menampilkan ringkasannya. Pengingat malam menyebut runtutan yang akan putus.
+- Web: notifikasi muncul saat naik level atau mencapai runtutan tersebut.
+
 ## Tag grup di bot
 
 Tambahkan `#namagrup` di pesan untuk mencatat ke grup lain tanpa pindah grup aktif: `bakso 20rb #keluarga`, `/hari #keluarga`. `#pribadi` = grup Personal. Pesan berisi tag saja (`#keluarga`) memindah grup aktif.

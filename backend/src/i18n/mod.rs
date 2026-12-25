@@ -11,6 +11,7 @@ pub mod bot;
 mod errors;
 pub mod insights;
 pub mod plans;
+pub mod progress;
 pub mod recurring;
 pub mod splits;
 pub mod tags;

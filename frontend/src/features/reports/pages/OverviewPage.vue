@@ -4,6 +4,7 @@ import { computed } from 'vue'
 import { I18nT, useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import { useAppConfig } from '@/features/auth/api'
+import ProgressCard from '@/features/progress/components/ProgressCard.vue'
 import BillsCard from '@/features/recurring/components/BillsCard.vue'
 import { useSessionStore } from '@/features/auth/store'
 import TxList from '@/features/transactions/components/TxList.vue'
@@ -229,6 +230,13 @@ const trendDelta = computed(() => {
 
     <!-- Right column (lg): trend + wallet balances. -->
     <div class="contents lg:col-span-4 lg:flex lg:flex-col lg:gap-5">
+      <ProgressCard
+        class="reveal order-1 md:col-span-6 lg:order-none"
+        :style="{ '--i': 1 }"
+        :gid="gid"
+        :shared="session.activeGroup ? !session.activeGroup.is_personal : false"
+        :user-id="session.me?.id"
+      />
       <!-- Signature highlight: a solid lime card with dark ink text and a dark line chart. -->
       <section
         data-test="trend-card"

@@ -250,7 +250,7 @@ async fn bot_goals(pool: PgPool) {
         .starts_with("🎯 Target \"liburan bali\" dibuat: Rp1.000.000."));
     assert_eq!(
         say(&app, 4, "/nabung liburan bali 600rb").await,
-        "💰 Rp600.000 masuk ke \"liburan bali\".\nTerkumpul Rp600.000 dari Rp1.000.000 (60%)."
+        "💰 Rp600.000 masuk ke \"liburan bali\".\nTerkumpul Rp600.000 dari Rp1.000.000 (60%).\n\n✨ +17 XP · 🔥 1 hari"
     );
     assert!(say(&app, 5, "/nabung Liburan Bali 400rb")
         .await

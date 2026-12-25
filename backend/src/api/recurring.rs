@@ -71,8 +71,17 @@ pub async fn record(
 ) -> AppResult<(StatusCode, Json<Recorded>)> {
     groups::require_member(&state.pool, gid, cu.user.id).await?;
     let today = period::today_in(&cu.user.timezone, (state.clock)());
+    let due = recurring::get(&state.pool, gid, id).await?.next_on;
     let (recurring, transaction) =
         recurring::record_now(&state.pool, &state.crypto, gid, id, cu.user.id, today).await?;
+    if transaction.is_some() {
+        let action = crate::domain::progress::Action::Bill {
+            recurring_id: id,
+            due,
+        };
+        crate::domain::progress::reward_logged(&state.pool, &cu.user, action, (state.clock)())
+            .await;
+    }
     Ok((
         StatusCode::CREATED,
         Json(Recorded {

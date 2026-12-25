@@ -98,6 +98,15 @@ pub async fn add_entry(
         transfer_note: &transfer_note,
     };
     let goal = goals::add_entry(&state.pool, &state.crypto, gid, id, entry).await?;
+    if body.amount > 0 {
+        crate::domain::progress::reward_logged(
+            &state.pool,
+            &cu.user,
+            crate::domain::progress::Action::Saving { goal_id: id },
+            (state.clock)(),
+        )
+        .await;
+    }
     Ok((StatusCode::CREATED, Json(goal)))
 }
 

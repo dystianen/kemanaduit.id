@@ -488,6 +488,7 @@ async fn process_callback(state: &AppState, cb: &CallbackQuery) -> anyhow::Resul
                     format::recorded_header(lang, tx.kind),
                     None,
                     &tx,
+                    today_in(&user.timezone, (state.clock)()),
                     None,
                 )
             });
@@ -517,7 +518,14 @@ async fn process_callback(state: &AppState, cb: &CallbackQuery) -> anyhow::Resul
                 .edit_message(
                     chat_id,
                     message_id,
-                    &format::card(lang, Text::CategoryUpdated.get(lang), None, &updated, None),
+                    &format::card(
+                        lang,
+                        Text::CategoryUpdated.get(lang),
+                        None,
+                        &updated,
+                        today_in(&user.timezone, (state.clock)()),
+                        None,
+                    ),
                     Some(keyboards::tx_actions(lang, tx_id)),
                 )
                 .await?;

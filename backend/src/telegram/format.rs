@@ -1,3 +1,5 @@
+use chrono::{Datelike, NaiveDate};
+
 use crate::{
     domain::{transactions::TxView, types::TxKind},
     i18n::{
@@ -69,6 +71,23 @@ fn head(lang: Lang, header: &str, shared_group: Option<&str>) -> String {
     format!("{header}{}", group_line(lang, shared_group))
 }
 
+/// `"📅 20 Des"` (year added when it is not this year) for a transaction not
+/// dated today, so a backdated entry (receipt, "kemarin") shows its real day.
+fn date_line(lang: Lang, tx: &TxView, today: NaiveDate) -> Option<String> {
+    let d = tx.occurred_on;
+    (d != today).then(|| {
+        let mut s = format!(
+            "📅 {} {}",
+            d.day(),
+            bot::month_short(lang, d.month0() as usize)
+        );
+        if d.year() != today.year() {
+            s.push_str(&format!(" {}", d.year()));
+        }
+        s
+    })
+}
+
 /// Single-transaction card. `today` is today's total for the transaction's
 /// kind; when `None` the "hari ini" line is left out.
 pub fn card(
@@ -76,6 +95,7 @@ pub fn card(
     header: &str,
     shared_group: Option<&str>,
     tx: &TxView,
+    today_date: NaiveDate,
     today: Option<i64>,
 ) -> String {
     let (direction, today_label) = match tx.kind {
@@ -85,8 +105,11 @@ pub fn card(
     let today_line = today
         .map(|t| format!("{today_label}: {}\n", format_rupiah(t)))
         .unwrap_or_default();
+    let date = date_line(lang, tx, today_date)
+        .map(|d| format!("\n{d}"))
+        .unwrap_or_default();
     format!(
-        "{}\n\n{} {}\n{}\n{} · {direction} {}\n\n{today_line}{}: {}",
+        "{}\n\n{} {}\n{}\n{} · {direction} {}{date}\n\n{today_line}{}: {}",
         head(lang, header, shared_group),
         icon(tx),
         title(lang, tx),
@@ -101,6 +124,7 @@ pub fn card(
 pub fn recorded(
     lang: Lang,
     txs: &[TxView],
+    today_date: NaiveDate,
     today_income: i64,
     today_expense: i64,
     shared_group: Option<&str>,
@@ -115,14 +139,18 @@ pub fn recorded(
             recorded_header(lang, one.kind),
             shared_group,
             one,
+            today_date,
             Some(today),
         );
     }
     let items: Vec<String> = txs
         .iter()
         .map(|t| {
+            let date = date_line(lang, t, today_date)
+                .map(|d| format!(" · {d}"))
+                .unwrap_or_default();
             format!(
-                "{} {} · {}\n   {} · {}",
+                "{} {} · {}\n   {} · {}{date}",
                 icon(t),
                 title(lang, t),
                 format_rupiah(t.amount),
@@ -215,6 +243,9 @@ pub fn group_line(lang: Lang, shared_group: Option<&str>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// "Today" in these tests: the fixtures are dated today.
+    const D: NaiveDate = NaiveDate::from_ymd_opt(2026, 1, 1).unwrap();
     use crate::domain::{
         transactions::{CategoryBrief, UserBrief, WalletBrief},
         types::Source,
@@ -261,7 +292,7 @@ mod tests {
     #[test]
     fn single_expense() {
         assert_eq!(
-            recorded(Lang::Id, &[coffee()], 5_000, 40_000, None),
+            recorded(Lang::Id, &[coffee()], D, 5_000, 40_000, None),
             "✅ Pengeluaran tercatat\n\n🍜 Kopi\nRp25.000\nMakanan & Minuman · dari Tunai\n\nPengeluaran hari ini: Rp40.000\nKode: KYS03"
         );
     }
@@ -270,7 +301,7 @@ mod tests {
     fn single_income_in_shared_group() {
         let t = tx(TxKind::Income, "", 5_000_000, Some(("💰", "Gaji")), "ab123");
         assert_eq!(
-            recorded(Lang::Id, &[t], 5_000_000, 0, Some("Keluarga")),
+            recorded(Lang::Id, &[t], D, 5_000_000, 0, Some("Keluarga")),
             "✅ Pemasukan tercatat\n📁 Dicatat di grup Keluarga\n\n💰 Gaji\nRp5.000.000\nGaji · masuk ke Tunai\n\nPemasukan hari ini: Rp5.000.000\nKode: AB123"
         );
     }
@@ -279,10 +310,10 @@ mod tests {
     fn multiple_items_with_codes() {
         let income = tx(TxKind::Income, "Gaji", 1_000, Some(("💰", "Gaji")), "bbb22");
         assert_eq!(
-            recorded(Lang::Id, &[coffee(), income], 1_000, 25_000, None),
+            recorded(Lang::Id, &[coffee(), income], D, 1_000, 25_000, None),
             "✅ 2 transaksi tercatat\n\n🍜 Kopi · Rp25.000\n   Makanan & Minuman · Tunai\n💰 Gaji · Rp1.000\n   Gaji · Tunai\n\nPemasukan hari ini: Rp1.000\nPengeluaran hari ini: Rp25.000\nKode: KYS03, BBB22"
         );
-        let two = recorded(Lang::Id, &[coffee(), coffee()], 0, 50_000, None);
+        let two = recorded(Lang::Id, &[coffee(), coffee()], D, 0, 50_000, None);
         assert!(!two.contains("Pemasukan hari ini"));
         assert!(two.ends_with("Kode: KYS03, KYS03"));
     }
@@ -302,14 +333,14 @@ mod tests {
             compact_line(Lang::Id, &t),
             "❔ Tanpa kategori · Rp1.000 (Tanpa kategori)"
         );
-        assert!(card(Lang::Id, "H", None, &t, None)
+        assert!(card(Lang::Id, "H", None, &t, D, None)
             .starts_with("H\n\n❔ Tanpa kategori\nRp1.000\nTanpa kategori · dari Tunai"));
     }
 
     #[test]
     fn card_without_today_and_prompt() {
         assert_eq!(
-            card(Lang::Id, "✅ Kategori diperbarui", None, &coffee(), None),
+            card(Lang::Id, "✅ Kategori diperbarui", None, &coffee(), D, None),
             "✅ Kategori diperbarui\n\n🍜 Kopi\nRp25.000\nMakanan & Minuman · dari Tunai\n\nKode: KYS03"
         );
         assert_eq!(
@@ -327,6 +358,19 @@ mod tests {
             skipped_line(Lang::Id, &["a".into(), "b".into()]),
             "\n\n⚠️ Belum dicatat karena tidak ada nominal: a, b"
         );
+    }
+
+    #[test]
+    fn backdated_entries_show_their_day() {
+        let today = NaiveDate::from_ymd_opt(2026, 1, 6).unwrap();
+        let one = recorded(Lang::Id, &[coffee()], today, 0, 0, None);
+        assert!(one.contains("\n📅 1 Jan\n"), "{one}");
+        let last_year = NaiveDate::from_ymd_opt(2027, 1, 2).unwrap();
+        let card = card(Lang::En, "H", None, &coffee(), last_year, None);
+        assert!(card.contains("📅 1 Jan 2026"), "{card}");
+        let two = recorded(Lang::Id, &[coffee(), coffee()], today, 0, 0, None);
+        assert!(two.contains(" · 📅 1 Jan"), "{two}");
+        assert!(!recorded(Lang::Id, &[coffee()], D, 0, 0, None).contains('📅'));
     }
 }
 
@@ -361,7 +405,7 @@ mod en_tests {
             created_at: Utc::now(),
         };
         assert_eq!(
-            recorded(Lang::En, std::slice::from_ref(&t), 0, 25_000, Some("Family")),
+            recorded(Lang::En, std::slice::from_ref(&t), t.occurred_on, 0, 25_000, Some("Family")),
             "✅ Expense recorded\n📁 Recorded in group Family\n\n❔ Coffee\nRp25.000\nUncategorized · from Cash\n\nSpent today: Rp25.000\nCode: AB123"
         );
         assert_eq!(

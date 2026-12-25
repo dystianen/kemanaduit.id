@@ -51,6 +51,11 @@ async fn photo_is_recorded_as_one_expense(pool: PgPool) {
         sent[1].text
     );
     assert!(sent[1].text.contains("Rp48.500"), "{}", sent[1].text);
+    assert!(
+        sent[1].text.contains("\n📅 23 Des\n"),
+        "the receipt's own date is shown: {}",
+        sent[1].text
+    );
     assert!(sent[1].kb.is_some(), "change category / delete buttons");
 
     let (amount, note, date, cat, _) = last_tx(&pool).await;

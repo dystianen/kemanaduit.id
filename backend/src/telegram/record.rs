@@ -162,6 +162,7 @@ pub async fn record_items(
         let mut text = format::recorded(
             lang,
             &saved,
+            today,
             totals.income,
             totals.expense,
             group.as_deref(),
@@ -405,6 +406,7 @@ pub async fn handle_prompt_category(
         format::recorded_header(lang, tx.kind),
         None,
         &tx,
+        today_in(&user.timezone, now),
         None,
     );
     if let Some(r) =
@@ -521,6 +523,7 @@ pub async fn handle_learn_keyword(
         format::recorded_header(lang, tx.kind),
         None,
         &tx,
+        today_in(&user.timezone, now),
         None,
     );
     if !yes {

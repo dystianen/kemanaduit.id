@@ -972,7 +972,7 @@
   },
   "challenge": {
     "title": "Tantangan minggu ini",
-    "pickDesc": "Pilih satu, berlaku sampai Minggu.",
+    "pickDesc": "Pilih satu, berlaku sampai Minggu",
     "daysLeft": "Hari terakhir | Sisa 1 hari | Sisa {n} hari",
     "forGroup": "grup {name}",
     "loadFailed": "Tantangan belum bisa dimuat.",
@@ -985,7 +985,7 @@
       "record_days": "Catat keuangan {n} dari 7 hari"
     },
     "usually": "Biasanya {amount} per minggu",
-    "usuallyDays": "Biasanya belum ada hari tanpa belanja | Biasanya 1 hari per minggu | Biasanya {n} hari per minggu",
+    "usuallyDays": "Biasanya 1 hari per minggu | Biasanya {n} hari per minggu",
     "hint": {
       "save_goal": "Setoran ke target mana pun dihitung",
       "record_days": "Minimal 1 catatan per hari"
@@ -998,6 +998,10 @@
     "picked": "Tantangan dipilih. Semangat!",
     "lastWeek": "Minggu lalu",
     "wonShort": "berhasil +{xp} XP",
-    "lostShort": "belum berhasil"
+    "lostShort": "belum berhasil",
+    "boardTitle": "Anggota keluarga minggu ini",
+    "spentWeek": "keluar {amount}",
+    "notPicked": "Belum memilih tantangan",
+    "paceWarning": "Pengeluaran {name} minggu ini lebih cepat dari biasanya (biasanya {usual} per minggu). Coba direm dulu."
   }
 }

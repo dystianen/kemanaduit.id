@@ -332,7 +332,9 @@ async fn tick_user(state: &AppState, user: &User, now: DateTime<Utc>) -> anyhow:
             .map_err(app_err)?
     {
         if let Some(mut text) = weekly_summary_text(state, user, today).await? {
-            if let Ok(s) = crate::domain::challenges::state(&state.pool, user, now).await {
+            if let Ok(s) =
+                crate::domain::challenges::state(&state.pool, user, user.active_group_id, now).await
+            {
                 text.push_str(&crate::i18n::challenges::weekly_footer(user.language, &s));
             }
             send_logged(state, chat_id, &text).await;

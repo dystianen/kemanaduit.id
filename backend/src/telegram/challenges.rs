@@ -20,7 +20,7 @@ pub async fn command(
     chat_id: i64,
     now: DateTime<Utc>,
 ) -> anyhow::Result<()> {
-    let s = challenges::state(&state.pool, user, now)
+    let s = challenges::state(&state.pool, user, user.active_group_id, now)
         .await
         .map_err(app_err)?;
     let kb: Option<Keyboard> = (s.current.is_none() && !s.offers.is_empty()).then(|| {
@@ -46,7 +46,15 @@ pub async fn handle_pick(
     option: i64,
 ) -> anyhow::Result<Option<String>> {
     let option = usize::try_from(option).unwrap_or(usize::MAX);
-    match challenges::pick(&state.pool, user, option, (state.clock)()).await {
+    match challenges::pick(
+        &state.pool,
+        user,
+        user.active_group_id,
+        option,
+        (state.clock)(),
+    )
+    .await
+    {
         Ok(c) => {
             state
                 .bot

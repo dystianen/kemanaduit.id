@@ -35,7 +35,6 @@ pub fn router(dev_login: bool) -> Router<AppState> {
         .route("/me", get(me::get_me).patch(me::patch_me))
         .route("/me/active-group", put(me::set_active_group))
         .route("/me/progress", get(progress::mine))
-        .route("/me/challenge", get(challenges::get).post(challenges::pick))
         .route("/groups", get(groups::list).post(groups::create))
         .route(
             "/groups/{gid}",
@@ -43,6 +42,11 @@ pub fn router(dev_login: bool) -> Router<AppState> {
         )
         .route("/groups/{gid}/members", get(groups::members))
         .route("/groups/{gid}/progress", get(progress::group))
+        .route(
+            "/groups/{gid}/challenge",
+            get(challenges::get).post(challenges::pick),
+        )
+        .route("/groups/{gid}/challenge/board", get(challenges::board))
         .route("/groups/{gid}/members/{uid}", delete(groups::remove_member))
         .route(
             "/groups/{gid}/invites",

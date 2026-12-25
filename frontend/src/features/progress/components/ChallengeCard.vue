@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChevronRight, Flag, Trophy } from 'lucide-vue-next'
+import { ChevronRight, Flag, TriangleAlert, Trophy } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ApiError } from '@/shared/api/client'
@@ -8,14 +8,36 @@ import { formatRupiah } from '@/shared/lib/format'
 import GlassCard from '@/shared/ui/GlassCard.vue'
 import Skeleton from '@/shared/ui/Skeleton.vue'
 import { useToast } from '@/shared/ui/useToast'
-import { useChallenge, usePickChallenge } from '../api'
+import { useChallengeBoard, useChallenge, usePickChallenge } from '../api'
 
-/** Weekly savings challenge (Overview): pick one of three, then track it. */
-const props = defineProps<{ today: string; groupName?: string | null }>()
+/**
+ * Weekly savings challenge of the active group (Overview): pick one of three, then track it.
+ * Personal and each family group have their own; in a family group every member's challenge
+ * and spending pace is listed too.
+ */
+const props = defineProps<{
+  gid?: number | null
+  today: string
+  /** Shared group: show the members' board. */
+  groupName?: string | null
+  userId?: number
+}>()
 const { t } = useI18n()
 const toast = useToast()
-const week = useChallenge()
-const pickMut = usePickChallenge()
+const week = useChallenge(() => props.gid)
+const pickMut = usePickChallenge(() => props.gid)
+const board = useChallengeBoard(
+  () => props.gid,
+  () => !!props.groupName,
+)
+/** Members needing attention first (ahead of pace or over a cap). */
+const members = computed(() =>
+  [...(board.data.value ?? [])].sort(
+    (a, b) =>
+      Number(b.ahead_of_pace || !!b.challenge?.over) -
+      Number(a.ahead_of_pace || !!a.challenge?.over),
+  ),
+)
 const picking = ref<number | null>(null)
 
 const w = computed(() => week.data.value)
@@ -51,7 +73,9 @@ function title(o: ChallengeOffer) {
 function hint(o: ChallengeOffer) {
   if (isCap(o) && o.baseline > 0)
     return t('challenge.usually', { amount: formatRupiah(o.baseline) })
-  if (o.kind === 'no_spend') return t('challenge.usuallyDays', { n: o.baseline }, o.baseline)
+  // 0 also means "no history yet": no hint rather than a misleading one.
+  if (o.kind === 'no_spend')
+    return o.baseline > 0 ? t('challenge.usuallyDays', { n: o.baseline }, o.baseline) : ''
   if (o.kind === 'save_goal' || o.kind === 'record_days') return t(`challenge.hint.${o.kind}`)
   return ''
 }
@@ -185,6 +209,71 @@ async function pick(i: number) {
         </button>
       </li>
     </ul>
+
+    <div v-if="groupName && members.length > 1" class="border-t border-glass-border pt-4">
+      <h3 class="text-sm font-semibold text-fg">{{ t('challenge.boardTitle') }}</h3>
+      <ul class="mt-3 flex flex-col gap-3" data-test="challenge-board">
+        <li v-for="m in members" :key="m.user_id" class="flex flex-col gap-1.5">
+          <div class="flex items-baseline justify-between gap-3 text-sm">
+            <span class="min-w-0 truncate font-semibold text-fg">
+              {{ m.display_name
+              }}<span v-if="m.user_id === userId" class="font-normal text-fg-subtle">
+                ({{ t('progress.you') }})</span
+              >
+            </span>
+            <span class="shrink-0 text-xs text-fg-muted tabular-nums">{{
+              t('challenge.spentWeek', { amount: formatRupiah(m.week_spent) })
+            }}</span>
+          </div>
+          <template v-if="m.challenge">
+            <p class="text-xs text-fg-muted">
+              <span v-if="m.challenge.category" class="mr-1" aria-hidden="true">{{
+                m.challenge.category.icon
+              }}</span>{{ title(m.challenge) }}
+            </p>
+            <div
+              v-if="m.challenge.status === 'active'"
+              class="h-1.5 overflow-hidden rounded-full bg-glass-strong"
+              aria-hidden="true"
+            >
+              <div
+                :class="[
+                  'h-full rounded-full',
+                  m.challenge.over ? 'bg-expense' : isCap(m.challenge) ? 'bg-fg' : 'bg-accent',
+                ]"
+                :style="{ width: `${pct(m.challenge)}%` }"
+              />
+            </div>
+            <p
+              :class="[
+                'text-xs',
+                m.challenge.status === 'won'
+                  ? 'font-semibold text-accent'
+                  : m.challenge.over || m.challenge.status === 'lost'
+                    ? 'text-expense'
+                    : 'text-fg-subtle',
+              ]"
+            >
+              {{ statusLine(m.challenge) }}
+            </p>
+          </template>
+          <p v-else class="text-xs text-fg-subtle">{{ t('challenge.notPicked') }}</p>
+          <p
+            v-if="m.ahead_of_pace"
+            class="flex items-start gap-1.5 rounded-control bg-expense/10 px-2.5 py-1.5 text-xs text-expense"
+            data-test="pace-warning"
+          >
+            <TriangleAlert :size="14" :stroke-width="2" class="mt-px shrink-0" aria-hidden="true" />
+            {{
+              t('challenge.paceWarning', {
+                name: m.display_name,
+                usual: formatRupiah(m.usual_weekly),
+              })
+            }}
+          </p>
+        </li>
+      </ul>
+    </div>
 
     <p v-if="w?.last" class="border-t border-glass-border pt-3 text-xs text-fg-subtle">
       {{ t('challenge.lastWeek') }}: {{ title(w.last) }} ·

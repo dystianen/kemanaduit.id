@@ -274,6 +274,8 @@ const trendDelta = computed(() => {
         class="reveal order-3 md:col-span-3 lg:order-none"
         :style="{ '--i': 1 }"
         :today="today"
+        :gid="gid"
+        :user-id="session.me?.id"
         :group-name="
           session.activeGroup && !session.activeGroup.is_personal ? session.activeGroup.name : null
         "

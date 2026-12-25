@@ -155,7 +155,7 @@ fn nice_saving(v: i64) -> i64 {
 
 async fn expense_sum(
     pool: &PgPool,
-    gid: i64,
+    (gid, uid): (i64, i64),
     category: Option<i64>,
     from: NaiveDate,
     to: NaiveDate,
@@ -163,39 +163,56 @@ async fn expense_sum(
     Ok(sqlx::query_scalar(
         "SELECT COALESCE(SUM(amount), 0)::BIGINT FROM transactions \
          WHERE group_id = $1 AND kind = 'expense' AND occurred_on BETWEEN $2 AND $3 \
-         AND ($4::BIGINT IS NULL OR category_id = $4)",
+         AND ($4::BIGINT IS NULL OR category_id = $4) AND created_by = $5",
     )
     .bind(gid)
     .bind(from)
     .bind(to)
     .bind(category)
+    .bind(uid)
     .fetch_one(pool)
     .await?)
 }
 
-async fn spend_days(pool: &PgPool, gid: i64, from: NaiveDate, to: NaiveDate) -> AppResult<i64> {
+async fn spend_days(
+    pool: &PgPool,
+    (gid, uid): (i64, i64),
+    from: NaiveDate,
+    to: NaiveDate,
+) -> AppResult<i64> {
     Ok(sqlx::query_scalar(
         "SELECT COUNT(DISTINCT occurred_on) FROM transactions \
-         WHERE group_id = $1 AND kind = 'expense' AND occurred_on BETWEEN $2 AND $3",
+         WHERE group_id = $1 AND kind = 'expense' AND occurred_on BETWEEN $2 AND $3 \
+         AND created_by = $4",
     )
     .bind(gid)
     .bind(from)
     .bind(to)
+    .bind(uid)
     .fetch_one(pool)
     .await?)
 }
 
-/// Builds this week's three offers from the four weeks before `week_start`.
-pub async fn offers(pool: &PgPool, gid: i64, week_start: NaiveDate) -> AppResult<Vec<Offer>> {
+/// Builds this week's three offers from what `uid` recorded in group `gid` in
+/// the four weeks before `week_start`.
+pub async fn offers(
+    pool: &PgPool,
+    gid: i64,
+    uid: i64,
+    week_start: NaiveDate,
+) -> AppResult<Vec<Offer>> {
+    let me = (gid, uid);
     let from = week_start - Duration::weeks(HISTORY_WEEKS);
     let to = week_start - Duration::days(1);
     let weeks: i64 = sqlx::query_scalar(
         "SELECT COUNT(DISTINCT date_trunc('week', occurred_on)) FROM transactions \
-         WHERE group_id = $1 AND kind = 'expense' AND occurred_on BETWEEN $2 AND $3",
+         WHERE group_id = $1 AND kind = 'expense' AND occurred_on BETWEEN $2 AND $3 \
+         AND created_by = $4",
     )
     .bind(gid)
     .bind(from)
     .bind(to)
+    .bind(uid)
     .fetch_one(pool)
     .await?;
     let weeks = weeks.max(1);
@@ -204,22 +221,26 @@ pub async fn offers(pool: &PgPool, gid: i64, week_start: NaiveDate) -> AppResult
         "SELECT c.id, c.name, c.icon, SUM(t.amount)::BIGINT FROM transactions t \
          JOIN categories c ON c.id = t.category_id \
          WHERE t.group_id = $1 AND t.kind = 'expense' AND t.occurred_on BETWEEN $2 AND $3 \
+         AND t.created_by = $4 \
          GROUP BY c.id ORDER BY SUM(t.amount) DESC, c.id LIMIT 2",
     )
     .bind(gid)
     .bind(from)
     .bind(to)
+    .bind(uid)
     .fetch_all(pool)
     .await?;
 
-    let total = expense_sum(pool, gid, None, from, to).await?;
+    let total = expense_sum(pool, me, None, from, to).await?;
     let income: i64 = sqlx::query_scalar(
         "SELECT COALESCE(SUM(amount), 0)::BIGINT FROM transactions \
-         WHERE group_id = $1 AND kind = 'income' AND occurred_on BETWEEN $2 AND $3",
+         WHERE group_id = $1 AND kind = 'income' AND occurred_on BETWEEN $2 AND $3 \
+         AND created_by = $4",
     )
     .bind(gid)
     .bind(from)
     .bind(to)
+    .bind(uid)
     .fetch_one(pool)
     .await?;
     let has_goals: bool = sqlx::query_scalar(
@@ -230,7 +251,7 @@ pub async fn offers(pool: &PgPool, gid: i64, week_start: NaiveDate) -> AppResult
     .bind(gid)
     .fetch_one(pool)
     .await?;
-    let busy_days = spend_days(pool, gid, from, to).await?;
+    let busy_days = spend_days(pool, me, from, to).await?;
 
     let category_offer = |(id, name, icon, sum): &(i64, String, String, i64)| {
         let weekly = sum / weeks;
@@ -261,9 +282,14 @@ pub async fn offers(pool: &PgPool, gid: i64, week_start: NaiveDate) -> AppResult
             xp: 120,
         });
     }
-    // Days without spending per week so far, plus one.
-    let free_per_week = (7 * weeks - busy_days).max(0) / weeks;
-    let no_spend = (free_per_week + 1).clamp(1, 4);
+    // Days without spending per week so far, plus one. Without any history
+    // there is no "usual": start with 2 days.
+    let (free_per_week, no_spend) = if busy_days == 0 {
+        (0, 2)
+    } else {
+        let free = (7 * weeks - busy_days).max(0) / weeks;
+        (free, (free + 1).clamp(1, 4))
+    };
     candidates.push(Offer {
         kind: Kind::NoSpend,
         category: None,
@@ -316,7 +342,7 @@ async fn measure(
             let spent = if kind == Kind::CategoryCap && category.is_none() {
                 0
             } else {
-                expense_sum(pool, r.group_id, category, from, until).await?
+                expense_sum(pool, (r.group_id, user.id), category, from, until).await?
             };
             (spent, ended && spent <= r.target, spent > r.target)
         }
@@ -327,7 +353,7 @@ async fn measure(
                 0
             } else {
                 let elapsed = (last_done - from).num_days() + 1;
-                elapsed - spend_days(pool, r.group_id, from, last_done).await?
+                elapsed - spend_days(pool, (r.group_id, user.id), from, last_done).await?
             };
             (days, days >= r.target, false)
         }
@@ -335,13 +361,14 @@ async fn measure(
             let saved: i64 = sqlx::query_scalar(
                 "SELECT COALESCE(SUM(e.amount), 0)::BIGINT FROM goal_entries e \
                  JOIN goals g ON g.id = e.goal_id \
-                 WHERE g.group_id = $1 AND e.amount > 0 \
+                 WHERE g.group_id = $1 AND e.amount > 0 AND e.created_by = $5 \
                  AND (e.created_at AT TIME ZONE $4)::date BETWEEN $2 AND $3",
             )
             .bind(r.group_id)
             .bind(from)
             .bind(until)
             .bind(&user.timezone)
+            .bind(user.id)
             .fetch_one(pool)
             .await?;
             (saved, saved >= r.target, false)
@@ -407,31 +434,50 @@ async fn load(pool: &PgPool, user: &User, r: Row, today: NaiveDate) -> AppResult
 async fn row_for_week(
     pool: &PgPool,
     user_id: i64,
+    gid: i64,
     week_start: NaiveDate,
 ) -> AppResult<Option<Row>> {
     Ok(sqlx::query_as(&format!(
-        "{SELECT} WHERE ch.user_id = $1 AND ch.week_start = $2"
+        "{SELECT} WHERE ch.user_id = $1 AND ch.group_id = $2 AND ch.week_start = $3"
     ))
     .bind(user_id)
+    .bind(gid)
     .bind(week_start)
     .fetch_optional(pool)
     .await?)
 }
 
-/// This week's challenge (or the three offers) and last week's result.
-pub async fn state(pool: &PgPool, user: &User, now: DateTime<Utc>) -> AppResult<WeekState> {
+async fn current_and_last(
+    pool: &PgPool,
+    user: &User,
+    gid: i64,
+    today: NaiveDate,
+) -> AppResult<(Option<Challenge>, Option<Challenge>)> {
+    let (start, _) = week_of(today);
+    let current = match row_for_week(pool, user.id, gid, start).await? {
+        Some(r) => Some(load(pool, user, r, today).await?),
+        None => None,
+    };
+    let last = match row_for_week(pool, user.id, gid, start - Duration::weeks(1)).await? {
+        Some(r) => Some(load(pool, user, r, today).await?),
+        None => None,
+    };
+    Ok((current, last))
+}
+
+/// This week's challenge of `user` in group `gid` (or the three offers) and
+/// last week's result. Each group (Personal, family…) has its own.
+pub async fn state(
+    pool: &PgPool,
+    user: &User,
+    gid: i64,
+    now: DateTime<Utc>,
+) -> AppResult<WeekState> {
     let today = period::today_in(&user.timezone, now);
     let (start, end) = week_of(today);
-    let current = match row_for_week(pool, user.id, start).await? {
-        Some(r) => Some(load(pool, user, r, today).await?),
-        None => None,
-    };
-    let last = match row_for_week(pool, user.id, start - Duration::weeks(1)).await? {
-        Some(r) => Some(load(pool, user, r, today).await?),
-        None => None,
-    };
+    let (current, last) = current_and_last(pool, user, gid, today).await?;
     let offers = if current.is_none() {
-        offers(pool, user.active_group_id, start).await?
+        offers(pool, gid, user.id, start).await?
     } else {
         Vec::new()
     };
@@ -444,28 +490,29 @@ pub async fn state(pool: &PgPool, user: &User, now: DateTime<Utc>) -> AppResult<
     })
 }
 
-/// Picks offer `option` (0..3) for this week, in the user's active group.
+/// Picks offer `option` (0..3) for this week in group `gid`.
 pub async fn pick(
     pool: &PgPool,
     user: &User,
+    gid: i64,
     option: usize,
     now: DateTime<Utc>,
 ) -> AppResult<Challenge> {
     let today = period::today_in(&user.timezone, now);
     let (start, _) = week_of(today);
-    if row_for_week(pool, user.id, start).await?.is_some() {
+    if row_for_week(pool, user.id, gid, start).await?.is_some() {
         return Err(AppError::Validation(Msg::ChallengeAlreadyPicked));
     }
-    let offers = offers(pool, user.active_group_id, start).await?;
+    let offers = offers(pool, gid, user.id, start).await?;
     let Some(o) = offers.get(option) else {
         return Err(AppError::Validation(Msg::ChallengeInvalid));
     };
     let inserted: Option<i64> = sqlx::query_scalar(
         "INSERT INTO challenges (user_id, group_id, week_start, kind, category_id, target, baseline, xp) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (user_id, week_start) DO NOTHING RETURNING id",
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (user_id, group_id, week_start) DO NOTHING RETURNING id",
     )
     .bind(user.id)
-    .bind(user.active_group_id)
+    .bind(gid)
     .bind(start)
     .bind(o.kind.as_str())
     .bind(o.category.as_ref().map(|c| c.id))
@@ -477,10 +524,74 @@ pub async fn pick(
     if inserted.is_none() {
         return Err(AppError::Validation(Msg::ChallengeAlreadyPicked));
     }
-    let row = row_for_week(pool, user.id, start)
+    let row = row_for_week(pool, user.id, gid, start)
         .await?
         .ok_or(AppError::NotFound)?;
     load(pool, user, row, today).await
+}
+
+/// One member's week in a shared group: their challenge and how their own
+/// spending compares with their usual pace.
+#[derive(Debug, Clone, Serialize)]
+pub struct MemberWeek {
+    pub user_id: i64,
+    pub display_name: String,
+    pub challenge: Option<Challenge>,
+    /// Spent (recorded by them) in this group this week so far.
+    pub week_spent: i64,
+    /// Their average weekly spending in this group over the 4 weeks before.
+    pub usual_weekly: i64,
+    /// Spending well ahead of their usual pace for this point in the week.
+    pub ahead_of_pace: bool,
+}
+
+/// Pace check: more than 25% above the usual share of the week so far, and
+/// at least 50rb, so tiny amounts don't raise flags.
+pub fn ahead_of_pace(spent: i64, usual_weekly: i64, days_elapsed: i64) -> bool {
+    if usual_weekly <= 0 {
+        return false;
+    }
+    let expected = usual_weekly * days_elapsed.clamp(1, 7) / 7;
+    spent >= 50_000 && spent * 4 > expected * 5
+}
+
+/// Every member of a group with their challenge and spending pace (members
+/// of a shared group already see each other's transactions).
+pub async fn board(
+    pool: &PgPool,
+    crypto: &crate::crypto::Crypto,
+    gid: i64,
+    now: DateTime<Utc>,
+) -> AppResult<Vec<MemberWeek>> {
+    let members = super::groups::list_members(pool, crypto, gid).await?;
+    let mut out = Vec::with_capacity(members.len());
+    for m in members {
+        let user = super::users::get(pool, crypto, m.user_id).await?;
+        let today = period::today_in(&user.timezone, now);
+        let (start, _) = week_of(today);
+        let (challenge, _) = current_and_last(pool, &user, gid, today).await?;
+        let me = (gid, user.id);
+        let week_spent = expense_sum(pool, me, None, start, today).await?;
+        let usual_weekly = expense_sum(
+            pool,
+            me,
+            None,
+            start - Duration::weeks(HISTORY_WEEKS),
+            start - Duration::days(1),
+        )
+        .await?
+            / HISTORY_WEEKS;
+        let elapsed = (today - start).num_days() + 1;
+        out.push(MemberWeek {
+            user_id: user.id,
+            display_name: m.display_name,
+            challenge,
+            week_spent,
+            usual_weekly,
+            ahead_of_pace: ahead_of_pace(week_spent, usual_weekly, elapsed),
+        });
+    }
+    Ok(out)
 }
 
 #[cfg(test)]
@@ -494,6 +605,15 @@ mod tests {
             week_of(d),
             ("2026-12-21".parse().unwrap(), "2026-12-27".parse().unwrap())
         );
+    }
+
+    #[test]
+    fn pace() {
+        // Usually 700rb a week = 100rb a day.
+        assert!(!ahead_of_pace(200_000, 700_000, 2));
+        assert!(ahead_of_pace(260_000, 700_000, 2));
+        assert!(!ahead_of_pace(40_000, 70_000, 1));
+        assert!(!ahead_of_pace(500_000, 0, 3));
     }
 
     #[test]

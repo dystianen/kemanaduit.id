@@ -2,7 +2,7 @@ import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ChallengeCard from '@/features/progress/components/ChallengeCard.vue'
-import type { Challenge, ChallengeWeek } from '@/shared/api/types'
+import type { Challenge, ChallengeWeek, MemberWeek } from '@/shared/api/types'
 import { json } from '../plans/helpers'
 
 const fetchMock = vi.fn<typeof fetch>()
@@ -31,10 +31,10 @@ const active: Challenge = {
   over: true,
 }
 
-function mountCard() {
+function mountCard(extra: Record<string, unknown> = {}) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   w = mount(ChallengeCard, {
-    props: { today: '2026-12-25' },
+    props: { gid: 1, today: '2026-12-25', userId: 7, ...extra },
     global: { plugins: [[VueQueryPlugin, { queryClient }]] },
   })
 }
@@ -63,7 +63,7 @@ describe('ChallengeCard', () => {
     await buttons[2]!.trigger('click')
     await flushPromises()
     const post = fetchMock.mock.calls.find(([, i]) => i?.method === 'POST')!
-    expect(String(post[0])).toBe('/api/me/challenge')
+    expect(String(post[0])).toBe('/api/groups/1/challenge')
     expect(JSON.parse(String(post[1]?.body))).toEqual({ option: 2 })
   })
 
@@ -79,5 +79,45 @@ describe('ChallengeCard', () => {
     )
     expect(w!.text()).toContain('Minggu lalu')
     expect(w!.text()).toContain('berhasil +100 XP')
+  })
+
+  it('lists each family member with their challenge and a pace warning', async () => {
+    const board: MemberWeek[] = [
+      {
+        user_id: 7,
+        display_name: 'Ani',
+        challenge: null,
+        week_spent: 50000,
+        usual_weekly: 300000,
+        ahead_of_pace: false,
+      },
+      {
+        user_id: 8,
+        display_name: 'Budi',
+        challenge: active,
+        week_spent: 400000,
+        usual_weekly: 450000,
+        ahead_of_pace: true,
+      },
+    ]
+    fetchMock.mockImplementation(async (u) =>
+      String(u).endsWith('/board') ? json(board) : json(offersWeek),
+    )
+    mountCard({ groupName: 'Keluarga' })
+    await flushPromises()
+    expect(w!.text()).toContain('grup Keluarga')
+    const rows = w!.findAll('[data-test="challenge-board"] li')
+    expect(rows).toHaveLength(2)
+    // The one needing attention comes first.
+    expect(rows[0]!.text()).toContain('Budi')
+    expect(rows[0]!.text()).toContain('Sudah Rp400.000, lewat dari batas Rp360.000')
+    expect(rows[0]!.find('[data-test="pace-warning"]').text()).toContain(
+      'Pengeluaran Budi minggu ini lebih cepat dari biasanya (biasanya Rp450.000 per minggu)',
+    )
+    expect(rows[1]!.text()).toContain('Ani (kamu)')
+    expect(rows[1]!.text()).toContain('Belum memilih tantangan')
+    expect(fetchMock.mock.calls.some(([u]) => String(u) === '/api/groups/1/challenge/board')).toBe(
+      true,
+    )
   })
 })

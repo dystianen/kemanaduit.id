@@ -45,9 +45,14 @@ async fn food_category(app: &TestApp, gid: i64, cookie: &str) -> i64 {
         .unwrap()
 }
 
-async fn challenge(app: &TestApp, cookie: &str) -> Value {
+async fn challenge(app: &TestApp, gid: i64, cookie: &str) -> Value {
     let (status, s) = app
-        .request(Method::GET, "/api/me/challenge", None, Some(cookie))
+        .request(
+            Method::GET,
+            &format!("/api/groups/{gid}/challenge"),
+            None,
+            Some(cookie),
+        )
         .await;
     assert_eq!(status, StatusCode::OK, "{s}");
     s
@@ -81,7 +86,7 @@ async fn offers_pick_and_settle_a_cap(pool: PgPool) {
     let gid = user.active_group_id;
     let cat = seed_history(&app, gid, &cookie).await;
 
-    let s = challenge(&app, &cookie).await;
+    let s = challenge(&app, gid, &cookie).await;
     assert_eq!(s["week_start"], "2026-12-14");
     assert_eq!(s["week_end"], "2026-12-20");
     assert!(s["current"].is_null());
@@ -100,7 +105,7 @@ async fn offers_pick_and_settle_a_cap(pool: PgPool) {
     let (status, c) = app
         .request(
             Method::POST,
-            "/api/me/challenge",
+            &format!("/api/groups/{gid}/challenge"),
             Some(json!({"option": 0})),
             Some(&cookie),
         )
@@ -110,7 +115,7 @@ async fn offers_pick_and_settle_a_cap(pool: PgPool) {
     let (status, _) = app
         .request(
             Method::POST,
-            "/api/me/challenge",
+            &format!("/api/groups/{gid}/challenge"),
             Some(json!({"option": 1})),
             Some(&cookie),
         )
@@ -127,7 +132,7 @@ async fn offers_pick_and_settle_a_cap(pool: PgPool) {
     )
     .await;
     app.set_now(noon("2026-12-16"));
-    let s = challenge(&app, &cookie).await;
+    let s = challenge(&app, gid, &cookie).await;
     assert_eq!(s["current"]["current"], 100_000);
     assert_eq!(s["current"]["status"], "active");
     assert_eq!(s["current"]["over"], false);
@@ -135,7 +140,7 @@ async fn offers_pick_and_settle_a_cap(pool: PgPool) {
 
     // Next Monday: won, +100 XP, new offers.
     app.set_now(noon("2026-12-21"));
-    let s = challenge(&app, &cookie).await;
+    let s = challenge(&app, gid, &cookie).await;
     assert_eq!(s["last"]["status"], "won");
     assert!(s["current"].is_null());
     assert_eq!(s["offers"].as_array().unwrap().len(), 3);
@@ -144,7 +149,7 @@ async fn offers_pick_and_settle_a_cap(pool: PgPool) {
         .await;
     let before: i64 = xp_rows["xp"].as_i64().unwrap();
     // Reading again does not award twice.
-    challenge(&app, &cookie).await;
+    challenge(&app, gid, &cookie).await;
     let (_, p) = app
         .request(Method::GET, "/api/me/progress", None, Some(&cookie))
         .await;
@@ -162,7 +167,7 @@ async fn over_cap_is_lost_and_no_spend_wins_early(pool: PgPool) {
 
     app.request(
         Method::POST,
-        "/api/me/challenge",
+        &format!("/api/groups/{gid}/challenge"),
         Some(json!({"option": 1})),
         Some(&cookie),
     )
@@ -176,26 +181,29 @@ async fn over_cap_is_lost_and_no_spend_wins_early(pool: PgPool) {
         "2026-12-14".parse().unwrap(),
     )
     .await;
-    let s = challenge(&app, &cookie).await;
+    let s = challenge(&app, gid, &cookie).await;
     assert_eq!(s["current"]["over"], true);
     assert_eq!(s["current"]["status"], "active");
     app.set_now(noon("2026-12-21"));
-    assert_eq!(challenge(&app, &cookie).await["last"]["status"], "lost");
+    assert_eq!(
+        challenge(&app, gid, &cookie).await["last"]["status"],
+        "lost"
+    );
 
     // No-spend: 4 days, won on Friday (Mon–Thu without spending).
     app.request(
         Method::POST,
-        "/api/me/challenge",
+        &format!("/api/groups/{gid}/challenge"),
         Some(json!({"option": 2})),
         Some(&cookie),
     )
     .await;
     app.set_now(noon("2026-12-24"));
-    let s = challenge(&app, &cookie).await;
+    let s = challenge(&app, gid, &cookie).await;
     assert_eq!(s["current"]["current"], 3);
     assert_eq!(s["current"]["status"], "active");
     app.set_now(noon("2026-12-25"));
-    let s = challenge(&app, &cookie).await;
+    let s = challenge(&app, gid, &cookie).await;
     assert_eq!(s["current"]["current"], 4);
     assert_eq!(s["current"]["status"], "won");
 }
@@ -204,8 +212,9 @@ async fn over_cap_is_lost_and_no_spend_wins_early(pool: PgPool) {
 async fn new_user_gets_simple_offers_and_bot_picks(pool: PgPool) {
     let app = TestApp::new(pool).await;
     app.set_now(noon("2026-12-14"));
-    let (_, cookie) = app.login(TG, "Ani").await;
-    let s = challenge(&app, &cookie).await;
+    let (user, cookie) = app.login(TG, "Ani").await;
+    let gid = user.active_group_id;
+    let s = challenge(&app, gid, &cookie).await;
     let kinds: Vec<&str> = s["offers"]
         .as_array()
         .unwrap()
@@ -237,6 +246,116 @@ async fn new_user_gets_simple_offers_and_bot_picks(pool: PgPool) {
         .find(|m| m.text.starts_with("🏁 Tantangan dipilih!"))
         .unwrap();
     assert!(edited.text.contains("Progres 0 dari 6"), "{}", edited.text);
-    let s = challenge(&app, &cookie).await;
+    let s = challenge(&app, gid, &cookie).await;
     assert_eq!(s["current"]["kind"], "record_days");
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn family_members_each_have_their_own_and_see_each_other(pool: PgPool) {
+    let app = TestApp::new(pool.clone()).await;
+    app.set_now(noon("2026-12-14"));
+    let (ani, ani_cookie) = app.login(TG, "Ani").await;
+    let (budi, budi_cookie) = app.login(TG + 1, "Budi").await;
+    let (_, g) = app
+        .request(
+            Method::POST,
+            "/api/groups",
+            Some(json!({"name": "Keluarga"})),
+            Some(&ani_cookie),
+        )
+        .await;
+    let fam = g["id"].as_i64().unwrap();
+    sqlx::query("INSERT INTO group_members (group_id, user_id, role) VALUES ($1, $2, 'member')")
+        .bind(fam)
+        .bind(budi.id)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    // Budi usually spends 150rb × 3 a week in the family group; Ani nothing there.
+    let cat = seed_history(&app, fam, &budi_cookie).await;
+
+    let budi_offers = challenge(&app, fam, &budi_cookie).await;
+    assert_eq!(budi_offers["offers"][0]["kind"], "category_cap");
+    let ani_offers = challenge(&app, fam, &ani_cookie).await;
+    assert_eq!(ani_offers["offers"][0]["kind"], "no_spend");
+    // Personal and family are separate.
+    let personal = challenge(&app, ani.active_group_id, &ani_cookie).await;
+    assert!(personal["current"].is_null());
+
+    for (cookie, option) in [(&budi_cookie, 0), (&ani_cookie, 0)] {
+        let (status, body) = app
+            .request(
+                Method::POST,
+                &format!("/api/groups/{fam}/challenge"),
+                Some(json!({"option": option})),
+                Some(cookie),
+            )
+            .await;
+        assert_eq!(status, StatusCode::CREATED, "{body}");
+    }
+    // Ani can still pick one in Personal the same week.
+    let (status, _) = app
+        .request(
+            Method::POST,
+            &format!("/api/groups/{}/challenge", ani.active_group_id),
+            Some(json!({"option": 0})),
+            Some(&ani_cookie),
+        )
+        .await;
+    assert_eq!(status, StatusCode::CREATED);
+
+    // Ani's spending does not count towards Budi's cap; Budi's own does.
+    spend(
+        &app,
+        fam,
+        &ani_cookie,
+        cat,
+        300_000,
+        "2026-12-14".parse().unwrap(),
+    )
+    .await;
+    spend(
+        &app,
+        fam,
+        &budi_cookie,
+        cat,
+        400_000,
+        "2026-12-15".parse().unwrap(),
+    )
+    .await;
+    app.set_now(noon("2026-12-15"));
+
+    let (status, board) = app
+        .request(
+            Method::GET,
+            &format!("/api/groups/{fam}/challenge/board"),
+            None,
+            Some(&ani_cookie),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{board}");
+    let rows = board.as_array().unwrap();
+    let budi_row = rows.iter().find(|r| r["display_name"] == "Budi").unwrap();
+    assert_eq!(budi_row["challenge"]["current"], 400_000);
+    assert_eq!(budi_row["challenge"]["over"], true);
+    assert_eq!(budi_row["week_spent"], 400_000);
+    assert_eq!(budi_row["usual_weekly"], 450_000);
+    assert_eq!(budi_row["ahead_of_pace"], true);
+    let ani_row = rows.iter().find(|r| r["display_name"] == "Ani").unwrap();
+    assert_eq!(ani_row["challenge"]["kind"], "no_spend");
+    // No history for Ani: no pace flag.
+    assert_eq!(ani_row["ahead_of_pace"], false);
+
+    // Outsiders can't see the board.
+    let (_, other) = app.login(TG + 2, "Cici").await;
+    let (status, _) = app
+        .request(
+            Method::GET,
+            &format!("/api/groups/{fam}/challenge/board"),
+            None,
+            Some(&other),
+        )
+        .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
 }

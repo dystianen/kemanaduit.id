@@ -190,7 +190,10 @@ Biar semangat mencatat. Kartu **Level & runtutan** di Overview menampilkan level
 
 ## Tantangan hemat mingguan
 
-Tiap Senin, kartu **Tantangan minggu ini** di Overview (atau `/tantangan` di bot) menawarkan 3 tantangan yang disusun dari 4 minggu terakhir grup aktif. User memilih 1, berlaku Senin–Minggu.
+Tiap Senin, kartu **Tantangan minggu ini** di Overview (atau `/tantangan` di bot) menawarkan 3 tantangan yang disusun dari 4 minggu terakhir. User memilih 1, berlaku Senin–Minggu.
+
+- **Per grup**: Personal dan tiap grup keluarga punya tantangan sendiri (mengikuti grup yang aktif). Di grup keluarga tiap anggota memilih tantangannya sendiri dan dihitung dari transaksi yang **dia catat sendiri**.
+- **Papan keluarga**: di grup bersama, kartu menampilkan tiap anggota beserta tantangan dan progresnya, pengeluarannya minggu ini, dan peringatan kalau pengeluarannya melaju lebih dari 25% di atas kecepatan biasanya (misalnya "Pengeluaran Raka minggu ini lebih cepat dari biasanya… Coba direm dulu."). Yang perlu perhatian tampil paling atas.
 
 - Jenisnya: kategori terbesar maks 80% dari biasanya, total pengeluaran maks 90% dari biasanya, N hari tanpa pengeluaran (biasanya + 1), setor ke target tabungan, atau mencatat 6 dari 7 hari (untuk user baru).
 - Progres terlihat langsung. Batas pengeluaran yang terlewati ditandai merah. Tantangan "hari tanpa belanja", "setor tabungan", dan "catat 6 hari" langsung selesai begitu tercapai, sedangkan tantangan batas pengeluaran dinilai setelah minggunya habis.

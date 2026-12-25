@@ -972,7 +972,7 @@
   },
   "challenge": {
     "title": "This week's challenge",
-    "pickDesc": "Pick one, it runs until Sunday.",
+    "pickDesc": "Pick one, it runs until Sunday",
     "daysLeft": "Last day | 1 day left | {n} days left",
     "forGroup": "group {name}",
     "loadFailed": "Couldn't load the challenge.",
@@ -985,7 +985,7 @@
       "record_days": "Record your money on {n} of 7 days"
     },
     "usually": "Usually {amount} a week",
-    "usuallyDays": "Usually no spending-free days | Usually 1 day a week | Usually {n} days a week",
+    "usuallyDays": "Usually 1 day a week | Usually {n} days a week",
     "hint": {
       "save_goal": "Deposits to any goal count",
       "record_days": "At least 1 record a day"
@@ -998,6 +998,10 @@
     "picked": "Challenge picked. You've got this!",
     "lastWeek": "Last week",
     "wonShort": "done +{xp} XP",
-    "lostShort": "not done"
+    "lostShort": "not done",
+    "boardTitle": "Family this week",
+    "spentWeek": "spent {amount}",
+    "notPicked": "No challenge picked yet",
+    "paceWarning": "{name} is spending faster than usual this week (usually {usual} a week). Time to slow down."
   }
 }

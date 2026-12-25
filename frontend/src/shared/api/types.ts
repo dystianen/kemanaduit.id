@@ -516,3 +516,15 @@ export interface ChallengeWeek {
   offers: ChallengeOffer[]
   last: Challenge | null
 }
+
+export interface MemberWeek {
+  user_id: number
+  display_name: string
+  challenge: Challenge | null
+  /** What they recorded in this group this week so far. */
+  week_spent: number
+  /** Their average weekly spending here over the 4 weeks before. */
+  usual_weekly: number
+  /** Spending well ahead of their usual pace. */
+  ahead_of_pace: boolean
+}

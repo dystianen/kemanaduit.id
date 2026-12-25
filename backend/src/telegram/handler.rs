@@ -198,6 +198,10 @@ async fn handle_message(
                 .await?;
             }
             Some(Command::Start) => {}
+            None if bot::code_command_usage(text, user.language).is_some() => {
+                let usage = bot::code_command_usage(text, user.language).unwrap_or_default();
+                state.bot.send_message(chat_id, usage, None).await?;
+            }
             Some(Command::Help) | None => {
                 state
                     .bot

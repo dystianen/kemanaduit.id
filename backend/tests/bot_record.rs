@@ -433,3 +433,14 @@ async fn recorded_in_shared_group_names_the_group(pool: PgPool) {
         sent[0].text
     );
 }
+
+#[sqlx::test(migrations = "./migrations")]
+async fn bare_edit_and_delete_explain_the_code(pool: PgPool) {
+    let app = TestApp::new(pool).await;
+    app.send_update(tg_text(1, TG, "/start")).await;
+    app.bot.take();
+    app.send_update(tg_text(2, TG, "/edit")).await;
+    assert!(app.bot.take()[0].text.starts_with("Format: /edit KODE"));
+    app.send_update(tg_text(3, TG, "/hapus")).await;
+    assert!(app.bot.take()[0].text.starts_with("Format: /hapus KODE"));
+}

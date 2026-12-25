@@ -258,33 +258,33 @@ Tiap catatan dapat <b>Kode</b> (ada di balasan bot) untuk diubah atau dihapus.
 📊 <b>Ringkasan</b>
 /hari · /minggu · /bulan · pemasukan, pengeluaran, kategori terbesar
 /saldo · saldo tiap kantong
-/insight · ke mana uangmu periode ini (<code>/insight lalu</code> untuk periode lalu)
+/insight · ke mana uangmu periode ini; tambah <code>lalu</code> untuk periode lalu
 
 ✏️ <b>Ubah catatan</b>
 /undo · batalkan catatan terakhir
-<code>/edit KODE 30rb</code> · ganti nominal
-<code>/edit KODE kopi susu</code> · ganti catatan
-<code>/hapus KODE</code> · hapus catatan
+/edit <code>KODE 30rb</code> · ganti nominal
+/edit <code>KODE kopi susu</code> · ganti catatan
+/hapus <code>KODE</code> · hapus catatan
 
 🎯 <b>Rencana</b>
 /budget · batas belanja per kategori, diingatkan kalau hampir habis
 /target · /nabung · /ambil · target tabungan
-<code>/rutin netflix 54rb tgl 15</code> · tagihan, langganan, cicilan
-<code>/bolehbeli sepatu 800rb</code> · cek aman nggak belinya
+/rutin <code>netflix 54rb tgl 15</code> · tagihan, langganan, cicilan
+/bolehbeli <code>sepatu 800rb</code> · cek aman nggak belinya
 
 👨‍👩‍👧 <b>Bareng keluarga</b>
 /grup · pindah grup (pribadi atau keluarga)
 <code>#keluarga</code> di akhir pesan · catat ke grup itu sekali saja
-<code>/patungan makan 300rb andi budi</code> · bagi tagihan
+/patungan <code>makan 300rb andi budi</code> · bagi tagihan
 /hutang · /piutang · /bayar · catat hutang-piutang
-<code>/transfer 500rb dari bca ke gopay</code> · pindah saldo antar kantong
+/transfer <code>500rb dari bca ke gopay</code> · pindah saldo antar kantong
 
 🔥 <b>Biar semangat</b>
 /xp · level, XP, dan runtutan mencatat
 /tantangan · tantangan hemat minggu ini
 
 ⚙️ <b>Pengaturan</b>
-<code>/gajian 25</code> · tanggal mulai periode bulanan
+/gajian <code>25</code> · tanggal mulai periode bulanan
 /pengingat · pengingat harian dan ringkasan Senin
 /bahasa · Indonesia / English
 /dashboard · buka dashboard di web";
@@ -303,36 +303,63 @@ Every entry gets a <b>Code</b> (shown in the bot's reply) to edit or delete it.
 📊 <b>Summaries</b>
 /today · /week · /month · income, spending, top categories
 /balance · balance of each wallet
-/insight · where your money went this period (<code>/insight last</code> for the previous one)
+/insight · where your money went this period; add <code>last</code> for the previous one
 
 ✏️ <b>Change entries</b>
 /undo · undo the last entry
-<code>/edit CODE 30k</code> · change the amount
-<code>/edit CODE iced latte</code> · change the note
-<code>/delete CODE</code> · delete an entry
+/edit <code>CODE 30k</code> · change the amount
+/edit <code>CODE iced latte</code> · change the note
+/delete <code>CODE</code> · delete an entry
 
 🎯 <b>Plans</b>
 /budget · spending limits per category, with a heads-up near the limit
 /goal · /save · /withdraw · savings goals
-<code>/recurring netflix 54k day 15</code> · bills, subscriptions, installments
-<code>/canibuy shoes 800k</code> · check whether you can afford it
+/recurring <code>netflix 54k day 15</code> · bills, subscriptions, installments
+/canibuy <code>shoes 800k</code> · check whether you can afford it
 
 👨‍👩‍👧 <b>With family</b>
 /group · switch group (personal or family)
 <code>#family</code> at the end of a message · record into that group just once
-<code>/split dinner 300k andi budi</code> · split a bill
+/split <code>dinner 300k andi budi</code> · split a bill
 /owe · /lent · /paid · track debts
-<code>/transfer 500k from bca to gopay</code> · move money between wallets
+/transfer <code>500k from bca to gopay</code> · move money between wallets
 
 🔥 <b>Stay motivated</b>
 /xp · level, XP and recording streak
 /challenge · this week's savings challenge
 
 ⚙️ <b>Settings</b>
-<code>/payday 25</code> · the day your monthly period starts
+/payday <code>25</code> · the day your monthly period starts
 /reminder · daily reminder and Monday summary
 /language · English / Indonesia
 /dashboard · open the dashboard on the web";
+
+/// Usage for `/edit` or `/hapus` sent without a code (e.g. tapped in /help).
+pub fn code_command_usage(text: &str, lang: Lang) -> Option<&'static str> {
+    let head = text.split_whitespace().next()?.trim_start_matches('/');
+    let name = head.split('@').next()?.to_lowercase();
+    match (name.as_str(), lang) {
+        ("edit", Lang::Id) => Some(
+            "Format: /edit KODE NOMINAL atau /edit KODE CATATAN\n\
+             Contoh: /edit K7P2X 30rb\n\
+             Kode ada di balasan bot saat mencatat. Untuk yang terakhir, cukup /undo lalu catat ulang.",
+        ),
+        ("edit", Lang::En) => Some(
+            "Format: /edit CODE AMOUNT or /edit CODE NOTE\n\
+             Example: /edit K7P2X 30k\n\
+             The code is in the bot's reply when you record. For the last entry, /undo and record again.",
+        ),
+        ("hapus" | "delete", Lang::Id) => Some(
+            "Format: /hapus KODE\nContoh: /hapus K7P2X\n\
+             Kode ada di balasan bot saat mencatat. Untuk yang terakhir, cukup /undo.",
+        ),
+        ("hapus" | "delete", Lang::En) => Some(
+            "Format: /delete CODE\nExample: /delete K7P2X\n\
+             The code is in the bot's reply when you record. For the last entry, just /undo.",
+        ),
+        _ => None,
+    }
+}
 
 pub fn welcome_new(lang: Lang, name: &str) -> String {
     let tail = Text::WelcomeTail.get(lang);

@@ -325,7 +325,7 @@ async fn non_member_404(pool: PgPool) {
 }
 
 #[sqlx::test(migrations = "./migrations")]
-async fn recent_is_twelve_newest_first(pool: PgPool) {
+async fn recent_is_five_newest_first(pool: PgPool) {
     let app = TestApp::new(pool.clone()).await;
     let (user, cookie) = app.login(1, "Anto").await;
     let gid = user.active_group_id;
@@ -359,7 +359,7 @@ async fn recent_is_twelve_newest_first(pool: PgPool) {
         .iter()
         .map(|t| t["occurred_on"].as_str().unwrap())
         .collect();
-    let expected: Vec<String> = (3..=14).rev().map(|d| format!("2026-03-{d:02}")).collect();
+    let expected: Vec<String> = (10..=14).rev().map(|d| format!("2026-03-{d:02}")).collect();
     assert_eq!(dates, expected);
 }
 

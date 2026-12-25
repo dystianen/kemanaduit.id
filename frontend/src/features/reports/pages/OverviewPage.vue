@@ -224,11 +224,10 @@ const trendDelta = computed(() => {
           {{ t('overview.openBot') }}
         </AppButton>
       </EmptyState>
-      <!-- Fills what is left of the column on lg (the right column is taller), clipped with a fade. -->
       <GlassCard
         v-else
         as="section"
-        class="reveal order-5 flex flex-col md:col-span-6 lg:order-none lg:min-h-[26rem] lg:flex-1"
+        class="reveal order-5 flex flex-col md:col-span-6 lg:order-none"
         :style="{ '--i': 3 }"
         aria-labelledby="recent-title"
       >
@@ -236,19 +235,7 @@ const trendDelta = computed(() => {
         <div v-if="loading" class="flex flex-col gap-2">
           <Skeleton v-for="i in 4" :key="i" rounded="inner" class="h-[70px]" />
         </div>
-        <div
-          v-else
-          :class="[
-            'relative max-h-[25rem] min-h-0 overflow-hidden lg:max-h-none lg:flex-1',
-            (o?.recent.length ?? 0) > 4 &&
-              '[mask-image:linear-gradient(to_bottom,black_80%,transparent)]',
-          ]"
-          data-test="recent-list"
-        >
-          <div class="lg:absolute lg:inset-x-0 lg:top-0">
-            <TxList :items="o?.recent ?? []" compact />
-          </div>
-        </div>
+        <TxList v-else :items="o?.recent ?? []" compact />
         <RouterLink
           v-if="!loading && (o?.recent.length ?? 0) > 0"
           :to="{ name: 'transactions' }"

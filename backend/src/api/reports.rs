@@ -19,7 +19,7 @@ use crate::{
     state::AppState,
 };
 
-const RECENT_LIMIT: i64 = 12;
+const RECENT_LIMIT: i64 = 5;
 
 #[derive(Deserialize)]
 pub struct RangeQuery {

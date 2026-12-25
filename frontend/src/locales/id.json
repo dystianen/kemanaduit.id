@@ -99,7 +99,6 @@
     "emptyDesc": "Coba ketik “kopi 18rb” di bot Telegram.",
     "openBot": "Buka bot Telegram",
     "recent": "Transaksi Terbaru",
-    "seeAll": "Lihat semua",
     "trendTitle": "Pengeluaran 30 hari",
     "trendUp": "Naik {pct}% dibanding 30 hari sebelumnya",
     "trendDown": "Turun {pct}% dibanding 30 hari sebelumnya",
@@ -125,7 +124,8 @@
     "budgetLeft": "sisa {amount}",
     "budgetOver": "lewat {amount}",
     "budgetOf": "dari {amount}",
-    "budgetAria": "{name}: {spent} dari {budget}, {pct}%"
+    "budgetAria": "{name}: {spent} dari {budget}, {pct}%",
+    "seeAllTx": "Lihat semua transaksi"
   },
   "transactions": {
     "intro": "Riwayat semua pemasukan dan pengeluaran.",

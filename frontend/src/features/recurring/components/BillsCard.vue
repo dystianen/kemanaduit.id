@@ -19,6 +19,8 @@ const props = defineProps<{
   range: DateRange
   /** `YYYY-MM-DD`. */
   today: string
+  /** Phones: render nothing while there is no bill this period (fewer empty cards). */
+  hideEmptyOnMobile?: boolean
 }>()
 const { t } = useI18n()
 const toast = useToast()
@@ -68,7 +70,12 @@ async function pay(b: Bill) {
 </script>
 
 <template>
-  <GlassCard as="section" aria-labelledby="bills-title" data-test="bills-card">
+  <GlassCard
+    as="section"
+    aria-labelledby="bills-title"
+    data-test="bills-card"
+    :class="hideEmptyOnMobile && !list.isPending.value && bills.length === 0 && 'max-md:hidden'"
+  >
     <div class="flex items-start justify-between gap-3">
       <div class="min-w-0">
         <h2 id="bills-title" class="text-lg text-fg">{{ t('bills.title') }}</h2>

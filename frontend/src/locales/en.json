@@ -99,7 +99,6 @@
     "emptyDesc": "Try typing “coffee 18k” in the Telegram bot.",
     "openBot": "Open the Telegram bot",
     "recent": "Recent transactions",
-    "seeAll": "See all",
     "trendTitle": "30-day spending",
     "trendUp": "Up {pct}% from the previous 30 days",
     "trendDown": "Down {pct}% from the previous 30 days",
@@ -125,7 +124,8 @@
     "budgetLeft": "{amount} left",
     "budgetOver": "{amount} over",
     "budgetOf": "of {amount}",
-    "budgetAria": "{name}: {spent} of {budget}, {pct}%"
+    "budgetAria": "{name}: {spent} of {budget}, {pct}%",
+    "seeAllTx": "See all transactions"
   },
   "transactions": {
     "intro": "Your full history of income and expenses.",

@@ -192,9 +192,28 @@ const trendDelta = computed(() => {
         </div>
       </GlassCard>
 
+      <!-- lg: bills and budget side by side under the hero. -->
+      <div class="contents lg:grid lg:grid-cols-2 lg:items-start lg:gap-5">
+        <BillsCard
+          :gid="gid"
+          :range="month"
+          :today="today"
+          hide-empty-on-mobile
+          class="reveal order-4 md:col-span-6 lg:order-none"
+          :style="{ '--i': 3 }"
+        />
+        <BudgetCard
+          :gid="gid"
+          :range="month"
+          hide-empty-on-mobile
+          class="reveal order-6 md:col-span-6 lg:order-none"
+          :style="{ '--i': 4 }"
+        />
+      </div>
+
       <EmptyState
         v-if="!loading && o && o.recent.length === 0"
-        class="reveal order-4 md:col-span-6 lg:order-none"
+        class="reveal order-5 md:col-span-6 lg:order-none"
         :style="{ '--i': 3 }"
         :title="t('overview.emptyTitle')"
         :description="t('overview.emptyDesc')"
@@ -205,41 +224,54 @@ const trendDelta = computed(() => {
           {{ t('overview.openBot') }}
         </AppButton>
       </EmptyState>
+      <!-- Fills what is left of the column on lg (the right column is taller), clipped with a fade. -->
       <GlassCard
         v-else
         as="section"
-        class="reveal order-4 md:col-span-6 lg:order-none"
+        class="reveal order-5 flex flex-col md:col-span-6 lg:order-none lg:min-h-[26rem] lg:flex-1"
         :style="{ '--i': 3 }"
         aria-labelledby="recent-title"
       >
-        <div class="mb-4 flex items-center justify-between gap-3">
-          <h2 id="recent-title" class="text-lg text-fg">{{ t('overview.recent') }}</h2>
-          <RouterLink
-            :to="{ name: 'transactions' }"
-            class="-mr-2 inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-fg-muted transition-colors hover:bg-glass-strong hover:text-fg"
-          >
-            {{ t('overview.seeAll') }}
-            <ArrowRight :size="16" :stroke-width="1.75" aria-hidden="true" />
-          </RouterLink>
-        </div>
+        <h2 id="recent-title" class="mb-4 text-lg text-fg">{{ t('overview.recent') }}</h2>
         <div v-if="loading" class="flex flex-col gap-2">
           <Skeleton v-for="i in 4" :key="i" rounded="inner" class="h-[70px]" />
         </div>
-        <TxList v-else :items="o?.recent ?? []" compact />
+        <div
+          v-else
+          :class="[
+            'relative max-h-[25rem] min-h-0 overflow-hidden lg:max-h-none lg:flex-1',
+            (o?.recent.length ?? 0) > 4 &&
+              '[mask-image:linear-gradient(to_bottom,black_80%,transparent)]',
+          ]"
+          data-test="recent-list"
+        >
+          <div class="lg:absolute lg:inset-x-0 lg:top-0">
+            <TxList :items="o?.recent ?? []" compact />
+          </div>
+        </div>
+        <RouterLink
+          v-if="!loading && (o?.recent.length ?? 0) > 0"
+          :to="{ name: 'transactions' }"
+          class="mt-3 inline-flex h-11 items-center justify-center gap-1.5 rounded-full border border-glass-border text-sm font-semibold text-fg transition-colors hover:bg-glass-strong"
+        >
+          {{ t('overview.seeAllTx') }}
+          <ArrowRight :size="16" :stroke-width="1.75" aria-hidden="true" />
+        </RouterLink>
       </GlassCard>
     </div>
 
-    <!-- Right column (lg): trend + wallet balances. -->
+    <!-- Right column (lg): progress, challenge, trend, wallets, afford. On phones the trend and
+         wallets are hidden: the hero already shows the total balance and Summary has the charts. -->
     <div class="contents lg:col-span-4 lg:flex lg:flex-col lg:gap-5">
       <ProgressCard
-        class="reveal order-1 md:col-span-6 lg:order-none"
+        class="reveal order-2 md:col-span-3 lg:order-none"
         :style="{ '--i': 1 }"
         :gid="gid"
         :shared="session.activeGroup ? !session.activeGroup.is_personal : false"
         :user-id="session.me?.id"
       />
       <ChallengeCard
-        class="reveal order-1 md:col-span-6 lg:order-none"
+        class="reveal order-3 md:col-span-3 lg:order-none"
         :style="{ '--i': 1 }"
         :today="today"
         :group-name="
@@ -249,7 +281,7 @@ const trendDelta = computed(() => {
       <!-- Signature highlight: a solid lime card with dark ink text and a dark line chart. -->
       <section
         data-test="trend-card"
-        class="reveal order-3 flex flex-col rounded-card bg-accent p-5 text-on-accent md:col-span-3 md:p-6 lg:order-none"
+        class="reveal order-7 flex flex-col rounded-card bg-accent p-5 text-on-accent max-md:hidden md:col-span-3 md:p-6 lg:order-none"
         :style="{ '--i': 1 }"
         aria-labelledby="trend-title"
       >
@@ -325,7 +357,7 @@ const trendDelta = computed(() => {
 
       <GlassCard
         as="section"
-        class="reveal order-2 md:col-span-3 lg:order-none"
+        class="reveal order-7 max-md:hidden md:col-span-3 lg:order-none"
         :style="{ '--i': 2 }"
         aria-labelledby="wallets-title"
       >
@@ -383,24 +415,9 @@ const trendDelta = computed(() => {
         </ul>
       </GlassCard>
 
-      <BillsCard
-        :gid="gid"
-        :range="month"
-        :today="today"
-        class="reveal order-2 md:col-span-6 lg:order-none"
-        :style="{ '--i': 3 }"
-      />
-
-      <BudgetCard
-        :gid="gid"
-        :range="month"
-        class="reveal order-5 md:col-span-6 lg:order-none"
-        :style="{ '--i': 4 }"
-      />
-
       <AffordCard
         :gid="gid"
-        class="reveal order-6 md:col-span-6 lg:order-none"
+        class="reveal order-8 md:col-span-6 lg:order-none"
         :style="{ '--i': 5 }"
       />
     </div>

@@ -9,7 +9,12 @@ import GlassCard from '@/shared/ui/GlassCard.vue'
 import Skeleton from '@/shared/ui/Skeleton.vue'
 import { useBudgets } from '../api'
 
-const props = defineProps<{ gid: number | undefined; range: DateRange }>()
+const props = defineProps<{
+  gid: number | undefined
+  range: DateRange
+  /** Phones: render nothing while no budget is set (fewer empty cards). */
+  hideEmptyOnMobile?: boolean
+}>()
 const { t } = useI18n()
 
 const budgets = useBudgets(
@@ -27,7 +32,12 @@ const rows = computed(() =>
 </script>
 
 <template>
-  <GlassCard as="section" aria-labelledby="budgets-title" data-test="budget-card">
+  <GlassCard
+    as="section"
+    aria-labelledby="budgets-title"
+    data-test="budget-card"
+    :class="hideEmptyOnMobile && !budgets.isPending.value && rows.length === 0 && 'max-md:hidden'"
+  >
     <div class="flex items-start justify-between gap-3">
       <div class="min-w-0">
         <h2 id="budgets-title" class="text-lg text-fg">{{ t('overview.budgetsTitle') }}</h2>

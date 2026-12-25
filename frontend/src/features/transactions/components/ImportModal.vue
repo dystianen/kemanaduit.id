@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useQueryClient } from '@tanstack/vue-query'
-import { FileUp, TriangleAlert } from 'lucide-vue-next'
-import { computed, ref, useId, watch } from 'vue'
+import { FileUp, LoaderCircle, TriangleAlert } from 'lucide-vue-next'
+import { computed, onBeforeUnmount, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { api, ApiError } from '@/shared/api/client'
 import type { Category, ImportRow, TxKind, Wallet } from '@/shared/api/types'
@@ -34,6 +34,26 @@ const inputId = useId()
 type Step = 'pick' | 'map' | 'preview'
 const step = ref<Step>('pick')
 const busy = ref(false)
+/** Seconds since the file went to the AI reader (it can take up to a minute). */
+const elapsed = ref(0)
+let timer: ReturnType<typeof setInterval> | undefined
+function stopTimer() {
+  if (timer) clearInterval(timer)
+  timer = undefined
+}
+watch(busy, (b) => {
+  stopTimer()
+  elapsed.value = 0
+  if (b) timer = setInterval(() => elapsed.value++, 1000)
+})
+onBeforeUnmount(stopTimer)
+const readingStage = computed(() =>
+  elapsed.value < 4
+    ? t('import.stage.upload')
+    : elapsed.value < 25
+      ? t('import.stage.read')
+      : t('import.stage.long'),
+)
 const error = ref<string | null>(null)
 const fileName = ref('')
 
@@ -224,15 +244,39 @@ async function commit() {
     @close="emit('close')"
   >
     <div v-if="step === 'pick'" class="flex flex-col gap-4">
+      <div
+        v-if="busy"
+        class="flex flex-col items-center gap-3 rounded-card border border-glass-border bg-glass px-5 py-8 text-center"
+        role="status"
+        aria-live="polite"
+        data-test="import-reading"
+      >
+        <LoaderCircle
+          :size="32"
+          :stroke-width="2"
+          class="animate-spin text-accent"
+          aria-hidden="true"
+        />
+        <div>
+          <p class="font-semibold text-fg">{{ readingStage }}</p>
+          <p class="mt-1 text-sm text-fg-muted tabular-nums">
+            {{ t('import.elapsed', { s: elapsed }) }} · {{ t('import.keepOpen') }}
+          </p>
+        </div>
+        <div
+          class="h-1.5 w-full max-w-xs overflow-hidden rounded-full bg-glass-strong"
+          aria-hidden="true"
+        >
+          <div class="indeterminate h-full w-1/3 rounded-full bg-accent" />
+        </div>
+      </div>
       <label
+        v-else
         :for="inputId"
         class="flex cursor-pointer flex-col items-center gap-2 rounded-card border border-dashed border-fg/20 bg-glass px-5 py-8 text-center transition-colors hover:bg-glass-strong"
-        :class="busy && 'pointer-events-none opacity-60'"
       >
         <FileUp :size="28" :stroke-width="1.5" class="text-fg-muted" aria-hidden="true" />
-        <span class="font-semibold text-fg">{{
-          busy ? t('import.reading') : t('import.pick')
-        }}</span>
+        <span class="font-semibold text-fg">{{ t('import.pick') }}</span>
         <span class="text-sm text-fg-muted">{{
           scanEnabled ? t('import.pickHint') : t('import.pickHintCsv')
         }}</span>

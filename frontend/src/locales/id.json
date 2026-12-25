@@ -826,7 +826,6 @@
     "title": "Impor mutasi bank",
     "desc": "Masukkan riwayat dari internet banking atau e-wallet sekaligus.",
     "pick": "Pilih file mutasi",
-    "reading": "Membaca mutasi… (bisa sampai 1 menit)",
     "pickHint": "CSV, PDF e-statement, atau screenshot riwayat",
     "pickHintCsv": "File CSV dari internet banking",
     "tipCsv": "CSV: unduh mutasi dari KlikBCA, Livin', BRImo, BNI, dll. Kolom dibaca otomatis.",
@@ -852,7 +851,14 @@
     "summary": "{n} dipilih: | {n} dipilih:",
     "maybeDupe": "mungkin duplikat",
     "commit": "Impor {n} transaksi | Impor {n} transaksi",
-    "done": "{n} transaksi diimpor | {n} transaksi diimpor"
+    "done": "{n} transaksi diimpor | {n} transaksi diimpor",
+    "stage": {
+      "upload": "Mengunggah file…",
+      "read": "AI sedang membaca transaksinya…",
+      "long": "Hampir selesai, mutasi yang panjang butuh waktu lebih lama…"
+    },
+    "elapsed": "{s} detik",
+    "keepOpen": "jangan tutup jendela ini"
   },
   "insights": {
     "title": "Insight",

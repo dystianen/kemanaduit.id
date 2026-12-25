@@ -105,6 +105,28 @@ describe('ImportModal', () => {
     expect(w?.emitted('close')).toBeTruthy()
   })
 
+  it('shows a clear loading state while the AI reads a PDF', async () => {
+    let finish: (r: Response) => void = () => {}
+    fetchMock.mockImplementation(() => new Promise<Response>((resolve) => (finish = resolve)))
+    await mountModal()
+    const input = document.body.querySelector<HTMLInputElement>('[data-test="import-file"]')!
+    const file = new File(['%PDF'], 'mutasi.pdf', { type: 'application/pdf' })
+    Object.defineProperty(input, 'files', { value: [file], configurable: true })
+    input.dispatchEvent(new Event('change'))
+    await new Promise((r) => setTimeout(r, 20))
+    await flushPromises()
+    const box = document.body.querySelector('[data-test="import-reading"]')
+    expect(box?.getAttribute('role')).toBe('status')
+    expect(box?.textContent).toContain('Mengunggah file…')
+    expect(box?.textContent).toContain('jangan tutup jendela ini')
+    finish(json({ rows: preview }))
+    await flushPromises()
+    await new Promise((r) => setTimeout(r, 0))
+    await flushPromises()
+    expect(document.body.querySelector('[data-test="import-reading"]')).toBeNull()
+    expect(document.body.querySelectorAll('[data-test="import-row"]')).toHaveLength(2)
+  })
+
   it('asks for columns when they cannot be detected', async () => {
     await mountModal()
     await upload('x.csv', 'a,b,c\n24/12/2026,kopi,-20000\n')

@@ -826,7 +826,6 @@
     "title": "Import bank statement",
     "desc": "Bring in your internet banking or e-wallet history in one go.",
     "pick": "Choose a statement file",
-    "reading": "Reading the statement… (up to a minute)",
     "pickHint": "CSV, PDF e-statement or a screenshot of the history",
     "pickHintCsv": "A CSV file from internet banking",
     "tipCsv": "CSV: download the history from your internet banking. Columns are detected automatically.",
@@ -852,7 +851,14 @@
     "summary": "{n} selected: | {n} selected:",
     "maybeDupe": "possible duplicate",
     "commit": "Import {n} transaction | Import {n} transactions",
-    "done": "{n} transaction imported | {n} transactions imported"
+    "done": "{n} transaction imported | {n} transactions imported",
+    "stage": {
+      "upload": "Uploading the file…",
+      "read": "AI is reading the transactions…",
+      "long": "Almost there, long statements take a bit longer…"
+    },
+    "elapsed": "{s}s",
+    "keepOpen": "keep this window open"
   },
   "insights": {
     "title": "Insights",

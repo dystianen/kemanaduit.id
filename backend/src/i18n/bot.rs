@@ -243,81 +243,96 @@ Try a closer, brighter photo with the TOTAL visible. Or type it: groceries 48k",
     }
 }
 
-const HELP_ID: &str = "✦ kemanaduit.id, asisten pencatat keuanganmu\n\
-\n\
-Cara mencatat\n\
-Kirim nama dan nominalnya, contohnya:\n\
-• kopi 18rb\n\
-• makan siang 25 ribu pakai gopay\n\
-• kopi 18rb, parkir 5rb (sekaligus)\n\
-• +5jt gaji (pemasukan)\n\
-• 📷 foto struk (tambahkan caption \"pakai gopay\" untuk pilih kantong)\n\
-\n\
-Lihat ringkasan\n\
-/hari, /minggu, /bulan: ringkasan keuangan\n\
-/saldo: saldo tiap kantong\n\
-\n\
-Ubah catatan\n\
-/undo: batalkan transaksi terakhir\n\
-/hapus KODE: hapus transaksi\n\
-/edit KODE 30rb: ubah nominal\n\
-/edit KODE kopi susu: ubah catatan\n\
-\n\
-Lainnya\n\
-/grup: pindah grup (pribadi atau keluarga)\n\
-#keluarga di akhir pesan: catat ke grup itu saja\n\
-/gajian 25: atur tanggal mulai periode bulanan\n\
-/budget: lihat atau atur budget per kategori\n\
-/target, /nabung: target tabungan\n\
-/hutang, /piutang, /bayar: catat hutang-piutang\n\
-/patungan makan 300rb andi budi: split bill (atau: makan 300rb dibagi 3)\n\
-/transfer 500rb dari bca ke gopay: pindah saldo antar kantong\n\
-/bolehbeli sepatu 800rb: cek aman nggak belinya\n\
-/rutin netflix 54rb tgl 15: tagihan & langganan rutin\n\
-/insight: insight pengeluaran periode ini (/insight lalu untuk periode lalu)\n\
-/xp: level, XP, dan runtutan mencatatmu\n\
-/tantangan: tantangan hemat minggu ini\n\
-/pengingat: atur pengingat harian & ringkasan mingguan\n\
-/bahasa: ganti bahasa (Indonesia / English)\n\
-/dashboard: buka dashboard";
+// Sent with parse_mode HTML: keep `<`, `>` and `&` out of the plain text.
+const HELP_ID: &str = "✦ <b>kemanaduit.id</b> · asisten pencatat keuanganmu
 
-const HELP_EN: &str = "✦ kemanaduit.id, your money-tracking assistant\n\
-\n\
-How to record\n\
-Send a name and an amount, for example:\n\
-• coffee 18k\n\
-• lunch 25k with gopay\n\
-• coffee 18k, parking 5k (several at once)\n\
-• +5m salary (income)\n\
-• 📷 a photo of a receipt (add the caption \"with gopay\" to pick a wallet)\n\
-\n\
-Summaries\n\
-/today, /week, /month: money summary\n\
-/balance: balance of each wallet\n\
-\n\
-Change entries\n\
-/undo: undo the last transaction\n\
-/delete CODE: delete a transaction\n\
-/edit CODE 30k: change the amount\n\
-/edit CODE iced latte: change the note\n\
-\n\
-More\n\
-/group: switch group (personal or family)\n\
-#family at the end of a message: record into that group only\n\
-/payday 25: set the day your monthly period starts\n\
-/budget: view or set category budgets\n\
-/goal, /save: savings goals\n\
-/owe, /lent, /paid: track debts\n\
-/split dinner 300k andi budi: split a bill (or: dinner 300k split 3)\n\
-/transfer 500k from bca to gopay: move money between wallets\n\
-/canibuy shoes 800k: check if you can afford it\n\
-/recurring netflix 54k day 15: bills & subscriptions\n\
-/insight: spending insights for this period (/insight last for the previous one)\n\
-/xp: your level, XP and recording streak\n\
-/challenge: this week's savings challenge\n\
-/reminder: daily reminder & weekly summary\n\
-/language: change language (English / Indonesia)\n\
-/dashboard: open the dashboard";
+📝 <b>Mencatat</b>
+Cukup chat nama dan nominal:
+• <code>kopi 18rb</code>
+• <code>makan siang 25rb pakai gopay</code> · pilih kantong
+• <code>kopi 18rb, parkir 5rb</code> · beberapa sekaligus
+• <code>+5jt gaji</code> · tanda + berarti pemasukan
+• 📷 foto struk atau bukti transfer · dibaca otomatis
+Tiap catatan dapat <b>Kode</b> (ada di balasan bot) untuk diubah atau dihapus.
+
+📊 <b>Ringkasan</b>
+/hari · /minggu · /bulan · pemasukan, pengeluaran, kategori terbesar
+/saldo · saldo tiap kantong
+/insight · ke mana uangmu periode ini (<code>/insight lalu</code> untuk periode lalu)
+
+✏️ <b>Ubah catatan</b>
+/undo · batalkan catatan terakhir
+<code>/edit KODE 30rb</code> · ganti nominal
+<code>/edit KODE kopi susu</code> · ganti catatan
+<code>/hapus KODE</code> · hapus catatan
+
+🎯 <b>Rencana</b>
+/budget · batas belanja per kategori, diingatkan kalau hampir habis
+/target · /nabung · /ambil · target tabungan
+<code>/rutin netflix 54rb tgl 15</code> · tagihan, langganan, cicilan
+<code>/bolehbeli sepatu 800rb</code> · cek aman nggak belinya
+
+👨‍👩‍👧 <b>Bareng keluarga</b>
+/grup · pindah grup (pribadi atau keluarga)
+<code>#keluarga</code> di akhir pesan · catat ke grup itu sekali saja
+<code>/patungan makan 300rb andi budi</code> · bagi tagihan
+/hutang · /piutang · /bayar · catat hutang-piutang
+<code>/transfer 500rb dari bca ke gopay</code> · pindah saldo antar kantong
+
+🔥 <b>Biar semangat</b>
+/xp · level, XP, dan runtutan mencatat
+/tantangan · tantangan hemat minggu ini
+
+⚙️ <b>Pengaturan</b>
+<code>/gajian 25</code> · tanggal mulai periode bulanan
+/pengingat · pengingat harian dan ringkasan Senin
+/bahasa · Indonesia / English
+/dashboard · buka dashboard di web";
+
+const HELP_EN: &str = "✦ <b>kemanaduit.id</b> · your money-tracking assistant
+
+📝 <b>Recording</b>
+Just send a name and an amount:
+• <code>coffee 18k</code>
+• <code>lunch 25k with gopay</code> · pick a wallet
+• <code>coffee 18k, parking 5k</code> · several at once
+• <code>+5m salary</code> · a + means income
+• 📷 a photo of a receipt or transfer proof · read automatically
+Every entry gets a <b>Code</b> (shown in the bot's reply) to edit or delete it.
+
+📊 <b>Summaries</b>
+/today · /week · /month · income, spending, top categories
+/balance · balance of each wallet
+/insight · where your money went this period (<code>/insight last</code> for the previous one)
+
+✏️ <b>Change entries</b>
+/undo · undo the last entry
+<code>/edit CODE 30k</code> · change the amount
+<code>/edit CODE iced latte</code> · change the note
+<code>/delete CODE</code> · delete an entry
+
+🎯 <b>Plans</b>
+/budget · spending limits per category, with a heads-up near the limit
+/goal · /save · /withdraw · savings goals
+<code>/recurring netflix 54k day 15</code> · bills, subscriptions, installments
+<code>/canibuy shoes 800k</code> · check whether you can afford it
+
+👨‍👩‍👧 <b>With family</b>
+/group · switch group (personal or family)
+<code>#family</code> at the end of a message · record into that group just once
+<code>/split dinner 300k andi budi</code> · split a bill
+/owe · /lent · /paid · track debts
+<code>/transfer 500k from bca to gopay</code> · move money between wallets
+
+🔥 <b>Stay motivated</b>
+/xp · level, XP and recording streak
+/challenge · this week's savings challenge
+
+⚙️ <b>Settings</b>
+<code>/payday 25</code> · the day your monthly period starts
+/reminder · daily reminder and Monday summary
+/language · English / Indonesia
+/dashboard · open the dashboard on the web";
 
 pub fn welcome_new(lang: Lang, name: &str) -> String {
     let tail = Text::WelcomeTail.get(lang);
@@ -706,6 +721,32 @@ mod tests {
             got,
             ["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd", "23rd", "31st"]
         );
+    }
+
+    /// Help goes out as Telegram HTML: only <b>/<code> tags, balanced, and no
+    /// bare `&`, `<` or `>` (Telegram rejects the whole message otherwise).
+    #[test]
+    fn help_is_valid_telegram_html() {
+        for lang in [Lang::Id, Lang::En] {
+            let help = Text::Help.get(lang);
+            let mut rest = help;
+            let mut open: Vec<&str> = Vec::new();
+            while let Some(i) = rest.find('<') {
+                let end = rest[i..].find('>').expect("unclosed tag") + i;
+                let tag = &rest[i + 1..end];
+                match tag.strip_prefix('/') {
+                    Some(name) => assert_eq!(open.pop(), Some(name), "{tag}"),
+                    None => {
+                        assert!(["b", "code"].contains(&tag), "{tag}");
+                        open.push(tag);
+                    }
+                }
+                assert!(!rest[..i].contains('>'), "bare > in {lang:?}");
+                rest = &rest[end + 1..];
+            }
+            assert!(open.is_empty() && !rest.contains('>'));
+            assert!(!help.contains('&'), "bare & in {lang:?}");
+        }
     }
 
     #[test]

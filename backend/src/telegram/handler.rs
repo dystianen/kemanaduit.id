@@ -201,7 +201,7 @@ async fn handle_message(
             Some(Command::Help) | None => {
                 state
                     .bot
-                    .send_message(chat_id, Text::Help.get(user.language), None)
+                    .send_html(chat_id, Text::Help.get(user.language))
                     .await?;
             }
             Some(Command::Saldo) => queries::saldo(state, &user, chat_id).await?,

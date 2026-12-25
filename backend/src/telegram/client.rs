@@ -23,6 +23,11 @@ pub trait BotApi: Send + Sync {
         text: &str,
         kb: Option<Keyboard>,
     ) -> anyhow::Result<i64>;
+    /// Like [`send_message`](Self::send_message), with Telegram HTML markup
+    /// (`<b>`, `<code>`…). Only for fixed texts: user input is not escaped.
+    async fn send_html(&self, chat_id: i64, html: &str) -> anyhow::Result<i64> {
+        self.send_message(chat_id, html, None).await
+    }
     async fn edit_message(
         &self,
         chat_id: i64,
@@ -160,6 +165,19 @@ impl BotApi for HttpBotApi {
         if let Some(kb) = &kb {
             body["reply_markup"] = reply_markup(kb);
         }
+        let sent: Value = self.call("sendMessage", body, SHORT).await?;
+        sent.get("message_id")
+            .and_then(Value::as_i64)
+            .ok_or_else(|| anyhow!("sendMessage result has no message_id"))
+    }
+
+    async fn send_html(&self, chat_id: i64, html: &str) -> anyhow::Result<i64> {
+        let body = json!({
+            "chat_id": chat_id,
+            "text": html,
+            "parse_mode": "HTML",
+            "link_preview_options": {"is_disabled": true},
+        });
         let sent: Value = self.call("sendMessage", body, SHORT).await?;
         sent.get("message_id")
             .and_then(Value::as_i64)

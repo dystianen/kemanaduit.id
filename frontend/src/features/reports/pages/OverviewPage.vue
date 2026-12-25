@@ -100,7 +100,7 @@ const trendDelta = computed(() => {
   <div v-else class="grid grid-cols-1 gap-5 md:grid-cols-6 lg:grid-cols-12">
     <!-- Mobile install nudge (only while the browser offers install); sits above the hero. -->
     <InstallHint />
-    <!-- Left column (lg): hero + recent. Below lg the wrappers dissolve so cards can be reordered. -->
+    <!-- Left column (lg): hero, bills + budget, recent, afford. Below lg the wrappers dissolve so cards can be reordered. -->
     <div class="contents lg:col-span-8 lg:flex lg:flex-col lg:gap-5">
       <GlassCard
         as="section"
@@ -199,14 +199,14 @@ const trendDelta = computed(() => {
           :range="month"
           :today="today"
           hide-empty-on-mobile
-          class="reveal order-4 md:col-span-6 lg:order-none"
+          class="reveal order-4 md:col-span-6 lg:order-none lg:col-span-1"
           :style="{ '--i': 3 }"
         />
         <BudgetCard
           :gid="gid"
           :range="month"
           hide-empty-on-mobile
-          class="reveal order-6 md:col-span-6 lg:order-none"
+          class="reveal order-6 md:col-span-6 lg:order-none lg:col-span-1"
           :style="{ '--i': 4 }"
         />
       </div>
@@ -245,9 +245,15 @@ const trendDelta = computed(() => {
           <ArrowRight :size="16" :stroke-width="1.75" aria-hidden="true" />
         </RouterLink>
       </GlassCard>
+
+      <AffordCard
+        :gid="gid"
+        class="reveal order-8 md:col-span-6 lg:order-none"
+        :style="{ '--i': 5 }"
+      />
     </div>
 
-    <!-- Right column (lg): progress, challenge, trend, wallets, afford. On phones the trend and
+    <!-- Right column (lg): progress, challenge, trend, wallets. On phones the trend and
          wallets are hidden: the hero already shows the total balance and Summary has the charts. -->
     <div class="contents lg:col-span-4 lg:flex lg:flex-col lg:gap-5">
       <ProgressCard
@@ -403,12 +409,6 @@ const trendDelta = computed(() => {
           </li>
         </ul>
       </GlassCard>
-
-      <AffordCard
-        :gid="gid"
-        class="reveal order-8 md:col-span-6 lg:order-none"
-        :style="{ '--i': 5 }"
-      />
     </div>
   </div>
 </template>

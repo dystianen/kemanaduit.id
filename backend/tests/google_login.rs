@@ -55,19 +55,19 @@ async fn google_sign_up_then_sign_in_is_the_same_account(pool: PgPool) {
     let app = TestApp::new(pool).await;
     let (status, cookie, me) = google_login(&app, "g-1|ana@mail.com|Ana Putri").await;
     assert_eq!(status, StatusCode::OK, "{me}");
-    assert_eq!(me["display_name"], "Ana Putri");
-    assert_eq!(me["google_email"], "ana@mail.com");
+    assert_eq!(me["display_name"], "A*** Pu***", "names are stored masked");
+    assert_eq!(me["google_email"], "a***@mail.com", "so are emails");
     assert_eq!(me["telegram_linked"], false);
     assert_eq!(me["groups"].as_array().unwrap().len(), 1, "personal group");
 
     let (_, _, again) = google_login(&app, "g-1|ana.new@mail.com|Ana").await;
     assert_eq!(again["id"], me["id"]);
     assert_eq!(
-        again["google_email"], "ana.new@mail.com",
+        again["google_email"], "an***@mail.com",
         "email follows the account"
     );
     assert_eq!(
-        again["display_name"], "Ana Putri",
+        again["display_name"], "A*** Pu***",
         "name is not overwritten"
     );
 
@@ -89,7 +89,7 @@ async fn google_account_connects_telegram_through_the_bot(pool: PgPool) {
     app.send_update(tg_text(1, 5001, &start)).await;
     let sent = app.bot.take();
     assert!(
-        sent[0].text.contains("Telegram terhubung ke akun Budi"),
+        sent[0].text.contains("Telegram terhubung ke akun Bu***"),
         "{}",
         sent[0].text
     );
@@ -188,7 +188,7 @@ async fn telegram_account_connects_google_from_settings(pool: PgPool) {
         )
         .await;
     assert_eq!(status, StatusCode::OK, "{me}");
-    assert_eq!(me["google_email"], "eka@mail.com");
+    assert_eq!(me["google_email"], "e***@mail.com");
 
     let (_, _, via_google) = google_login(&app, "g-5|eka@mail.com|Eka").await;
     assert_eq!(via_google["id"], user.id);

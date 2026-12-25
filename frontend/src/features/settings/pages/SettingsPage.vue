@@ -242,9 +242,10 @@ async function logout() {
         <AppInput
           v-model="name"
           :label="t('settings.displayName')"
+          :hint="t('settings.nameHint')"
           data-test="settings-name"
           maxlength="64"
-          autocomplete="name"
+          autocomplete="nickname"
           :error="nameError"
         />
 

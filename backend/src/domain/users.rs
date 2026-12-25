@@ -1,6 +1,7 @@
 use chrono_tz::Tz;
 use sqlx::{FromRow, PgConnection, PgPool};
 
+use super::name_privacy::{mask_email, mask_name};
 use super::seed;
 use crate::google::GoogleIdentity;
 use crate::{
@@ -38,6 +39,22 @@ pub struct TelegramIdentity {
     /// Telegram `language_code` (or the browser language on web sign-in).
     /// Only used when the account is created; see [`Lang::from_tag`].
     pub language_code: Option<String>,
+}
+
+impl TelegramIdentity {
+    /// What may be stored: the name masked (see [`name_privacy`]) and no
+    /// username. The id stays; the bot needs it to reach the user.
+    ///
+    /// [`name_privacy`]: super::name_privacy
+    pub fn private(&self) -> TelegramIdentity {
+        TelegramIdentity {
+            id: self.id,
+            first_name: super::name_privacy::mask_name(&display_name_of(self)),
+            last_name: None,
+            username: None,
+            language_code: self.language_code.clone(),
+        }
+    }
 }
 
 #[derive(Debug, Default, Clone)]
@@ -264,7 +281,7 @@ pub async fn upsert_from_google(
     if let Some(id) = id_by_google(&mut tx, crypto, &google.sub).await? {
         sqlx::query("UPDATE users SET google_email_enc = $2 WHERE id = $1")
             .bind(id)
-            .bind(crypto.encrypt(&google.email))
+            .bind(crypto.encrypt(&mask_email(&google.email)))
             .execute(&mut *tx)
             .await?;
         let user = fetch_by_id(&mut tx, crypto, id).await?;
@@ -275,7 +292,7 @@ pub async fn upsert_from_google(
         .name
         .clone()
         .unwrap_or_else(|| google.email.split('@').next().unwrap_or("").to_string());
-    let name: String = name.trim().chars().take(64).collect();
+    let name: String = mask_name(name.trim()).chars().take(64).collect();
     let name = if name.is_empty() {
         "Kemanaduit".to_string()
     } else {
@@ -287,7 +304,7 @@ pub async fn upsert_from_google(
     )
     .bind(crypto.encrypt(&name))
     .bind(google_idx(crypto, &google.sub))
-    .bind(crypto.encrypt(&google.email))
+    .bind(crypto.encrypt(&mask_email(&google.email)))
     .bind(Lang::from_tag(language).as_str())
     .fetch_optional(&mut *tx)
     .await?;
@@ -441,7 +458,7 @@ pub async fn link_google(
     sqlx::query("UPDATE users SET google_sub_idx = $2, google_email_enc = $3 WHERE id = $1")
         .bind(user_id)
         .bind(google_idx(crypto, &google.sub))
-        .bind(crypto.encrypt(&google.email))
+        .bind(crypto.encrypt(&mask_email(&google.email)))
         .execute(&mut *tx)
         .await?;
     let user = fetch_by_id(&mut tx, crypto, user_id).await?;
@@ -542,6 +559,7 @@ pub async fn update_profile(
     }
     let row: UserRow = sqlx::query_as(&format!(
         "UPDATE users SET display_name_enc = COALESCE($2, display_name_enc), \
+         display_name_custom = display_name_custom OR $2 IS NOT NULL, \
          timezone = COALESCE($3, timezone), \
          period_start_day = COALESCE($4, period_start_day), \
          language = COALESCE($5, language), \

@@ -544,7 +544,8 @@
       "waiting": "Tekan Start di Telegram, lalu kembali ke tab ini.",
       "linked": "Telegram terhubung. Sekarang bisa catat lewat chat.",
       "failed": "Gagal membuat link Telegram. Coba lagi."
-    }
+    },
+    "nameHint": "Nama dari Telegram/Google disimpan tersamar, jadi tidak ada yang bisa membaca nama lengkapmu, termasuk pemilik server. Nama yang kamu ketik di sini terlihat oleh anggota grup, jadi pakai nama panggilan saja."
   },
   "pwa": {
     "updateAvailable": "Versi baru Kemanaduit tersedia",

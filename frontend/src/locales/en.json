@@ -544,7 +544,8 @@
       "waiting": "Press Start in Telegram, then come back to this tab.",
       "linked": "Telegram connected. You can record by chat now.",
       "failed": "Couldn't make the Telegram link. Try again."
-    }
+    },
+    "nameHint": "Names from Telegram/Google are stored masked, so nobody can read your full name, the server owner included. A name you type here is shown to your group members, so a nickname is best."
   },
   "pwa": {
     "updateAvailable": "A new version of Kemanaduit is available",

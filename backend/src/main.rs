@@ -5,7 +5,7 @@ use cash_tracker::{
     build_app,
     config::{Config, TelegramMode},
     crypto::Crypto,
-    domain::{identity_migration, key_check, maintenance},
+    domain::{identity_migration, key_check, maintenance, name_privacy},
     state::AppState,
     telegram::{
         client::{BotApi, HttpBotApi, NoopBotApi},
@@ -57,6 +57,17 @@ async fn main() -> anyhow::Result<()> {
         }
     } else {
         tracing::info!("identity migration: already encrypted, nothing to do");
+    }
+    let masked = name_privacy::run(&pool, &crypto)
+        .await
+        .map_err(|e| anyhow::anyhow!("masking account names: {e:?}"))?;
+    if masked > 0 {
+        // Old row versions still hold the full (encrypted) names; rewrite the table.
+        sqlx::query("VACUUM FULL users")
+            .execute(&pool)
+            .await
+            .context("vacuum users after masking names")?;
+        tracing::info!(users = masked, "masked account names and Google emails");
     }
 
     tokio::spawn(housekeeping(pool.clone()));

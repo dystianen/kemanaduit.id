@@ -6,7 +6,7 @@ use cash_tracker::{
     domain::{identity_migration, sessions, users},
 };
 use common::TestApp;
-use serde_json::json;
+use serde_json::{json, Value};
 use sqlx::{PgPool, Row};
 
 const TG_ID: i64 = 987_654_321;
@@ -231,26 +231,30 @@ async fn identity_is_not_stored_in_plaintext(pool: PgPool) {
             assert!(!contains(&bytes, needle), "{name} leaks plaintext");
         }
     }
-    let enc: (Vec<u8>, Vec<u8>, Vec<u8>) = sqlx::query_as(
+    let enc: (Vec<u8>, Option<Vec<u8>>, Vec<u8>) = sqlx::query_as(
         "SELECT display_name_enc, telegram_username_enc, telegram_id_enc FROM users WHERE id = $1",
     )
     .bind(user.id)
     .fetch_one(&pool)
     .await
     .unwrap();
-    assert_eq!(crypto.decrypt(&enc.0).unwrap(), NAME);
-    assert_eq!(crypto.decrypt(&enc.1).unwrap(), USERNAME);
+    // Even with the keys the full name can't be read back: only the masked
+    // form is stored, and the Telegram username not at all.
+    let masked = cash_tracker::domain::name_privacy::mask_name(NAME);
+    assert_eq!(crypto.decrypt(&enc.0).unwrap(), masked);
+    assert!(!masked.contains("Rahasia") && !masked.contains("Kusuma"));
+    assert_eq!(enc.1, None);
     assert_eq!(crypto.decrypt(&enc.2).unwrap(), TG_ID.to_string());
 
-    // The API still shows the real name.
+    // The API shows the masked name.
     let token = sessions::create(&pool, user.id).await.unwrap();
     let cookie = format!("ct_session={token}");
     let (st, me) = app
         .request(Method::GET, "/api/me", None, Some(&cookie))
         .await;
     assert_eq!(st, StatusCode::OK, "{me}");
-    assert_eq!(me["display_name"], NAME);
-    assert_eq!(me["telegram_username"], USERNAME);
+    assert_eq!(me["display_name"], masked);
+    assert_eq!(me["telegram_username"], Value::Null);
 
     // Shared group: invite label stored encrypted, members list shows names.
     let (st, g) = app
@@ -285,7 +289,7 @@ async fn identity_is_not_stored_in_plaintext(pool: PgPool) {
         .request(Method::GET, &format!("/api/invites/{token}"), None, None)
         .await;
     assert_eq!(st, StatusCode::OK, "{pv}");
-    assert_eq!(pv["inviter_name"], NAME);
+    assert_eq!(pv["inviter_name"], masked);
 
     let (_, cookie_b) = app.login(555_001, "Budi").await;
     let (st, _) = app
@@ -312,7 +316,7 @@ async fn identity_is_not_stored_in_plaintext(pool: PgPool) {
         .iter()
         .map(|m| m["display_name"].as_str().unwrap())
         .collect();
-    assert_eq!(names, [NAME, "Budi"]);
+    assert_eq!(names, [masked.as_str(), "Budi"]);
 }
 
 #[sqlx::test(migrations = "./migrations")]
@@ -408,4 +412,53 @@ async fn identity_migration_vacuums_only_when_it_dropped_columns(pool: PgPool) {
     assert!(first.ran && first.vacuumed);
     let second = identity_migration::run(&pool, &crypto).await.unwrap();
     assert!(!second.ran && !second.vacuumed);
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn startup_pass_masks_old_names_but_keeps_chosen_ones(pool: PgPool) {
+    let app = TestApp::new(pool.clone()).await;
+    let crypto = Crypto::for_tests();
+    let (old, _) = app.login(910_001, "Rahasia Kusuma").await;
+    let (_, cookie) = app.login(910_002, "Budi Santoso").await;
+    let (st, _) = app
+        .request(
+            Method::PATCH,
+            "/api/me",
+            Some(json!({"display_name": "Papa"})),
+            Some(&cookie),
+        )
+        .await;
+    assert_eq!(st, StatusCode::OK);
+
+    let changed = cash_tracker::domain::name_privacy::run(&pool, &crypto)
+        .await
+        .unwrap();
+    assert_eq!(changed, 1);
+    let name = |id: i64| {
+        let pool = pool.clone();
+        async move {
+            users::get(&pool, &Crypto::for_tests(), id)
+                .await
+                .unwrap()
+                .display_name
+        }
+    };
+    assert_eq!(name(old.id).await, "Ra*** Ku***");
+    let papa: Vec<String> = sqlx::query_scalar("SELECT id::text FROM users WHERE id <> $1")
+        .bind(old.id)
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        name(papa[0].parse().unwrap()).await,
+        "Papa",
+        "a typed name is kept"
+    );
+    assert_eq!(
+        cash_tracker::domain::name_privacy::run(&pool, &crypto)
+            .await
+            .unwrap(),
+        0,
+        "idempotent"
+    );
 }

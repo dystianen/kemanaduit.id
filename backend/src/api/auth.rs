@@ -104,7 +104,8 @@ pub async fn telegram(
         username: fields.get("username").cloned(),
         language_code: language,
     };
-    let (user, _) = users::upsert_from_telegram(&state.pool, &state.crypto, &identity).await?;
+    let (user, _) =
+        users::upsert_from_telegram(&state.pool, &state.crypto, &identity.private()).await?;
     login_response(&state, &user).await
 }
 
@@ -182,7 +183,8 @@ pub async fn dev_login(
         username: None,
         language_code: body.language,
     };
-    let (user, _) = users::upsert_from_telegram(&state.pool, &state.crypto, &identity).await?;
+    let (user, _) =
+        users::upsert_from_telegram(&state.pool, &state.crypto, &identity.private()).await?;
     login_response(&state, &user).await
 }
 

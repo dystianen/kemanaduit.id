@@ -98,6 +98,8 @@ curl -k https://localhost:8443/healthz
 
 **Yang dienkripsi.** Identitas akun disimpan terenkripsi (AES-256-GCM, nonce acak per nilai): nama tampilan, username Telegram, ID Telegram, dan label undangan grup. Pencarian user berdasarkan ID Telegram memakai *blind index* (HMAC-SHA256 dengan kunci terpisah), jadi ID aslinya tidak pernah tersimpan. Siapa pun yang melihat isi database, dump, atau backup tidak bisa tahu siapa pemilik akun. Di dashboard dan bot, nama tetap tampil normal untuk user sendiri dan anggota grupnya.
 
+**Nama akun disamarkan, bukan hanya dienkripsi.** Nama dari Telegram atau Google hanya disimpan dalam bentuk tersamar, misalnya "Dystian En" jadi "Dy*** E***", dan email Google jadi "dy***@gmail.com". Username Telegram tidak disimpan sama sekali. Nama lengkap tidak pernah ditulis ke database, jadi tidak bisa dibaca siapa pun, termasuk pemilik server yang memegang kunci. Nama yang user ketik sendiri di Pengaturan tetap disimpan apa adanya (terenkripsi), karena itu pilihan user. Saat start, backend menyamarkan nama akun lama yang belum pernah diubah user (sekali, lalu `VACUUM FULL users`). Penyamaran ini tidak bisa dibatalkan.
+
 **Yang tidak dienkripsi.** Data keuangan tetap plaintext: transaksi, jumlah, catatan, kantong, kategori, nama grup. Teks pesan chat asli tidak lagi disimpan sama sekali (`transactions.raw_text` dikosongkan).
 
 **Siapa yang bisa membaca.** Siapa pun yang memegang database *dan* kedua kunci (`DATA_ENCRYPTION_KEY`, `DATA_INDEX_KEY`) bisa mendekripsi identitas. Karena itu:

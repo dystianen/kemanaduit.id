@@ -82,8 +82,12 @@ async fn telegram_login_creates_user_and_sets_cookie(pool: PgPool) {
     assert!(cookie.contains("Max-Age=2592000"));
     assert!(!cookie.contains("Secure"), "test config is insecure");
     assert_eq!(body["groups"].as_array().unwrap().len(), 1);
-    assert_eq!(body["display_name"], "Dys");
-    assert_eq!(body["telegram_username"], "dys");
+    assert_eq!(body["display_name"], "D***", "names are stored masked");
+    assert_eq!(
+        body["telegram_username"],
+        Value::Null,
+        "usernames are not stored"
+    );
     assert_eq!(body["timezone"], "Asia/Jakarta");
     assert_eq!(body["timezone_auto"], true);
     assert_eq!(body["period_start_day"], 1);
@@ -341,7 +345,7 @@ async fn dev_login_works_when_enabled(pool: PgPool) {
         )
         .await;
     assert_eq!(status, StatusCode::OK, "{body}");
-    assert_eq!(body["display_name"], "Budi");
+    assert_eq!(body["display_name"], "Bu***");
     assert!(headers.get(header::SET_COOKIE).is_some());
 }
 

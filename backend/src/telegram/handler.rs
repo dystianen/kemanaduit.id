@@ -148,13 +148,14 @@ async fn handle_message(
             return link_telegram(state, from, chat_id, code).await;
         }
         let (user, created) =
-            users::upsert_from_telegram(&state.pool, &state.crypto, &identity(from))
+            users::upsert_from_telegram(&state.pool, &state.crypto, &identity(from).private())
                 .await
                 .map_err(app_err)?;
         let msg = if created {
-            format::welcome_new(user.language, &user.display_name)
+            // Greet with the name Telegram just sent; only the masked one is stored.
+            format::welcome_new(user.language, &from.first_name)
         } else {
-            format::welcome_back(user.language, &user.display_name)
+            format::welcome_back(user.language, &from.first_name)
         };
         send_with_dashboard_link(state, chat_id, &msg, user.id, user.language).await?;
         return Ok(());
@@ -323,7 +324,14 @@ async fn link_telegram(
             .await?;
         return Ok(());
     };
-    match users::link_telegram(&state.pool, &state.crypto, user_id, &identity(from)).await {
+    match users::link_telegram(
+        &state.pool,
+        &state.crypto,
+        user_id,
+        &identity(from).private(),
+    )
+    .await
+    {
         Ok(Linked::Done(user)) => {
             let msg = bot::telegram_linked(user.language, &user.display_name, false);
             state.bot.send_message(chat_id, &msg, None).await?;

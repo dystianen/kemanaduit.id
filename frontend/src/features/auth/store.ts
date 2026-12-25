@@ -97,6 +97,15 @@ export const useSessionStore = defineStore('session', () => {
     setMe(await authApi.telegram(payload, loginLanguage()))
   }
 
+  async function loginGoogle(credential: string) {
+    setMe(await authApi.google(credential, loginLanguage()))
+  }
+
+  /** Connects Google to the signed-in account (may switch to the account that owns it). */
+  async function linkGoogle(credential: string) {
+    setMe(await authApi.linkGoogle(credential))
+  }
+
   async function loginMagic(token: string) {
     setMe(await authApi.magic(token))
   }
@@ -135,6 +144,8 @@ export const useSessionStore = defineStore('session', () => {
     refresh,
     setMe,
     loginTelegram,
+    loginGoogle,
+    linkGoogle,
     loginMagic,
     devLogin,
     logout,

@@ -374,7 +374,12 @@ async fn config_endpoint_is_public(pool: PgPool) {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(
         body,
-        json!({"bot_username": "test_bot", "dev_login": true, "receipt_scan": true})
+        json!({
+            "bot_username": "test_bot",
+            "dev_login": true,
+            "google_client_id": "test-client",
+            "receipt_scan": true
+        })
     );
 }
 

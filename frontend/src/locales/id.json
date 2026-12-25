@@ -58,7 +58,7 @@
   },
   "auth": {
     "title": "Masuk ke Kemanaduit",
-    "tagline": "Catat pengeluaran lewat chat Telegram, pantau semuanya di sini.",
+    "tagline": "Catat pengeluaran lewat chat Telegram atau web, pantau semuanya di sini.",
     "orType": "Atau ketik {command} di bot Telegram untuk link login",
     "language": "Bahasa",
     "loginFailed": "Login gagal.",
@@ -75,7 +75,8 @@
       "namePlaceholder": "mis. Budi",
       "submit": "Masuk (dev)",
       "idDigits": "Isi dengan angka.",
-      "required": "Isi Telegram ID (angka) dan nama."
+      "required": "Isi Telegram ID (angka) dan nama.",
+      "hint": "Hanya untuk pengembangan: masuk sebagai user Telegram mana pun tanpa verifikasi. Matikan DEV_LOGIN di server produksi."
     },
     "magic": {
       "incomplete": "Link login tidak lengkap.",
@@ -84,6 +85,13 @@
       "verifying": "Memverifikasi link login Anda.",
       "failed": "Gagal masuk",
       "toLogin": "Ke halaman masuk"
+    },
+    "or": "atau",
+    "newHere": "Baru di sini? Masuk dengan Google sudah otomatis membuat akun. Telegram bisa dihubungkan nanti dari Pengaturan.",
+    "google": {
+      "verifying": "Memverifikasi akun Google…",
+      "failed": "Login Google gagal. Coba lagi.",
+      "unavailable": "Tombol Google tidak bisa dimuat. Periksa koneksi lalu muat ulang."
     }
   },
   "overview": {
@@ -524,6 +532,18 @@
       "weekly": "Ringkasan mingguan",
       "weeklyDesc": "Senin pagi: total minggu lalu, kategori terbesar, dan perbandingan dengan minggu sebelumnya.",
       "saved": "Pengingat disimpan."
+    },
+    "linkedDesc": "Masuk dengan salah satunya, datanya tetap satu akun.",
+    "linkedYes": "Terhubung",
+    "google": {
+      "linked": "Google terhubung.",
+      "switched": "Google ini sudah punya akun berisi data, jadi kamu dipindah ke akun itu."
+    },
+    "telegram": {
+      "connect": "Hubungkan",
+      "waiting": "Tekan Start di Telegram, lalu kembali ke tab ini.",
+      "linked": "Telegram terhubung. Sekarang bisa catat lewat chat.",
+      "failed": "Gagal membuat link Telegram. Coba lagi."
     }
   },
   "pwa": {

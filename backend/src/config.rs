@@ -20,6 +20,8 @@ pub struct Config {
     pub telegram_mode: TelegramMode,
     pub cookie_secure: bool,
     pub dev_login: bool,
+    /// OAuth client id for Google sign-in; `None` hides the option.
+    pub google_client_id: Option<String>,
     /// `DATA_ENCRYPTION_KEY`: AES-256-GCM key for identity columns.
     pub data_encryption_key: SecretKey,
     /// `DATA_INDEX_KEY`: HMAC key for blind indexes.
@@ -117,6 +119,10 @@ impl Config {
             telegram_mode,
             cookie_secure: env_bool("COOKIE_SECURE", true)?,
             dev_login: env_bool("DEV_LOGIN", false)?,
+            google_client_id: std::env::var("GOOGLE_CLIENT_ID")
+                .ok()
+                .map(|k| k.trim().to_string())
+                .filter(|k| !k.is_empty()),
             data_encryption_key,
             data_index_key,
             gemini_api_key: std::env::var("GEMINI_API_KEY")
@@ -147,6 +153,7 @@ impl Config {
             telegram_mode: TelegramMode::Off,
             cookie_secure: false,
             dev_login: true,
+            google_client_id: Some("test-client".to_string()),
             data_encryption_key: crypto::test_encryption_key(),
             data_index_key: crypto::test_index_key(),
             gemini_api_key: None,

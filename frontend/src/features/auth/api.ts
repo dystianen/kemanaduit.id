@@ -9,6 +9,10 @@ export const authApi = {
   /** `language` (e.g. `navigator.language`) is only used when the account is created. */
   telegram: (payload: TelegramAuthPayload, language?: string) =>
     api<Me>('POST', '/auth/telegram', { ...payload, language }),
+  google: (credential: string, language?: string) =>
+    api<Me>('POST', '/auth/google', { credential, language }),
+  linkGoogle: (credential: string) => api<Me>('POST', '/me/google', { credential }),
+  telegramLink: () => api<{ url: string }>('POST', '/me/telegram-link'),
   magic: (token: string) => api<Me>('POST', '/auth/magic', { token }),
   devLogin: (telegramId: number, name: string, language?: string) =>
     api<Me>('POST', '/auth/dev-login', { telegram_id: telegramId, name, language }),

@@ -58,7 +58,7 @@
   },
   "auth": {
     "title": "Log in to Kemanaduit",
-    "tagline": "Log your spending in a Telegram chat and keep track of it all here.",
+    "tagline": "Record spending by Telegram chat or on the web, and see it all here.",
     "orType": "Or type {command} in the Telegram bot to get a login link",
     "language": "Language",
     "loginFailed": "Login failed.",
@@ -75,7 +75,8 @@
       "namePlaceholder": "e.g. Budi",
       "submit": "Log in (dev)",
       "idDigits": "Numbers only.",
-      "required": "Enter a Telegram ID (numbers) and a name."
+      "required": "Enter a Telegram ID (numbers) and a name.",
+      "hint": "Development only: sign in as any Telegram user without verification. Turn DEV_LOGIN off in production."
     },
     "magic": {
       "incomplete": "This login link is incomplete.",
@@ -84,6 +85,13 @@
       "verifying": "Verifying your login link.",
       "failed": "Couldn't log you in",
       "toLogin": "Go to login"
+    },
+    "or": "or",
+    "newHere": "New here? Signing in with Google creates your account. You can connect Telegram later in Settings.",
+    "google": {
+      "verifying": "Verifying your Google account…",
+      "failed": "Google sign-in failed. Try again.",
+      "unavailable": "The Google button couldn't load. Check your connection and reload."
     }
   },
   "overview": {
@@ -524,6 +532,18 @@
       "weekly": "Weekly summary",
       "weeklyDesc": "Monday morning: last week's totals, top categories, and how it compares with the week before.",
       "saved": "Reminders saved."
+    },
+    "linkedDesc": "Sign in with either one; it's the same account.",
+    "linkedYes": "Connected",
+    "google": {
+      "linked": "Google connected.",
+      "switched": "That Google account already had data, so you were moved to that account."
+    },
+    "telegram": {
+      "connect": "Connect",
+      "waiting": "Press Start in Telegram, then come back to this tab.",
+      "linked": "Telegram connected. You can record by chat now.",
+      "failed": "Couldn't make the Telegram link. Try again."
     }
   },
   "pwa": {

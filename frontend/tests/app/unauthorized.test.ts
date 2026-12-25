@@ -11,6 +11,8 @@ const me: Me = {
   id: 1,
   display_name: 'Budi',
   telegram_username: null,
+  telegram_linked: false,
+  google_email: null,
   timezone: 'Asia/Jakarta',
   timezone_auto: false,
   period_start_day: 1,

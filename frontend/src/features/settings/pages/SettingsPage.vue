@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import { AtSign, Languages, LogOut } from 'lucide-vue-next'
+import { Languages, LogOut } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { authApi } from '@/features/auth/api'
@@ -22,6 +22,7 @@ import FormAlert from '@/shared/ui/FormAlert.vue'
 import GlassCard from '@/shared/ui/GlassCard.vue'
 import { useToast } from '@/shared/ui/useToast'
 import InstallAppCard from '../components/InstallAppCard.vue'
+import LinkedAccountsCard from '../components/LinkedAccountsCard.vue'
 import RemindersCard from '../components/RemindersCard.vue'
 
 const session = useSessionStore()
@@ -398,29 +399,7 @@ async function logout() {
         </div>
       </GlassCard>
 
-      <GlassCard as="section" padding="none" class="p-5 md:p-6" aria-labelledby="linked-heading">
-        <h2 id="linked-heading" class="text-xl text-fg">{{ t('settings.linked') }}</h2>
-        <div
-          class="mt-4 flex items-center gap-3 rounded-inner border border-glass-border bg-glass px-4 py-3"
-        >
-          <span
-            class="grid size-10 shrink-0 place-items-center rounded-full bg-accent/15 text-accent"
-            aria-hidden="true"
-          >
-            <AtSign :size="18" :stroke-width="1.75" />
-          </span>
-          <div class="min-w-0">
-            <p class="text-xs text-fg-subtle">Telegram</p>
-            <p class="truncate text-[15px] font-semibold text-fg" data-test="settings-telegram">
-              {{
-                session.me?.telegram_username
-                  ? `@${session.me.telegram_username}`
-                  : t('settings.notLinked')
-              }}
-            </p>
-          </div>
-        </div>
-      </GlassCard>
+      <LinkedAccountsCard />
 
       <InstallAppCard />
 

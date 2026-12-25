@@ -102,6 +102,8 @@ describe('TxFormModal', () => {
       id: 7,
       display_name: 'Budi',
       telegram_username: null,
+      telegram_linked: false,
+      google_email: null,
       timezone: 'Asia/Jakarta',
       timezone_auto: false,
       period_start_day: 1,

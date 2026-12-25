@@ -10,7 +10,10 @@ import AppLogo from '@/shared/ui/AppLogo.vue'
 import GlassCard from '@/shared/ui/GlassCard.vue'
 import Skeleton from '@/shared/ui/Skeleton.vue'
 import { useAppConfig } from '../api'
+import { ApiError } from '@/shared/api/client'
 import DevLoginForm from '../components/DevLoginForm.vue'
+import GoogleSignInButton from '../components/GoogleSignInButton.vue'
+import { useSessionStore } from '../store'
 import TelegramLoginButton from '../components/TelegramLoginButton.vue'
 
 const route = useRoute()
@@ -18,7 +21,22 @@ const router = useRouter()
 const config = useAppConfig()
 const { t, locale } = useI18n()
 
+const session = useSessionStore()
 const error = ref<string | null>(null)
+const googleBusy = ref(false)
+
+async function google(credential: string) {
+  error.value = null
+  googleBusy.value = true
+  try {
+    await session.loginGoogle(credential)
+    done()
+  } catch (e) {
+    error.value = e instanceof ApiError ? e.message : t('auth.google.failed')
+  } finally {
+    googleBusy.value = false
+  }
+}
 
 const languages: { value: Locale; label: string }[] = [
   { value: 'id', label: 'ID' },
@@ -71,17 +89,36 @@ function done() {
         {{ t('auth.tagline') }}
       </p>
 
-      <div class="mt-8 w-full">
+      <div class="mt-8 flex w-full flex-col items-center gap-4">
         <Skeleton v-if="config.isPending.value" class="mx-auto h-12 w-60" rounded="control" />
         <p v-else-if="config.isError.value" class="text-sm text-expense" role="alert">
           {{ t('common.configFailed') }}
         </p>
-        <TelegramLoginButton
-          v-else
-          :bot-username="config.data.value?.bot_username ?? ''"
-          @success="done"
-          @error="error = $event"
-        />
+        <template v-else>
+          <template v-if="config.data.value?.google_client_id">
+            <GoogleSignInButton
+              :client-id="config.data.value.google_client_id"
+              @credential="google"
+              @error="error = t('auth.google.unavailable')"
+            />
+            <p v-if="googleBusy" class="text-sm text-fg-muted" role="status">
+              {{ t('auth.google.verifying') }}
+            </p>
+            <div
+              class="flex w-full items-center gap-3 text-xs tracking-wider text-fg-subtle uppercase"
+              aria-hidden="true"
+            >
+              <span class="h-px flex-1 bg-glass-border" />
+              {{ t('auth.or') }}
+              <span class="h-px flex-1 bg-glass-border" />
+            </div>
+          </template>
+          <TelegramLoginButton
+            :bot-username="config.data.value?.bot_username ?? ''"
+            @success="done"
+            @error="error = $event"
+          />
+        </template>
       </div>
 
       <I18nT keypath="auth.orType" tag="p" class="mt-6 text-sm leading-relaxed text-fg-subtle">
@@ -89,6 +126,12 @@ function done() {
           <span class="font-semibold text-fg-muted">/dashboard</span>
         </template>
       </I18nT>
+      <p
+        v-if="config.data.value?.google_client_id"
+        class="mt-2 text-xs leading-relaxed text-fg-subtle"
+      >
+        {{ t('auth.newHere') }}
+      </p>
 
       <p
         v-if="error"
@@ -98,12 +141,17 @@ function done() {
         {{ error }}
       </p>
 
-      <DevLoginForm
+      <details
         v-if="config.data.value?.dev_login"
-        class="mt-8"
-        @success="done"
-        @error="error = $event"
-      />
+        class="mt-8 w-full border-t border-glass-border pt-4 text-left"
+      >
+        <summary
+          class="cursor-pointer text-xs font-semibold tracking-wider text-fg-subtle uppercase"
+        >
+          {{ t('auth.dev.mode') }}
+        </summary>
+        <DevLoginForm class="mt-4" @success="done" @error="error = $event" />
+      </details>
     </GlassCard>
   </PublicLayout>
 </template>

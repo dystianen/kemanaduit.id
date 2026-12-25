@@ -41,14 +41,8 @@ async function submit() {
 </script>
 
 <template>
-  <form
-    class="flex w-full flex-col gap-4 border-t border-glass-border pt-6 text-left"
-    data-test="dev-login"
-    @submit.prevent="submit"
-  >
-    <p class="text-xs font-semibold tracking-wider text-accent uppercase">
-      {{ t('auth.dev.mode') }}
-    </p>
+  <form class="flex w-full flex-col gap-4 text-left" data-test="dev-login" @submit.prevent="submit">
+    <p class="text-xs leading-relaxed text-fg-subtle">{{ t('auth.dev.hint') }}</p>
     <AppInput
       v-model="devId"
       :label="t('auth.dev.idLabel')"

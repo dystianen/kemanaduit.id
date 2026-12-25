@@ -15,10 +15,13 @@ use crate::{
         period::{today_in, Period},
         sessions, transactions,
         types::DebtDirection,
-        users::{self, TelegramIdentity},
+        users::{self, Linked, TelegramIdentity},
     },
     error::AppError,
-    i18n::{bot::Text, Lang},
+    i18n::{
+        bot::{self, Text},
+        Lang,
+    },
     state::AppState,
 };
 
@@ -141,6 +144,9 @@ async fn handle_message(
     let command = commands::parse(text);
 
     if command == Some(Command::Start) {
+        if let Some(code) = start_link_code(text) {
+            return link_telegram(state, from, chat_id, code).await;
+        }
         let (user, created) =
             users::upsert_from_telegram(&state.pool, &state.crypto, &identity(from))
                 .await
@@ -290,6 +296,49 @@ async fn handle_message(
 
 /// Sends `msg` with a one-time dashboard login link: as an inline button when the
 /// dashboard has a public https URL, otherwise appended to the text (local dev).
+/// `/start link_<code>`: the code a signed-in web account made to connect Telegram.
+fn start_link_code(text: &str) -> Option<&str> {
+    let arg = text.trim().split_once(char::is_whitespace)?.1.trim();
+    arg.strip_prefix("link_").filter(|c| !c.is_empty())
+}
+
+async fn link_telegram(
+    state: &AppState,
+    from: &TgUser,
+    chat_id: i64,
+    code: &str,
+) -> anyhow::Result<()> {
+    let lang = guest_lang(from);
+    let Some(user_id) = sessions::consume_telegram_link(&state.pool, code)
+        .await
+        .map_err(app_err)?
+    else {
+        state
+            .bot
+            .send_message(chat_id, bot::telegram_link_expired(lang), None)
+            .await?;
+        return Ok(());
+    };
+    match users::link_telegram(&state.pool, &state.crypto, user_id, &identity(from)).await {
+        Ok(Linked::Done(user)) => {
+            let msg = bot::telegram_linked(user.language, &user.display_name, false);
+            state.bot.send_message(chat_id, &msg, None).await?;
+        }
+        Ok(Linked::Moved(user)) => {
+            let msg = bot::telegram_linked(user.language, &user.display_name, true);
+            send_with_dashboard_link(state, chat_id, &msg, user.id, user.language).await?;
+        }
+        Err(AppError::Validation(m)) => {
+            state
+                .bot
+                .send_message(chat_id, &m.render(lang), None)
+                .await?;
+        }
+        Err(e) => return Err(app_err(e)),
+    }
+    Ok(())
+}
+
 async fn send_with_dashboard_link(
     state: &AppState,
     chat_id: i64,

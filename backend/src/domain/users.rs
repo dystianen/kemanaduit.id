@@ -2,6 +2,7 @@ use chrono_tz::Tz;
 use sqlx::{FromRow, PgConnection, PgPool};
 
 use super::seed;
+use crate::google::GoogleIdentity;
 use crate::{
     crypto::{Crypto, CryptoError},
     error::{AppError, AppResult},
@@ -14,6 +15,8 @@ pub struct User {
     pub display_name: String,
     pub telegram_id: Option<i64>,
     pub telegram_username: Option<String>,
+    /// Email of the connected Google account, if any.
+    pub google_email: Option<String>,
     pub timezone: String,
     /// True: the web app follows the device's timezone; false: the user picked one.
     pub timezone_auto: bool,
@@ -55,6 +58,7 @@ struct UserRow {
     display_name_enc: Vec<u8>,
     telegram_id_enc: Option<Vec<u8>>,
     telegram_username_enc: Option<Vec<u8>>,
+    google_email_enc: Option<Vec<u8>>,
     timezone: String,
     timezone_auto: bool,
     period_start_day: i16,
@@ -95,6 +99,9 @@ impl UserRow {
             telegram_username: crypto
                 .decrypt_opt(self.telegram_username_enc.as_deref())
                 .map_err(decrypt_err)?,
+            google_email: crypto
+                .decrypt_opt(self.google_email_enc.as_deref())
+                .map_err(decrypt_err)?,
             timezone: self.timezone,
             timezone_auto: self.timezone_auto,
             period_start_day: self.period_start_day,
@@ -107,7 +114,8 @@ impl UserRow {
     }
 }
 
-const USER_COLS: &str = "id, display_name_enc, telegram_id_enc, telegram_username_enc, timezone, \
+const USER_COLS: &str = "id, display_name_enc, telegram_id_enc, telegram_username_enc, \
+                         google_email_enc, timezone, \
                          timezone_auto, period_start_day, active_group_id, language, reminder_enabled, \
                          reminder_hour, weekly_summary";
 
@@ -184,7 +192,18 @@ pub async fn upsert_from_telegram(
         tx.commit().await?;
         return Ok((user, false));
     };
+    setup_new_user(&mut tx, user_id, identity.language_code.as_deref()).await?;
+    let user = fetch_by_id(&mut tx, crypto, user_id).await?;
+    tx.commit().await?;
+    Ok((user, true))
+}
 
+/// Personal group (owner, seeded, active) for a user just inserted.
+async fn setup_new_user(
+    tx: &mut PgConnection,
+    user_id: i64,
+    language: Option<&str>,
+) -> AppResult<()> {
     let group_id: i64 = sqlx::query_scalar(
         "INSERT INTO groups (name, is_personal, owner_id) VALUES ('Personal', true, $1) \
          RETURNING id",
@@ -197,22 +216,284 @@ pub async fn upsert_from_telegram(
         .bind(user_id)
         .execute(&mut *tx)
         .await?;
-    seed::seed_group(
-        &mut tx,
-        group_id,
-        Lang::from_tag(identity.language_code.as_deref()),
-    )
-    .await?;
+    seed::seed_group(tx, group_id, Lang::from_tag(language)).await?;
     sqlx::query("UPDATE users SET active_group_id = $2 WHERE id = $1")
         .bind(user_id)
         .bind(group_id)
         .execute(&mut *tx)
         .await?;
-    let user = fetch_by_telegram(&mut tx, crypto, identity.id)
-        .await?
-        .ok_or(AppError::NotFound)?;
+    Ok(())
+}
+
+async fn fetch_by_id(conn: &mut PgConnection, crypto: &Crypto, id: i64) -> AppResult<User> {
+    let row: UserRow = sqlx::query_as(&format!("SELECT {USER_COLS} FROM users WHERE id = $1"))
+        .bind(id)
+        .fetch_one(conn)
+        .await?;
+    row.into_user(crypto)
+}
+
+const GOOGLE_SUB_DOMAIN: &str = "google_sub";
+
+fn google_idx(crypto: &Crypto, sub: &str) -> Vec<u8> {
+    crypto.blind_index(GOOGLE_SUB_DOMAIN, sub)
+}
+
+async fn id_by_google(
+    conn: &mut PgConnection,
+    crypto: &Crypto,
+    sub: &str,
+) -> AppResult<Option<i64>> {
+    Ok(
+        sqlx::query_scalar("SELECT id FROM users WHERE google_sub_idx = $1")
+            .bind(google_idx(crypto, sub))
+            .fetch_optional(conn)
+            .await?,
+    )
+}
+
+/// Finds the user with this Google account, or creates one (with a Personal
+/// group). The stored email follows the account. Returns `(user, created)`.
+pub async fn upsert_from_google(
+    pool: &PgPool,
+    crypto: &Crypto,
+    google: &GoogleIdentity,
+    language: Option<&str>,
+) -> AppResult<(User, bool)> {
+    let mut tx = pool.begin().await?;
+    if let Some(id) = id_by_google(&mut tx, crypto, &google.sub).await? {
+        sqlx::query("UPDATE users SET google_email_enc = $2 WHERE id = $1")
+            .bind(id)
+            .bind(crypto.encrypt(&google.email))
+            .execute(&mut *tx)
+            .await?;
+        let user = fetch_by_id(&mut tx, crypto, id).await?;
+        tx.commit().await?;
+        return Ok((user, false));
+    }
+    let name = google
+        .name
+        .clone()
+        .unwrap_or_else(|| google.email.split('@').next().unwrap_or("").to_string());
+    let name: String = name.trim().chars().take(64).collect();
+    let name = if name.is_empty() {
+        "Kemanaduit".to_string()
+    } else {
+        name
+    };
+    let user_id: Option<i64> = sqlx::query_scalar(
+        "INSERT INTO users (display_name_enc, google_sub_idx, google_email_enc, language) \
+         VALUES ($1, $2, $3, $4) ON CONFLICT (google_sub_idx) DO NOTHING RETURNING id",
+    )
+    .bind(crypto.encrypt(&name))
+    .bind(google_idx(crypto, &google.sub))
+    .bind(crypto.encrypt(&google.email))
+    .bind(Lang::from_tag(language).as_str())
+    .fetch_optional(&mut *tx)
+    .await?;
+    let Some(user_id) = user_id else {
+        // A parallel request created it first.
+        let id = id_by_google(&mut tx, crypto, &google.sub)
+            .await?
+            .ok_or(AppError::NotFound)?;
+        let user = fetch_by_id(&mut tx, crypto, id).await?;
+        tx.commit().await?;
+        return Ok((user, false));
+    };
+    setup_new_user(&mut tx, user_id, language).await?;
+    let user = fetch_by_id(&mut tx, crypto, user_id).await?;
     tx.commit().await?;
     Ok((user, true))
+}
+
+/// True when the account has nothing worth keeping: no records of any kind
+/// and no group besides its own Personal one. Such an account can be dropped
+/// when its login is moved to another account.
+async fn is_blank(conn: &mut PgConnection, user_id: i64) -> AppResult<bool> {
+    let blank: bool = sqlx::query_scalar(
+        "SELECT NOT EXISTS (SELECT 1 FROM transactions WHERE created_by = $1 OR updated_by = $1) \
+            AND NOT EXISTS (SELECT 1 FROM transfers WHERE created_by = $1) \
+            AND NOT EXISTS (SELECT 1 FROM debts WHERE created_by = $1) \
+            AND NOT EXISTS (SELECT 1 FROM debt_payments WHERE created_by = $1) \
+            AND NOT EXISTS (SELECT 1 FROM goals WHERE created_by = $1) \
+            AND NOT EXISTS (SELECT 1 FROM goal_entries WHERE created_by = $1) \
+            AND NOT EXISTS (SELECT 1 FROM recurring WHERE created_by = $1) \
+            AND NOT EXISTS (SELECT 1 FROM group_invites WHERE created_by = $1 OR used_by = $1) \
+            AND NOT EXISTS (SELECT 1 FROM group_members m JOIN groups g ON g.id = m.group_id \
+                            WHERE m.user_id = $1 AND NOT (g.is_personal AND g.owner_id = $1)) \
+            AND NOT EXISTS (SELECT 1 FROM groups g WHERE g.owner_id = $1 AND NOT g.is_personal)",
+    )
+    .bind(user_id)
+    .fetch_one(&mut *conn)
+    .await?;
+    Ok(blank)
+}
+
+/// Deletes a blank account (see [`is_blank`]) with its Personal group.
+async fn delete_blank(conn: &mut PgConnection, user_id: i64) -> AppResult<()> {
+    sqlx::query("UPDATE users SET active_group_id = NULL WHERE id = $1")
+        .bind(user_id)
+        .execute(&mut *conn)
+        .await?;
+    sqlx::query("DELETE FROM groups WHERE owner_id = $1")
+        .bind(user_id)
+        .execute(&mut *conn)
+        .await?;
+    sqlx::query("DELETE FROM users WHERE id = $1")
+        .bind(user_id)
+        .execute(&mut *conn)
+        .await?;
+    Ok(())
+}
+
+/// Outcome of connecting a login to an account.
+#[derive(Debug, Clone)]
+pub enum Linked {
+    /// Connected to the requested account.
+    Done(User),
+    /// The login already had an account with data and the requested account
+    /// was blank, so the requested account was folded into it: the caller's
+    /// web session is gone and they sign in again to land on `User`.
+    Moved(User),
+}
+
+impl Linked {
+    pub fn user(&self) -> &User {
+        match self {
+            Linked::Done(u) | Linked::Moved(u) => u,
+        }
+    }
+}
+
+/// Deletes the blank account `from` and gives its logins to `to` (which must
+/// not already have a login of the same kind).
+async fn fold_into(conn: &mut PgConnection, from: i64, to: i64) -> AppResult<()> {
+    type Logins = (
+        Option<Vec<u8>>,
+        Option<Vec<u8>>,
+        Option<Vec<u8>>,
+        Option<Vec<u8>>,
+        Option<Vec<u8>>,
+    );
+    let l: Logins = sqlx::query_as(
+        "SELECT telegram_id_enc, telegram_id_idx, telegram_username_enc, google_sub_idx, \
+         google_email_enc FROM users WHERE id = $1",
+    )
+    .bind(from)
+    .fetch_one(&mut *conn)
+    .await?;
+    delete_blank(conn, from).await?;
+    sqlx::query(
+        "UPDATE users SET \
+           telegram_id_enc = COALESCE(telegram_id_enc, $2), \
+           telegram_id_idx = COALESCE(telegram_id_idx, $3), \
+           telegram_username_enc = CASE WHEN telegram_id_idx IS NULL THEN $4 \
+                                   ELSE telegram_username_enc END, \
+           google_sub_idx = COALESCE(google_sub_idx, $5), \
+           google_email_enc = CASE WHEN google_sub_idx IS NULL THEN $6 ELSE google_email_enc END \
+         WHERE id = $1",
+    )
+    .bind(to)
+    .bind(l.0)
+    .bind(l.1)
+    .bind(l.2)
+    .bind(l.3)
+    .bind(l.4)
+    .execute(&mut *conn)
+    .await?;
+    Ok(())
+}
+
+/// Connects a Google account to `user_id`. If that Google account already has
+/// another account, the blank one of the two gives way; if both hold data the
+/// link is refused.
+pub async fn link_google(
+    pool: &PgPool,
+    crypto: &Crypto,
+    user_id: i64,
+    google: &GoogleIdentity,
+) -> AppResult<Linked> {
+    let mut tx = pool.begin().await?;
+    let me = fetch_by_id(&mut tx, crypto, user_id).await?;
+    let owner = id_by_google(&mut tx, crypto, &google.sub).await?;
+    if owner == Some(user_id) {
+        tx.commit().await?;
+        return Ok(Linked::Done(me));
+    }
+    if me.google_email.is_some() {
+        return Err(AppError::Validation(Msg::GoogleAlreadyLinked));
+    }
+    if let Some(other) = owner {
+        let other_user = fetch_by_id(&mut tx, crypto, other).await?;
+        if is_blank(&mut tx, other).await? && other_user.telegram_id.is_none() {
+            delete_blank(&mut tx, other).await?;
+        } else if is_blank(&mut tx, user_id).await?
+            && (me.telegram_id.is_none() || other_user.telegram_id.is_none())
+        {
+            fold_into(&mut tx, user_id, other).await?;
+            let user = fetch_by_id(&mut tx, crypto, other).await?;
+            tx.commit().await?;
+            return Ok(Linked::Moved(user));
+        } else {
+            return Err(AppError::Validation(Msg::GoogleTaken));
+        }
+    }
+    sqlx::query("UPDATE users SET google_sub_idx = $2, google_email_enc = $3 WHERE id = $1")
+        .bind(user_id)
+        .bind(google_idx(crypto, &google.sub))
+        .bind(crypto.encrypt(&google.email))
+        .execute(&mut *tx)
+        .await?;
+    let user = fetch_by_id(&mut tx, crypto, user_id).await?;
+    tx.commit().await?;
+    Ok(Linked::Done(user))
+}
+
+/// Connects the Telegram account `identity` to `user_id` (after the user
+/// opened a link code from the web). Same rule as [`link_google`]: when the
+/// Telegram account already has an account, the blank one gives way.
+pub async fn link_telegram(
+    pool: &PgPool,
+    crypto: &Crypto,
+    user_id: i64,
+    identity: &TelegramIdentity,
+) -> AppResult<Linked> {
+    let mut tx = pool.begin().await?;
+    let me = fetch_by_id(&mut tx, crypto, user_id).await?;
+    if me.telegram_id == Some(identity.id) {
+        tx.commit().await?;
+        return Ok(Linked::Done(me));
+    }
+    if me.telegram_id.is_some() {
+        return Err(AppError::Validation(Msg::TelegramAlreadyLinked));
+    }
+    if let Some(other) = fetch_by_telegram(&mut tx, crypto, identity.id).await? {
+        if is_blank(&mut tx, other.id).await? && other.google_email.is_none() {
+            delete_blank(&mut tx, other.id).await?;
+        } else if is_blank(&mut tx, user_id).await?
+            && (me.google_email.is_none() || other.google_email.is_none())
+        {
+            fold_into(&mut tx, user_id, other.id).await?;
+            let user = fetch_by_id(&mut tx, crypto, other.id).await?;
+            tx.commit().await?;
+            return Ok(Linked::Moved(user));
+        } else {
+            return Err(AppError::Validation(Msg::TelegramTaken));
+        }
+    }
+    sqlx::query(
+        "UPDATE users SET telegram_id_enc = $2, telegram_id_idx = $3, \
+         telegram_username_enc = $4 WHERE id = $1",
+    )
+    .bind(user_id)
+    .bind(crypto.encrypt(&identity.id.to_string()))
+    .bind(telegram_idx(crypto, identity.id))
+    .bind(identity.username.as_deref().map(|u| crypto.encrypt(u)))
+    .execute(&mut *tx)
+    .await?;
+    let user = fetch_by_id(&mut tx, crypto, user_id).await?;
+    tx.commit().await?;
+    Ok(Linked::Done(user))
 }
 
 pub async fn get(pool: &PgPool, crypto: &Crypto, id: i64) -> AppResult<User> {

@@ -6,7 +6,7 @@ import { defineComponent, nextTick } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { useSessionStore } from '@/features/auth/store'
 import SettingsPage from '@/features/settings/pages/SettingsPage.vue'
-import type { Me } from '@/shared/api/types'
+import type { AppConfig, Me } from '@/shared/api/types'
 import { currentLocale, LOCALE_KEY } from '@/shared/i18n'
 import { useToast } from '@/shared/ui/useToast'
 
@@ -17,6 +17,8 @@ const me: Me = {
   id: 7,
   display_name: 'Budi',
   telegram_username: 'budi_tg',
+  telegram_linked: true,
+  google_email: null,
   timezone: 'Asia/Jakarta',
   timezone_auto: false,
   period_start_day: 1,
@@ -27,6 +29,8 @@ const me: Me = {
   active_group_id: 1,
   groups: [{ id: 1, name: 'Personal', is_personal: true, role: 'owner', member_count: 1 }],
 }
+
+let config: AppConfig = { bot_username: 'test_bot', dev_login: false, google_client_id: null }
 
 const fetchMock = vi.fn<typeof fetch>()
 let w: VueWrapper | null = null
@@ -54,6 +58,7 @@ async function mountPage() {
   })
   await router.push('/')
   const queryClient = new QueryClient()
+  queryClient.setQueryData(['config'], config)
   w = mount(SettingsPage, {
     attachTo: document.body,
     global: { plugins: [router, [VueQueryPlugin, { queryClient }]] },
@@ -72,6 +77,7 @@ describe('SettingsPage', () => {
     w = null
     fetchMock.mockReset()
     vi.unstubAllGlobals()
+    config = { bot_username: 'test_bot', dev_login: false, google_client_id: null }
     document.body.innerHTML = ''
   })
 
@@ -291,5 +297,37 @@ describe('SettingsPage', () => {
     await flushPromises()
     const [, init] = fetchMock.mock.calls[0]
     expect(JSON.parse(String(init?.body))).toEqual({ reminder_hour: 21 })
+  })
+
+  it('connects Telegram: opens the t.me link and picks up the connection on return', async () => {
+    useSessionStore().setMe({ ...me, telegram_username: null, telegram_linked: false })
+    const tab = { location: { href: '' }, close: vi.fn() }
+    vi.stubGlobal(
+      'open',
+      vi.fn(() => tab),
+    )
+    fetchMock.mockResolvedValueOnce(json({ url: 'https://t.me/test_bot?start=link_abc' }))
+    await mountPage()
+    expect(el('[data-test="settings-telegram"]').textContent).toContain('Belum terhubung')
+
+    el<HTMLButtonElement>('[data-test="connect-telegram"]').click()
+    await flushPromises()
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/me/telegram-link')
+    expect(tab.location.href).toBe('https://t.me/test_bot?start=link_abc')
+    expect(document.body.textContent).toContain('Tekan Start di Telegram')
+
+    fetchMock.mockResolvedValueOnce(json({ ...me, telegram_username: 'budi_tg' }))
+    window.dispatchEvent(new Event('focus'))
+    await flushPromises()
+    expect(el('[data-test="settings-telegram"]').textContent).toContain('@budi_tg')
+    expect(document.body.querySelector('[data-test="connect-telegram"]')).toBeNull()
+  })
+
+  it('shows the connected Google email', async () => {
+    useSessionStore().setMe({ ...me, google_email: 'budi@mail.com' })
+    config = { ...config, google_client_id: 'cid' }
+    await mountPage()
+    expect(el('[data-test="settings-google"]').textContent).toContain('budi@mail.com')
+    expect(document.body.querySelector('[data-test="google-signin"]')).toBeNull()
   })
 })

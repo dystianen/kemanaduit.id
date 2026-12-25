@@ -31,7 +31,15 @@ cd frontend && npm install && npm run dev      # http://localhost:5173
 
 1. Buat bot di [@BotFather](https://t.me/BotFather) (`/newbot`), isi `TELEGRAM_BOT_TOKEN` dan `TELEGRAM_BOT_USERNAME` di `.env`.
 2. Biarkan `TELEGRAM_MODE=polling` agar bot bekerja tanpa webhook/domain publik.
-3. Login dashboard di lokal: pakai **dev-login** (`DEV_LOGIN=true`) atau kirim `/dashboard` ke bot untuk mendapat link login sekali pakai. Login Widget Telegram hanya berfungsi di domain produksi.
+3. Login dashboard di lokal: pakai **dev-login** (`DEV_LOGIN=true`) atau kirim `/dashboard` ke bot untuk mendapat link login sekali pakai. Login Widget Telegram hanya berfungsi di domain yang didaftarkan ke BotFather (`/setdomain`); kalau belum, widget menampilkan "Bot domain invalid".
+
+### Login Google
+
+1. Di [Google Cloud Console](https://console.cloud.google.com/apis/credentials) buat **OAuth client ID** tipe *Web application*.
+2. Isi **Authorized JavaScript origins** dengan alamat web, misalnya `https://kemanaduit.id` dan `http://localhost:4173` (tidak perlu redirect URI).
+3. Isi `GOOGLE_CLIENT_ID=…apps.googleusercontent.com` di `.env`, lalu restart backend. Tanpa variabel ini tombol Google disembunyikan.
+
+Masuk dengan Google langsung membuat akun (dengan grup Personal). Telegram dihubungkan belakangan dari **Pengaturan → Akun Terhubung → Hubungkan**: web membuat link `t.me/<bot>?start=link_…` sekali pakai (15 menit). Sebaliknya, akun dari Telegram bisa menambah Google di halaman yang sama. Kalau akun Telegram/Google itu sudah punya akun lain, akun yang masih kosong digabung ke akun yang berisi data; kalau keduanya berisi data, penghubungan ditolak.
 
 ## Produksi di VPS (Podman)
 
@@ -39,7 +47,8 @@ cd frontend && npm install && npm run dev      # http://localhost:5173
 2. Buat `.env` dari `.env.example` dan isi:
    - `DOMAIN=contoh.com`, `PUBLIC_URL=https://contoh.com`
    - `COOKIE_SECURE=true`, `DEV_LOGIN=false`, `TELEGRAM_MODE=webhook`
-   - `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`
+   - `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, lalu `/setdomain` di BotFather ke domain ini
+   - `GOOGLE_CLIENT_ID` (opsional, lihat [Login Google](#login-google))
    - `TELEGRAM_WEBHOOK_SECRET` acak: `openssl rand -hex 24`
    - `POSTGRES_PASSWORD` acak, juga `openssl rand -hex 24` (aman untuk URL; compose menyusun `DATABASE_URL` otomatis)
    - `DATA_ENCRYPTION_KEY` dan `DATA_INDEX_KEY`, masing-masing `openssl rand -base64 32` (dua kunci berbeda). Cadangkan kedua kunci di tempat aman, terpisah dari backup database (lihat [Privasi & enkripsi](#privasi--enkripsi)).

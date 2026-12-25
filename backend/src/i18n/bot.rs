@@ -338,6 +338,34 @@ pub fn welcome_back(lang: Lang, name: &str) -> String {
     }
 }
 
+/// After `/start link_…` connected this Telegram account to a web account.
+pub fn telegram_linked(lang: Lang, name: &str, moved: bool) -> String {
+    match (lang, moved) {
+        (Lang::Id, false) => format!(
+            "✅ Telegram terhubung ke akun {name}.\nSekarang catat transaksi lewat chat, misalnya: makan siang 25rb."
+        ),
+        (Lang::Id, true) => format!(
+            "✅ Telegram terhubung. Akun web yang masih kosong digabung ke akun {name} milikmu, \
+             jadi silakan masuk lagi di web (Google atau tombol di bawah)."
+        ),
+        (Lang::En, false) => format!(
+            "✅ Telegram is connected to {name}'s account.\nRecord by chat now, e.g. lunch 25k."
+        ),
+        (Lang::En, true) => format!(
+            "✅ Telegram connected. The empty web account was merged into your account {name}, \
+             so sign in again on the web (Google or the button below)."
+        ),
+    }
+}
+
+/// The `/start link_…` code was unknown, used or expired.
+pub fn telegram_link_expired(lang: Lang) -> &'static str {
+    match lang {
+        Lang::Id => "Link penghubung sudah kedaluwarsa atau sudah dipakai. Buat yang baru dari Pengaturan di web.",
+        Lang::En => "That connect link has expired or was already used. Make a new one from Settings on the web.",
+    }
+}
+
 pub fn dashboard_link_suffix(lang: Lang, url: &str) -> String {
     match lang {
         Lang::Id => format!("\n\n🔐 Link masuk dashboard (berlaku 10 menit, sekali pakai):\n{url}"),

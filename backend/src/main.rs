@@ -77,12 +77,18 @@ async fn main() -> anyhow::Result<()> {
             )) as Arc<dyn cash_tracker::ai::ReceiptReader>
         });
     tracing::info!(enabled = receipts.is_some(), "receipt scanning");
+    let google = config.google_client_id.as_deref().map(|id| {
+        Arc::new(cash_tracker::google::HttpGoogleVerifier::new(id))
+            as Arc<dyn cash_tracker::google::GoogleVerifier>
+    });
+    tracing::info!(enabled = google.is_some(), "google sign-in");
     let state = AppState {
         pool,
         config: Arc::new(config),
         crypto,
         bot,
         receipts,
+        google,
         clock: Arc::new(chrono::Utc::now),
     };
     tokio::spawn(cash_tracker::telegram::recurring::run(state.clone()));

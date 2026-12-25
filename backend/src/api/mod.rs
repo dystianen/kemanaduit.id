@@ -30,10 +30,13 @@ pub fn router(dev_login: bool) -> Router<AppState> {
     let router = Router::new()
         .route("/config", get(auth::config))
         .route("/auth/telegram", post(auth::telegram))
+        .route("/auth/google", post(auth::google))
         .route("/auth/magic", post(auth::magic))
         .route("/auth/logout", post(auth::logout))
         .route("/me", get(me::get_me).patch(me::patch_me))
         .route("/me/active-group", put(me::set_active_group))
+        .route("/me/google", post(me::link_google))
+        .route("/me/telegram-link", post(me::telegram_link))
         .route("/me/progress", get(progress::mine))
         .route("/groups", get(groups::list).post(groups::create))
         .route(

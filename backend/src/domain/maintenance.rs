@@ -18,7 +18,7 @@ impl PruneStats {
     }
 }
 
-/// Deletes expired sessions, magic links used or expired more than 7 days
+/// Deletes expired sessions, magic links (and Telegram link codes) used or expired more than 7 days
 /// ago, Telegram update ids older than 7 days, and expired pending prompts.
 pub async fn prune(pool: &PgPool) -> AppResult<PruneStats> {
     let sessions = sqlx::query("DELETE FROM sessions WHERE expires_at < now()")
@@ -32,7 +32,11 @@ pub async fn prune(pool: &PgPool) -> AppResult<PruneStats> {
     )
     .execute(pool)
     .await?
-    .rows_affected();
+    .rows_affected()
+        + sqlx::query("DELETE FROM telegram_links WHERE expires_at < now() - interval '7 days'")
+            .execute(pool)
+            .await?
+            .rows_affected();
     let tg_updates =
         sqlx::query("DELETE FROM tg_updates WHERE received_at < now() - interval '7 days'")
             .execute(pool)

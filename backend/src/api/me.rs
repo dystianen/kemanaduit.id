@@ -1,4 +1,8 @@
-use axum::{extract::State, Json};
+use axum::{
+    extract::State,
+    response::{IntoResponse, Response},
+    Json,
+};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use sqlx::PgPool;
@@ -6,8 +10,8 @@ use sqlx::PgPool;
 use super::extract::{ApiJson, CurrentUser};
 use crate::{
     domain::{
-        groups,
-        users::{self, ProfilePatch, User},
+        groups, sessions,
+        users::{self, Linked, ProfilePatch, User},
     },
     error::{AppError, AppResult},
     i18n::{Lang, Msg},
@@ -21,6 +25,8 @@ pub async fn build_me(pool: &PgPool, user: &User) -> AppResult<Value> {
         "id": user.id,
         "display_name": user.display_name,
         "telegram_username": user.telegram_username,
+        "telegram_linked": user.telegram_id.is_some(),
+        "google_email": user.google_email,
         "timezone": user.timezone,
         "timezone_auto": user.timezone_auto,
         "period_start_day": user.period_start_day,
@@ -92,4 +98,45 @@ pub async fn set_active_group(
     users::set_active_group(&state.pool, cu.user.id, body.group_id).await?;
     let user = users::get(&state.pool, &state.crypto, cu.user.id).await?;
     Ok(Json(build_me(&state.pool, &user).await?))
+}
+
+#[derive(Deserialize)]
+pub struct LinkGoogle {
+    credential: String,
+}
+
+/// Connects a Google account to the signed-in account. When the signed-in
+/// account was blank and the Google account already had data, the session
+/// moves to that account (a fresh cookie comes with the answer).
+pub async fn link_google(
+    State(state): State<AppState>,
+    cu: CurrentUser,
+    ApiJson(body): ApiJson<LinkGoogle>,
+) -> AppResult<Response> {
+    let verifier = state
+        .google
+        .as_ref()
+        .ok_or(AppError::Validation(Msg::GoogleOff))?;
+    let identity = verifier
+        .verify(&body.credential)
+        .await
+        .ok_or(AppError::Validation(Msg::LoginFailed))?;
+    match users::link_google(&state.pool, &state.crypto, cu.user.id, &identity).await? {
+        Linked::Done(user) => Ok(Json(build_me(&state.pool, &user).await?).into_response()),
+        Linked::Moved(user) => super::auth::login_response(&state, &user).await,
+    }
+}
+
+/// A one-time `t.me` link that connects Telegram to the signed-in account.
+pub async fn telegram_link(
+    State(state): State<AppState>,
+    cu: CurrentUser,
+) -> AppResult<Json<Value>> {
+    if state.config.bot_username.is_empty() {
+        return Err(AppError::Validation(Msg::TelegramOff));
+    }
+    let token = sessions::create_telegram_link(&state.pool, cu.user.id).await?;
+    Ok(Json(json!({
+        "url": format!("https://t.me/{}?start=link_{token}", state.config.bot_username),
+    })))
 }

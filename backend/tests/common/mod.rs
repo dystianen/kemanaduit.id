@@ -71,6 +71,7 @@ impl TestApp {
             crypto,
             bot: bot.clone(),
             receipts: reader,
+            google: Some(Arc::new(cash_tracker::google::FakeGoogleVerifier)),
             clock: Arc::new(move || *clock_now.lock().unwrap_or_else(|e| e.into_inner())),
         };
         TestApp {

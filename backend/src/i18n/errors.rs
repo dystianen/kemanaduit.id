@@ -62,6 +62,13 @@ pub enum Msg {
     RecurringInstallments,
     ChallengeAlreadyPicked,
     ChallengeInvalid,
+    GoogleAlreadyLinked,
+    GoogleTaken,
+    TelegramAlreadyLinked,
+    TelegramTaken,
+    GoogleOff,
+    TelegramOff,
+    LoginFailed,
     PersonLength,
     DebtAmount,
     PaymentTooMuch,
@@ -283,6 +290,34 @@ impl Msg {
             Msg::ChallengeInvalid => (
                 "Pilihan tantangan tidak ditemukan. Muat ulang lalu pilih lagi.",
                 "That challenge isn't available. Reload and pick again.",
+            ),
+            Msg::GoogleAlreadyLinked => (
+                "Akun ini sudah terhubung ke akun Google lain.",
+                "This account is already connected to another Google account.",
+            ),
+            Msg::GoogleTaken => (
+                "Akun Google itu sudah dipakai akun Kemanaduit lain yang berisi data.",
+                "That Google account already belongs to another Kemanaduit account with data.",
+            ),
+            Msg::TelegramAlreadyLinked => (
+                "Akun ini sudah terhubung ke akun Telegram lain.",
+                "This account is already connected to another Telegram account.",
+            ),
+            Msg::TelegramTaken => (
+                "Akun Telegram ini sudah dipakai akun Kemanaduit lain yang berisi data.",
+                "This Telegram account already belongs to another Kemanaduit account with data.",
+            ),
+            Msg::GoogleOff => (
+                "Login Google belum diaktifkan di server ini.",
+                "Google sign-in isn't set up on this server.",
+            ),
+            Msg::TelegramOff => (
+                "Bot Telegram belum diatur di server ini.",
+                "The Telegram bot isn't set up on this server.",
+            ),
+            Msg::LoginFailed => (
+                "Login Google gagal. Coba lagi.",
+                "Google sign-in failed. Try again.",
             ),
             Msg::WalletUsedBySavings => (
                 "Kantong ini dipakai sebagai kantong tabungan target. Ubah targetnya dulu.",

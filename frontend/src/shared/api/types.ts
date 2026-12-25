@@ -10,6 +10,8 @@ export type Language = 'id' | 'en'
 export interface AppConfig {
   bot_username: string
   dev_login: boolean
+  /** OAuth client id for "Sign in with Google"; null when not configured. */
+  google_client_id?: string | null
   /** Receipt scanning is configured on the server. */
   receipt_scan?: boolean
 }
@@ -26,6 +28,10 @@ export interface Me {
   id: number
   display_name: string
   telegram_username: string | null
+  /** A Telegram account is connected (the bot and reminders work). */
+  telegram_linked: boolean
+  /** Email of the connected Google account. */
+  google_email: string | null
   timezone: string
   /** True: the web app keeps `timezone` in sync with the device; false: picked by hand. */
   timezone_auto: boolean

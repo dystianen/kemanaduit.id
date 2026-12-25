@@ -36,7 +36,7 @@ fn session_cookie(config: &Config, value: &str, max_age: u32) -> AppResult<Heade
 }
 
 /// Creates a session for `user` and answers with `Me` plus the session cookie.
-async fn login_response(state: &AppState, user: &User) -> AppResult<Response> {
+pub(super) async fn login_response(state: &AppState, user: &User) -> AppResult<Response> {
     let token = sessions::create(&state.pool, user.id).await?;
     let cookie = session_cookie(&state.config, &token, SESSION_MAX_AGE_SECS)?;
     let me = build_me(&state.pool, user).await?;
@@ -47,6 +47,7 @@ pub async fn config(State(state): State<AppState>) -> Json<Value> {
     Json(json!({
         "bot_username": state.config.bot_username,
         "dev_login": state.config.dev_login,
+        "google_client_id": state.google.as_ref().and(state.config.google_client_id.as_deref()),
         "receipt_scan": state.receipts.is_some(),
     }))
 }
@@ -104,6 +105,38 @@ pub async fn telegram(
         language_code: language,
     };
     let (user, _) = users::upsert_from_telegram(&state.pool, &state.crypto, &identity).await?;
+    login_response(&state, &user).await
+}
+
+#[derive(Deserialize)]
+pub struct GoogleBody {
+    /// The ID token from Google Identity Services.
+    credential: String,
+    /// Browser language; only used when the account is created.
+    #[serde(default)]
+    language: Option<String>,
+}
+
+/// Sign in (or sign up) with Google.
+pub async fn google(
+    State(state): State<AppState>,
+    ApiJson(body): ApiJson<GoogleBody>,
+) -> AppResult<Response> {
+    let verifier = state
+        .google
+        .as_ref()
+        .ok_or(AppError::Validation(Msg::GoogleOff))?;
+    let identity = verifier
+        .verify(&body.credential)
+        .await
+        .ok_or(AppError::Unauthorized)?;
+    let (user, _) = users::upsert_from_google(
+        &state.pool,
+        &state.crypto,
+        &identity,
+        body.language.as_deref(),
+    )
+    .await?;
     login_response(&state, &user).await
 }
 

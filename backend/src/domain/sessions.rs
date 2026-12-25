@@ -83,3 +83,33 @@ pub async fn consume_magic_link(pool: &PgPool, token: &str) -> AppResult<i64> {
     .await?;
     id.ok_or(AppError::Unauthorized)
 }
+
+const TELEGRAM_LINK_TTL_MINUTES: i32 = 15;
+
+/// One-time code for connecting Telegram to `user_id` (TTL 15 minutes).
+pub async fn create_telegram_link(pool: &PgPool, user_id: i64) -> AppResult<String> {
+    let token = random_token();
+    sqlx::query(
+        "INSERT INTO telegram_links (token_hash, user_id, expires_at) \
+         VALUES ($1, $2, now() + make_interval(mins => $3))",
+    )
+    .bind(sha256_hex(&token))
+    .bind(user_id)
+    .bind(TELEGRAM_LINK_TTL_MINUTES)
+    .execute(pool)
+    .await?;
+    Ok(token)
+}
+
+/// Uses up a Telegram link code; `None` when unknown, used or expired.
+pub async fn consume_telegram_link(pool: &PgPool, token: &str) -> AppResult<Option<i64>> {
+    let id = sqlx::query_scalar(
+        "UPDATE telegram_links SET used_at = now() \
+         WHERE token_hash = $1 AND used_at IS NULL AND expires_at > now() \
+         RETURNING user_id",
+    )
+    .bind(sha256_hex(token))
+    .fetch_optional(pool)
+    .await?;
+    Ok(id)
+}

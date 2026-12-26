@@ -55,7 +55,9 @@
     },
     "goals": "Savings Goals",
     "debts": "Debts",
-    "recurring": "Recurring"
+    "recurring": "Recurring",
+    "collapse": "Collapse menu",
+    "expand": "Expand menu"
   },
   "auth": {
     "title": "Log in to Kemanaduit",

@@ -1,31 +1,35 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import { LogOut } from 'lucide-vue-next'
+import { LogOut, PanelLeftClose, PanelLeftOpen } from 'lucide-vue-next'
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import AppLogo from '@/shared/ui/AppLogo.vue'
 import { mainNav, settingsNav } from './nav'
+import { useSidebar } from './useSidebar'
 
 defineEmits<{ logout: [] }>()
 const { t } = useI18n()
 const route = useRoute()
+const { expanded, toggle } = useSidebar()
 
 const rail = ref<HTMLElement | null>(null)
-/** Position of the single active pill; null hides it (no active rail item). */
-const pill = ref<{ x: number; y: number } | null>(null)
+/** Box of the single active pill; null hides it (no active rail item). */
+const pill = ref<{ x: number; y: number; w: number; h: number } | null>(null)
 /** The pill only animates after its first placement, so it never slides in from the top. */
 const ready = ref(false)
 
 function place() {
   const el = rail.value?.querySelector<HTMLElement>('[data-rail-item][aria-current="page"]')
-  pill.value = el ? { x: el.offsetLeft, y: el.offsetTop } : null
+  pill.value = el
+    ? { x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight }
+    : null
 }
 
 let observer: ResizeObserver | null = null
 onMounted(() => {
   place()
   requestAnimationFrame(() => (ready.value = true))
-  // The settings item sits at the bottom, so its offset follows the rail height.
+  // Items move when the rail resizes (window height, expand/collapse): follow them.
   if (typeof ResizeObserver === 'function' && rail.value) {
     observer = new ResizeObserver(place)
     observer.observe(rail.value)
@@ -38,7 +42,7 @@ watch(
 )
 
 const itemClass = (name: string) => [
-  'rail-item group relative z-[1] grid size-12 place-items-center rounded-inner transition-colors',
+  'rail-item',
   route.name === name ? 'text-on-accent' : 'text-fg-muted hover:bg-glass hover:text-fg',
 ]
 </script>
@@ -46,24 +50,30 @@ const itemClass = (name: string) => [
 <template>
   <nav
     ref="rail"
-    class="glass fixed top-[max(1rem,env(safe-area-inset-top))] bottom-[max(1rem,env(safe-area-inset-bottom))] left-4 z-30 hidden w-[72px] flex-col items-center rounded-card py-4 md:flex"
+    :class="['rail glass', expanded && 'is-expanded']"
     :aria-label="t('nav.main')"
+    data-test="sidebar"
   >
     <span
       :class="['rail-pill', ready && 'is-ready', !pill && 'opacity-0']"
-      :style="pill ? { transform: `translate3d(${pill.x}px, ${pill.y}px, 0)` } : undefined"
+      :style="
+        pill
+          ? {
+              transform: `translate3d(${pill.x}px, ${pill.y}px, 0)`,
+              width: `${pill.w}px`,
+              height: `${pill.h}px`,
+            }
+          : undefined
+      "
       aria-hidden="true"
     />
 
-    <RouterLink
-      :to="{ name: 'overview' }"
-      class="mb-6 rounded-[30%]"
-      :aria-label="t('nav.logoHome')"
-    >
+    <RouterLink :to="{ name: 'overview' }" class="rail-brand" :aria-label="t('nav.logoHome')">
       <AppLogo :size="44" />
+      <span class="rail-label text-base font-semibold text-fg">kemanaduit</span>
     </RouterLink>
 
-    <ul class="flex flex-1 flex-col items-center gap-2">
+    <ul class="rail-list flex-1">
       <li v-for="item in mainNav" :key="item.name">
         <RouterLink
           :to="{ name: item.name }"
@@ -72,13 +82,14 @@ const itemClass = (name: string) => [
           data-rail-item
           :class="itemClass(item.name)"
         >
-          <component :is="item.icon" :size="20" :stroke-width="1.75" />
+          <component :is="item.icon" class="shrink-0" :size="20" :stroke-width="1.75" />
+          <span class="rail-label">{{ t(item.labelKey) }}</span>
           <span class="rail-tip" aria-hidden="true">{{ t(item.labelKey) }}</span>
         </RouterLink>
       </li>
     </ul>
 
-    <div class="flex flex-col items-center gap-2">
+    <div class="rail-list rail-bottom">
       <RouterLink
         :to="{ name: settingsNav.name }"
         :aria-label="t(settingsNav.labelKey)"
@@ -86,17 +97,37 @@ const itemClass = (name: string) => [
         data-rail-item
         :class="itemClass(settingsNav.name)"
       >
-        <component :is="settingsNav.icon" :size="20" :stroke-width="1.75" />
+        <component :is="settingsNav.icon" class="shrink-0" :size="20" :stroke-width="1.75" />
+        <span class="rail-label">{{ t(settingsNav.labelKey) }}</span>
         <span class="rail-tip" aria-hidden="true">{{ t(settingsNav.labelKey) }}</span>
       </RouterLink>
       <button
         type="button"
         :aria-label="t('common.logout')"
-        class="rail-item group relative z-[1] grid size-12 place-items-center rounded-inner text-fg-muted transition-colors hover:bg-glass hover:text-expense"
+        class="rail-item text-fg-muted hover:bg-glass hover:text-expense"
         @click="$emit('logout')"
       >
-        <LogOut :size="20" :stroke-width="1.75" />
+        <LogOut class="shrink-0" :size="20" :stroke-width="1.75" />
+        <span class="rail-label">{{ t('common.logout') }}</span>
         <span class="rail-tip" aria-hidden="true">{{ t('common.logout') }}</span>
+      </button>
+      <!-- Expand/collapse: desktop only; below 1024 px the rail stays icons-only. -->
+      <button
+        type="button"
+        :aria-label="expanded ? t('nav.collapse') : t('nav.expand')"
+        :aria-expanded="expanded"
+        class="rail-item rail-toggle text-fg-subtle hover:bg-glass hover:text-fg"
+        data-test="sidebar-toggle"
+        @click="toggle"
+      >
+        <component
+          :is="expanded ? PanelLeftClose : PanelLeftOpen"
+          class="shrink-0"
+          :size="20"
+          :stroke-width="1.75"
+        />
+        <span class="rail-label">{{ t('nav.collapse') }}</span>
+        <span class="rail-tip" aria-hidden="true">{{ t('nav.expand') }}</span>
       </button>
     </div>
   </nav>
@@ -104,6 +135,76 @@ const itemClass = (name: string) => [
 
 <style scoped>
 @reference '@/styles/main.css';
+
+.rail {
+  @apply fixed top-[max(1rem,env(safe-area-inset-top))] bottom-[max(1rem,env(safe-area-inset-bottom))] left-4 z-30 hidden w-[72px] flex-col items-center rounded-card py-4 md:flex;
+  transition: width var(--duration-base) var(--ease-out);
+}
+.rail-brand {
+  @apply mb-6 flex shrink-0 items-center gap-3 rounded-[30%];
+}
+.rail-list {
+  @apply flex flex-col items-center gap-2;
+}
+
+.rail-item {
+  @apply relative z-[1] flex size-12 shrink-0 items-center justify-center rounded-inner transition-colors;
+}
+.rail-label {
+  @apply hidden truncate text-sm font-medium;
+}
+.rail-toggle {
+  @apply hidden;
+}
+
+/*
+ * Short windows: 11 items at 48 px don't fit, so tighten the rail instead of letting the
+ * bottom items spill out of the panel; very short ones scroll.
+ */
+@media (max-height: 780px) {
+  .rail {
+    @apply py-3;
+  }
+  .rail-brand {
+    @apply mb-3;
+  }
+  .rail-list {
+    @apply gap-1;
+  }
+  .rail-item {
+    @apply size-10;
+  }
+}
+@media (max-height: 600px) {
+  .rail {
+    @apply overflow-y-auto;
+  }
+}
+
+/* ≥1024 px: the toggle appears; expanded shows labels and widens the panel. */
+@media (width >= 64rem) {
+  .rail-toggle {
+    @apply flex;
+  }
+  .rail.is-expanded {
+    @apply w-60 items-stretch px-3;
+  }
+  .rail.is-expanded .rail-brand {
+    @apply px-1;
+  }
+  .rail.is-expanded .rail-list {
+    @apply items-stretch;
+  }
+  .rail.is-expanded .rail-item {
+    @apply w-full justify-start gap-3 px-3.5;
+  }
+  .rail.is-expanded .rail-label {
+    @apply block;
+  }
+  .rail.is-expanded .rail-tip {
+    @apply hidden;
+  }
+}
 
 /*
  * One white tile that slides between items (spring), instead of each item toggling its own.
@@ -116,6 +217,8 @@ const itemClass = (name: string) => [
 .rail-pill.is-ready {
   transition:
     transform var(--duration-slow) var(--ease-spring),
+    width var(--duration-base) var(--ease-out),
+    height var(--duration-base) var(--ease-out),
     opacity var(--duration-fast) var(--ease-out);
 }
 

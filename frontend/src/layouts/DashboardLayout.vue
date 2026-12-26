@@ -18,12 +18,14 @@ import PublicLayout from './PublicLayout.vue'
 import PullIndicator from './PullIndicator.vue'
 import FetchBar from './FetchBar.vue'
 import SidebarRail from './SidebarRail.vue'
+import { useSidebar } from './useSidebar'
 import TopBar from './TopBar.vue'
 
 const session = useSessionStore()
 const router = useRouter()
 const toast = useToast()
 const { t } = useI18n()
+const sidebar = useSidebar()
 
 const retrying = ref(false)
 
@@ -90,7 +92,10 @@ async function logout() {
     <div
       id="app-scroll"
       ref="scrollEl"
-      class="fixed inset-0 overflow-y-auto overscroll-y-contain px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] md:pr-6 md:pb-10 md:pl-[104px] lg:pr-8 lg:pl-[112px]"
+      :class="[
+        'app-scroll fixed inset-0 overflow-y-auto overscroll-y-contain px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] md:pr-6 md:pb-10 md:pl-[104px] lg:pr-8',
+        sidebar.expanded.value ? 'lg:pl-[280px]' : 'lg:pl-[112px]',
+      ]"
     >
       <div
         :class="['mx-auto w-full max-w-[1440px]', !pull.dragging.value && 'pull-settle']"
@@ -128,6 +133,10 @@ async function logout() {
 </template>
 
 <style>
+/* Follows the desktop sidebar as it expands or collapses. */
+.app-scroll {
+  transition: padding-left var(--duration-base) var(--ease-out);
+}
 /* Route transition (global: it targets the routed page's root element): the old page leaves at
  * once and the new one fades in with a short rise, so there is no empty frame in between.
  * Safe to fade because glass panels use no live backdrop-filter. */

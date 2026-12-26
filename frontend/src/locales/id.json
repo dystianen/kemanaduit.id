@@ -55,7 +55,9 @@
     },
     "goals": "Target Tabungan",
     "debts": "Hutang-Piutang",
-    "recurring": "Rutin"
+    "recurring": "Rutin",
+    "collapse": "Ciutkan menu",
+    "expand": "Perluas menu"
   },
   "auth": {
     "title": "Masuk ke Kemanaduit",

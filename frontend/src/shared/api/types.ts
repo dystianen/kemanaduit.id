@@ -46,6 +46,8 @@ export interface Me {
   reminder_hour: number
   /** Monday-morning summary of the previous week on Telegram. */
   weekly_summary: boolean
+  /** Finished or skipped the first-run setup guide (missing on older servers = treat as done). */
+  onboarded?: boolean
   active_group_id: number
   groups: GroupSummary[]
 }

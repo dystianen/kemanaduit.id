@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import { Languages, LogOut } from 'lucide-vue-next'
+import { Languages, ListChecks, LogOut } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { authApi } from '@/features/auth/api'
@@ -322,6 +322,20 @@ async function logout() {
         </div>
       </GlassCard>
       <LinkedAccountsCard />
+
+      <GlassCard as="section" padding="none" class="p-5 md:p-6" aria-labelledby="guide-heading">
+        <h2 id="guide-heading" class="text-xl text-fg">{{ t('setup.settings.title') }}</h2>
+        <p class="mt-1 text-sm text-fg-muted">{{ t('setup.settings.desc') }}</p>
+        <AppButton
+          class="mt-4"
+          variant="ghost"
+          :to="{ name: 'setup' }"
+          data-test="settings-open-guide"
+        >
+          <ListChecks :size="18" :stroke-width="1.75" aria-hidden="true" />
+          {{ t('setup.settings.open') }}
+        </AppButton>
+      </GlassCard>
 
       <GlassCard as="section" padding="none" class="p-5 md:p-6" aria-labelledby="session-heading">
         <h2 id="session-heading" class="text-xl text-fg">{{ t('settings.session') }}</h2>

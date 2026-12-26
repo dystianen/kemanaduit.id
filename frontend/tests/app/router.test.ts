@@ -1,7 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory } from 'vue-router'
-import { createAppRouter, safeRedirect } from '@/app/router'
+import { createAppRouter, resetSetupOffer, safeRedirect } from '@/app/router'
 import { useSessionStore } from '@/features/auth/store'
 import { queryClient } from '@/shared/api/queryClient'
 import type { Me } from '@/shared/api/types'
@@ -38,6 +38,24 @@ describe('router guard', () => {
   afterEach(() => {
     fetchMock.mockReset()
     vi.unstubAllGlobals()
+    resetSetupOffer()
+  })
+
+  it('a new account lands on the setup guide once, then may go anywhere', async () => {
+    fetchMock.mockImplementation(async () => json(200, { ...me, onboarded: false }))
+    const router = createAppRouter(createMemoryHistory())
+
+    await router.push('/dashboard')
+    expect(router.currentRoute.value.name).toBe('setup')
+    await router.push('/dashboard')
+    expect(router.currentRoute.value.name).toBe('overview')
+  })
+
+  it('set-up accounts and older servers (no flag) are not sent to the guide', async () => {
+    fetchMock.mockImplementation(async () => json(200, { ...me, onboarded: true }))
+    const router = createAppRouter(createMemoryHistory())
+    await router.push('/dashboard')
+    expect(router.currentRoute.value.name).toBe('overview')
   })
 
   const meCalls = () => fetchMock.mock.calls.filter(([url]) => url === '/api/me').length

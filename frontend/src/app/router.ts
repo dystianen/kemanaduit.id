@@ -99,6 +99,12 @@ export const routes: RouteRecordRaw[] = [
         meta: { titleKey: 'nav.groups' },
       },
       {
+        path: 'setup',
+        name: 'setup',
+        component: () => import('@/features/onboarding/pages/SetupPage.vue'),
+        meta: { titleKey: 'nav.setup' },
+      },
+      {
         path: 'settings',
         name: 'settings',
         component: () => import('@/features/settings/pages/SettingsPage.vue'),
@@ -114,6 +120,12 @@ export function safeRedirect(value: unknown): string {
   return typeof value === 'string' && value.startsWith('/') && !value.startsWith('//')
     ? value
     : '/dashboard'
+}
+
+/** New accounts land on the setup guide once per page load; after that they may roam freely. */
+let setupOffered = false
+export function resetSetupOffer() {
+  setupOffered = false
 }
 
 export function createAppRouter(history: RouterHistory = createWebHistory()): Router {
@@ -146,6 +158,11 @@ export function createAppRouter(history: RouterHistory = createWebHistory()): Ro
     }
 
     if (needsAuth && !session.me) return { name: 'login', query: { redirect: to.fullPath } }
+    if (to.name === 'setup') setupOffered = true
+    if (needsAuth && session.me?.onboarded === false && !setupOffered) {
+      setupOffered = true
+      return { name: 'setup' }
+    }
     if (to.meta.guestOnly && session.me) return safeRedirect(to.query.redirect)
     return true
   })

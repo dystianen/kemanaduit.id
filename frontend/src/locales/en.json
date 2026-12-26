@@ -57,7 +57,8 @@
     "debts": "Debts",
     "recurring": "Recurring",
     "collapse": "Collapse menu",
-    "expand": "Expand menu"
+    "expand": "Expand menu",
+    "setup": "Setup guide"
   },
   "auth": {
     "title": "Log in to Kemanaduit",
@@ -1085,5 +1086,68 @@
     "spentWeek": "spent {amount}",
     "notPicked": "No challenge picked yet",
     "paceWarning": "{name} is spending faster than usual this week (usually {usual} a week). Time to slow down."
+  },
+  "setup": {
+    "progress": "Step {n} of {total}",
+    "stepsAria": "Setup steps",
+    "skipAll": "Skip the guide",
+    "back": "Back",
+    "next": "Next",
+    "later": "Later",
+    "doneMark": "Done",
+    "telegram": {
+      "title": "Connect Telegram",
+      "desc": "Record spending just by chatting with the bot, no app to open.",
+      "point1": "Type “coffee 18k” and it's recorded.",
+      "point2": "Send a receipt photo, the amount is read for you.",
+      "point3": "Get a daily reminder and a weekly summary.",
+      "done": "Telegram is connected."
+    },
+    "cycle": {
+      "title": "When is payday?",
+      "desc": "Monthly summaries and budgets run from this day to the next payday.",
+      "preview": "The current period started {from}; the next one starts {next}."
+    },
+    "wallets": {
+      "title": "Set up your wallets",
+      "desc": "Wallets are where your money is: cash, bank accounts or e-wallets. Fill in their starting balances so the totals match.",
+      "main": "main",
+      "add": "Add a wallet",
+      "edit": "Edit {name}"
+    },
+    "budgets": {
+      "title": "Set monthly budgets",
+      "desc": "Set a spending limit per category. No need to fill them all; start with the usual ones like Food and Transport.",
+      "aria": "Monthly budget for {name}",
+      "saved": "Saved",
+      "total": "Total budget: {amount} a month."
+    },
+    "recurring": {
+      "title": "Recurring transactions",
+      "desc": "Bills and income that come every month, recorded for you with a heads-up before they're due.",
+      "examples": "For example: salary, electricity, internet, rent, streaming, installments.",
+      "add": "Add a recurring transaction",
+      "next": "Next {date}"
+    },
+    "finish": {
+      "kicker": "Done",
+      "title": "All set! 🎉",
+      "desc": "Here's your setup. Anything left can be done any time.",
+      "doNow": "Set up now",
+      "ok": "Done",
+      "tip": "Tip: record your first expense now with the + button, or send “lunch 25k” to the Telegram bot.",
+      "cta": "Start",
+      "toast": "Setup done. Happy tracking!"
+    },
+    "checklist": {
+      "title": "Finish setting up your account",
+      "progress": "{n} of {total} done",
+      "hide": "Hide"
+    },
+    "settings": {
+      "title": "Setup guide",
+      "desc": "Go through the first steps again: Telegram, payday, wallets, budgets and recurring transactions.",
+      "open": "Open the guide"
+    }
   }
 }

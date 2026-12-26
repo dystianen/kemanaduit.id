@@ -51,10 +51,15 @@ const submit = async () => {
   await flushPromises()
 }
 
+const Blank = defineComponent({ template: '<div />' })
+
 async function mountPage() {
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: [{ path: '/', component: defineComponent({ template: '<div />' }) }],
+    routes: [
+      { path: '/', component: Blank },
+      { path: '/setup', name: 'setup', component: Blank },
+    ],
   })
   await router.push('/')
   const queryClient = new QueryClient()
@@ -86,6 +91,14 @@ describe('SettingsPage', () => {
     expect(el<HTMLInputElement>('[data-test="settings-name"]').value).toBe('Budi')
     expect(document.body.querySelector('[data-test="settings-start-day"]')).toBeNull()
     expect(el('[data-test="settings-telegram"]').textContent?.trim()).toBe('@budi_tg')
+  })
+
+  it('links to the setup guide', async () => {
+    fetchMock.mockImplementation(async () => json({}))
+    await mountPage()
+    expect(
+      document.body.querySelector('[data-test="settings-open-guide"]')?.getAttribute('href'),
+    ).toBe('/setup')
   })
 
   it('includes the Install Aplikasi card', async () => {

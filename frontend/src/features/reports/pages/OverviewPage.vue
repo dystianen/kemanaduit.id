@@ -5,6 +5,8 @@ import { I18nT, useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import { useAppConfig } from '@/features/auth/api'
 import ChallengeCard from '@/features/progress/components/ChallengeCard.vue'
+import SetupChecklistCard from '@/features/onboarding/components/SetupChecklistCard.vue'
+import { useSetupChecklist } from '@/features/onboarding/lib/useSetupChecklist'
 import ProgressCard from '@/features/progress/components/ProgressCard.vue'
 import BillsCard from '@/features/recurring/components/BillsCard.vue'
 import { useSessionStore } from '@/features/auth/store'
@@ -33,6 +35,8 @@ const config = useAppConfig()
 const composer = useTxComposer()
 const { t } = useI18n()
 const gid = computed(() => session.activeGroup?.id)
+// The setup checklist already lists Telegram: show one or the other.
+const checklist = useSetupChecklist()
 
 const today = computed(() => toIsoDate(todayInTimezone(session.me?.timezone ?? 'Asia/Jakarta')))
 const month = computed(() =>
@@ -101,8 +105,10 @@ const trendDelta = computed(() => {
   <div v-else class="grid grid-cols-1 gap-5 md:grid-cols-6 lg:grid-cols-12">
     <!-- Mobile install nudge (only while the browser offers install); sits above the hero. -->
     <InstallHint />
+    <!-- New accounts: what is still to set up (Telegram included). -->
+    <SetupChecklistCard />
     <!-- Accounts without Telegram (e.g. new from Google): connect the bot to this account. -->
-    <ConnectTelegramCard />
+    <ConnectTelegramCard v-if="!checklist.visible.value" />
     <!-- Left column (lg): hero, bills + budget, recent, afford. Below lg the wrappers dissolve so cards can be reordered. -->
     <div class="contents lg:col-span-8 lg:flex lg:flex-col lg:gap-5">
       <GlassCard

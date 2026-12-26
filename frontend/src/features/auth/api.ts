@@ -5,6 +5,8 @@ import type { AppConfig, Me, MePatch, TelegramAuthPayload } from '@/shared/api/t
 export const authApi = {
   me: () => api<Me>('GET', '/me'),
   patchMe: (patch: MePatch) => api<Me>('PATCH', '/me', patch),
+  /** The setup guide was finished or skipped. */
+  finishOnboarding: () => api<Me>('POST', '/me/onboarding'),
   setActiveGroup: (groupId: number) => api<Me>('PUT', '/me/active-group', { group_id: groupId }),
   /** `language` (e.g. `navigator.language`) is only used when the account is created. */
   telegram: (payload: TelegramAuthPayload, language?: string) =>

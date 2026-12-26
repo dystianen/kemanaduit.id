@@ -49,6 +49,7 @@ Masuk dengan Google langsung membuat akun (dengan grup Personal). Telegram dihub
    - `COOKIE_SECURE=true`, `DEV_LOGIN=false`, `TELEGRAM_MODE=webhook`
    - `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, lalu `/setdomain` di BotFather ke domain ini
    - `GOOGLE_CLIENT_ID` (opsional, lihat [Login Google](#login-google))
+   - `VAPID_PRIVATE_KEY` (opsional, untuk notifikasi push): buat sekali dengan `podman compose run --rm backend cash-tracker vapid-keys` dan jangan diganti lagi. `VAPID_SUBJECT` opsional (`mailto:…`, default `PUBLIC_URL`).
    - `TELEGRAM_WEBHOOK_SECRET` acak: `openssl rand -hex 24`
    - `POSTGRES_PASSWORD` acak, juga `openssl rand -hex 24` (aman untuk URL; compose menyusun `DATABASE_URL` otomatis)
    - `DATA_ENCRYPTION_KEY` dan `DATA_INDEX_KEY`, masing-masing `openssl rand -base64 32` (dua kunci berbeda). Cadangkan kedua kunci di tempat aman, terpisah dari backup database (lihat [Privasi & enkripsi](#privasi--enkripsi)).

@@ -22,6 +22,7 @@ use crate::{
 /// Builds the `Me` JSON (see the API contract).
 pub async fn build_me(pool: &PgPool, user: &User) -> AppResult<Value> {
     let groups = groups::list_for_user(pool, user.id).await?;
+    let onboarded = users::is_onboarded(pool, user.id).await?;
     Ok(json!({
         "id": user.id,
         "display_name": user.display_name,
@@ -36,8 +37,18 @@ pub async fn build_me(pool: &PgPool, user: &User) -> AppResult<Value> {
         "reminder_enabled": user.reminder_enabled,
         "reminder_hour": user.reminder_hour,
         "weekly_summary": user.weekly_summary,
+        "onboarded": onboarded,
         "groups": groups,
     }))
+}
+
+/// `POST /me/onboarding`: the setup guide was finished or skipped.
+pub async fn finish_onboarding(
+    State(state): State<AppState>,
+    cu: CurrentUser,
+) -> AppResult<Json<Value>> {
+    users::mark_onboarded(&state.pool, cu.user.id).await?;
+    Ok(Json(build_me(&state.pool, &cu.user).await?))
 }
 
 pub async fn get_me(State(state): State<AppState>, cu: CurrentUser) -> AppResult<Json<Value>> {

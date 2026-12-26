@@ -598,3 +598,23 @@ pub async fn set_active_group(pool: &PgPool, user_id: i64, group_id: i64) -> App
     }
     Ok(())
 }
+
+/// The user finished or skipped the first-run setup guide.
+pub async fn is_onboarded(pool: &PgPool, user_id: i64) -> AppResult<bool> {
+    Ok(
+        sqlx::query_scalar("SELECT onboarded_at IS NOT NULL FROM users WHERE id = $1")
+            .bind(user_id)
+            .fetch_optional(pool)
+            .await?
+            .unwrap_or(true),
+    )
+}
+
+/// Marks the setup guide as done (the first time only).
+pub async fn mark_onboarded(pool: &PgPool, user_id: i64) -> AppResult<()> {
+    sqlx::query("UPDATE users SET onboarded_at = COALESCE(onboarded_at, now()) WHERE id = $1")
+        .bind(user_id)
+        .execute(pool)
+        .await?;
+    Ok(())
+}

@@ -1,3 +1,4 @@
+/* eslint-disable vue/one-component-per-file -- test hosts are tiny inline components */
 import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, nextTick } from 'vue'
@@ -55,12 +56,12 @@ describe('useRupiahInput', () => {
 
 describe('useRupiahInput caret', () => {
   const Field = defineComponent({
+    components: { AppInput },
     setup() {
       const amount = useRupiahInput()
       amount.setValue(3483243)
       return { amount }
     },
-    components: { AppInput },
     template: `<AppInput v-model="amount.model.value" data-test="f" @input.capture="amount.onInput" />`,
   })
 
@@ -133,12 +134,12 @@ describe('useRupiahInput caret', () => {
 describe('useRupiahInput caret, more cases', () => {
   it('backspace on the dot in the middle deletes the digit before it', async () => {
     const Field = defineComponent({
+      components: { AppInput },
       setup() {
         const amount = useRupiahInput()
         amount.setValue(3483243)
         return { amount }
       },
-      components: { AppInput },
       template: `<AppInput v-model="amount.model.value" @input.capture="amount.onInput" />`,
     })
     const w = mount(Field, { attachTo: document.body })

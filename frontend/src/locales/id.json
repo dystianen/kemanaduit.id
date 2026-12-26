@@ -57,7 +57,8 @@
     "debts": "Hutang-Piutang",
     "recurring": "Rutin",
     "collapse": "Ciutkan menu",
-    "expand": "Perluas menu"
+    "expand": "Perluas menu",
+    "setup": "Panduan setup"
   },
   "auth": {
     "title": "Masuk ke Kemanaduit",
@@ -1085,5 +1086,68 @@
     "spentWeek": "keluar {amount}",
     "notPicked": "Belum memilih tantangan",
     "paceWarning": "Pengeluaran {name} minggu ini lebih cepat dari biasanya (biasanya {usual} per minggu). Coba direm dulu."
+  },
+  "setup": {
+    "progress": "Langkah {n} dari {total}",
+    "stepsAria": "Langkah setup",
+    "skipAll": "Lewati panduan",
+    "back": "Kembali",
+    "next": "Lanjut",
+    "later": "Nanti saja",
+    "doneMark": "Sudah",
+    "telegram": {
+      "title": "Hubungkan Telegram",
+      "desc": "Catat pengeluaran cukup dengan chat ke bot, tanpa buka aplikasi.",
+      "point1": "Ketik “kopi 18rb” dan langsung tercatat.",
+      "point2": "Kirim foto struk, nominalnya dibaca otomatis.",
+      "point3": "Dapat pengingat harian dan ringkasan mingguan.",
+      "done": "Telegram sudah terhubung."
+    },
+    "cycle": {
+      "title": "Kapan kamu gajian?",
+      "desc": "Ringkasan bulanan dan budget dihitung dari tanggal ini sampai gajian berikutnya.",
+      "preview": "Periode sekarang mulai {from}, berikutnya mulai {next}."
+    },
+    "wallets": {
+      "title": "Atur kantong",
+      "desc": "Kantong itu tempat uangmu: tunai, rekening bank, atau e-wallet. Isi saldo awalnya supaya total saldo sesuai.",
+      "main": "utama",
+      "add": "Tambah kantong",
+      "edit": "Ubah {name}"
+    },
+    "budgets": {
+      "title": "Pasang budget bulanan",
+      "desc": "Isi batas belanja per kategori. Tidak perlu semua, mulai dari yang paling sering, misalnya Makan dan Transport.",
+      "aria": "Budget bulanan {name}",
+      "saved": "Tersimpan",
+      "total": "Total budget: {amount} per bulan."
+    },
+    "recurring": {
+      "title": "Transaksi rutin",
+      "desc": "Tagihan dan pemasukan yang datang tiap bulan, supaya dicatat otomatis dan kamu diingatkan sebelum jatuh tempo.",
+      "examples": "Contoh: gaji, listrik, internet, kos, langganan streaming, cicilan.",
+      "add": "Tambah transaksi rutin",
+      "next": "Berikutnya {date}"
+    },
+    "finish": {
+      "kicker": "Selesai",
+      "title": "Siap dipakai! 🎉",
+      "desc": "Ini ringkasan setup kamu. Yang belum bisa dilengkapi kapan saja.",
+      "doNow": "Atur sekarang",
+      "ok": "Sudah",
+      "tip": "Tips: catat pengeluaran pertamamu sekarang, lewat tombol + atau ketik “makan siang 25rb” ke bot Telegram.",
+      "cta": "Mulai pakai",
+      "toast": "Setup selesai. Selamat mencatat!"
+    },
+    "checklist": {
+      "title": "Lengkapi setup akunmu",
+      "progress": "{n} dari {total} sudah beres",
+      "hide": "Sembunyikan"
+    },
+    "settings": {
+      "title": "Panduan setup",
+      "desc": "Ulangi langkah awal: Telegram, tanggal gajian, kantong, budget, dan transaksi rutin.",
+      "open": "Buka panduan"
+    }
   }
 }

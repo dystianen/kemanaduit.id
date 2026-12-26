@@ -35,6 +35,7 @@ pub fn router(dev_login: bool) -> Router<AppState> {
         .route("/auth/logout", post(auth::logout))
         .route("/me", get(me::get_me).patch(me::patch_me))
         .route("/me/active-group", put(me::set_active_group))
+        .route("/me/onboarding", post(me::finish_onboarding))
         .route("/me/google", post(me::link_google))
         .route("/me/telegram-link", post(me::telegram_link))
         .route("/me/push", post(me::push_subscribe))

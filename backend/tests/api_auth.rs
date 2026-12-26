@@ -620,3 +620,22 @@ async fn logout_clears_cookie_even_if_session_delete_fails(pool: PgPool) {
     let set = headers.get(header::SET_COOKIE).unwrap().to_str().unwrap();
     assert!(set.contains("Max-Age=0"), "{set}");
 }
+
+#[sqlx::test(migrations = "./migrations")]
+async fn new_accounts_start_the_setup_guide_once(pool: PgPool) {
+    let app = TestApp::new(pool).await;
+    let (_, cookie) = app.login(7070, "Baru").await;
+    let (_, me) = app
+        .request(Method::GET, "/api/me", None, Some(&cookie))
+        .await;
+    assert_eq!(me["onboarded"], false);
+    let (s, me) = app
+        .request(Method::POST, "/api/me/onboarding", None, Some(&cookie))
+        .await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(me["onboarded"], true);
+    let (_, me) = app
+        .request(Method::GET, "/api/me", None, Some(&cookie))
+        .await;
+    assert_eq!(me["onboarded"], true);
+}

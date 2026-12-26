@@ -187,3 +187,119 @@ describe('Modal stacking', () => {
     w.unmount()
   })
 })
+
+describe('Modal swipe down to close', () => {
+  afterEach(() => {
+    document.body.innerHTML = ''
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
+  })
+
+  /** Phone width: the sheet layout. */
+  const phone = () =>
+    vi.stubGlobal(
+      'matchMedia',
+      (q: string) => ({ matches: q.includes('width < 48rem'), media: q }) as MediaQueryList,
+    )
+
+  function touch(el: Element, type: string, y: number, timeStamp: number, x = 100) {
+    const e = new Event(type, { bubbles: true, cancelable: true })
+    const t = [{ clientX: x, clientY: y }]
+    Object.defineProperty(e, 'touches', { value: type === 'touchend' ? [] : t })
+    Object.defineProperty(e, 'timeStamp', { value: timeStamp })
+    el.dispatchEvent(e)
+    return e
+  }
+
+  async function openHost() {
+    const w = mount(Host, { attachTo: document.body })
+    await w.find('#opener').trigger('click')
+    await nextTick()
+    const panel = document.querySelector<HTMLElement>('[data-test="modal-panel"]')!
+    const handle = panel.firstElementChild!
+    return { w, panel, handle }
+  }
+
+  it('a long drag down closes the sheet', async () => {
+    phone()
+    vi.useFakeTimers()
+    const { w, panel, handle } = await openHost()
+    touch(handle, 'touchstart', 100, 0)
+    const move = touch(handle, 'touchmove', 180, 400)
+    expect(move.defaultPrevented).toBe(true)
+    expect(panel.style.transform).toBe('translateY(80px)')
+    touch(handle, 'touchmove', 300, 800)
+    touch(handle, 'touchend', 300, 900)
+    vi.runAllTimers()
+    await nextTick()
+    expect((w.vm as unknown as { closes: number }).closes).toBe(1)
+    w.unmount()
+  })
+
+  it('a short slow drag snaps back', async () => {
+    phone()
+    vi.useFakeTimers()
+    const { w, panel, handle } = await openHost()
+    touch(handle, 'touchstart', 100, 0)
+    touch(handle, 'touchmove', 150, 500)
+    touch(handle, 'touchend', 150, 1000)
+    vi.runAllTimers()
+    expect((w.vm as unknown as { closes: number }).closes).toBe(0)
+    expect(panel.style.transform).toBe('')
+    w.unmount()
+  })
+
+  it('a quick flick closes even when short', async () => {
+    phone()
+    vi.useFakeTimers()
+    const { w, handle } = await openHost()
+    touch(handle, 'touchstart', 100, 0)
+    touch(handle, 'touchmove', 160, 40)
+    touch(handle, 'touchend', 160, 60)
+    vi.runAllTimers()
+    expect((w.vm as unknown as { closes: number }).closes).toBe(1)
+    w.unmount()
+  })
+
+  it('ignores upward and sideways drags, text fields and desktop', async () => {
+    phone()
+    vi.useFakeTimers()
+    const { w, panel, handle } = await openHost()
+    touch(handle, 'touchstart', 300, 0)
+    expect(touch(handle, 'touchmove', 100, 100).defaultPrevented).toBe(false)
+    touch(handle, 'touchend', 100, 200)
+    touch(handle, 'touchstart', 100, 0, 100)
+    touch(handle, 'touchmove', 130, 100, 300)
+    touch(handle, 'touchend', 130, 200, 300)
+    const input = document.getElementById('first')!
+    touch(input, 'touchstart', 100, 0)
+    touch(input, 'touchmove', 400, 100)
+    touch(input, 'touchend', 400, 200)
+    vi.runAllTimers()
+    expect(panel.style.transform).toBe('')
+    expect((w.vm as unknown as { closes: number }).closes).toBe(0)
+    w.unmount()
+
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: false, media: q }) as MediaQueryList)
+    const desk = await openHost()
+    touch(desk.handle, 'touchstart', 100, 0)
+    touch(desk.handle, 'touchmove', 400, 100)
+    touch(desk.handle, 'touchend', 400, 200)
+    vi.runAllTimers()
+    expect((desk.w.vm as unknown as { closes: number }).closes).toBe(0)
+    desk.w.unmount()
+  })
+
+  it('in the scrolled body it scrolls instead of dragging', async () => {
+    phone()
+    const { w, panel } = await openHost()
+    const scroller = panel.querySelector<HTMLElement>('.overflow-y-auto')!
+    scroller.scrollTop = 50
+    Object.defineProperty(scroller, 'scrollTop', { value: 50, configurable: true })
+    const btn = document.getElementById('second')!
+    touch(btn, 'touchstart', 100, 0)
+    expect(touch(btn, 'touchmove', 300, 100).defaultPrevented).toBe(false)
+    expect(panel.style.transform).toBe('')
+    w.unmount()
+  })
+})

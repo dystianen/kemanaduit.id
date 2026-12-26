@@ -21,6 +21,7 @@ const titleId = useId()
 const descId = useId()
 const panel = ref<HTMLElement | null>(null)
 const body = ref<HTMLElement | null>(null)
+const backdrop = ref<HTMLElement | null>(null)
 let returnFocus: HTMLElement | null = null
 const stackId = Symbol('modal')
 
@@ -76,7 +77,98 @@ function onKeydown(e: KeyboardEvent) {
   }
 }
 
+// --- Swipe down to close (phone bottom sheet) ---------------------------------------------
+/** Dragged further than this (or flicked) closes the sheet. */
+const CLOSE_DISTANCE = 120
+const CLOSE_VELOCITY = 0.5 // px per ms
+const SETTLE = 'transform 200ms var(--ease-out)'
+
+const isSheet = () =>
+  typeof window.matchMedia === 'function' && window.matchMedia('(width < 48rem)').matches
+
+let drag: {
+  x: number
+  y: number
+  t: number
+  dy: number
+  /** null until the first move decides: a downward drag (true) or anything else (false). */
+  active: boolean | null
+  /** Started in the scrollable body: only drags when it is scrolled to the top. */
+  fromTop: boolean
+} | null = null
+
+function setOffset(dy: number, transition: string) {
+  const el = panel.value
+  if (!el) return
+  el.style.transition = transition
+  el.style.transform = dy > 0 ? `translateY(${dy}px)` : ''
+  if (backdrop.value) {
+    const h = el.offsetHeight || 1
+    backdrop.value.style.transition = transition ? 'opacity 200ms' : 'none'
+    backdrop.value.style.opacity = dy > 0 ? String(Math.max(0, 1 - dy / h)) : ''
+  }
+}
+
+function resetOffset() {
+  if (panel.value) {
+    panel.value.style.transition = ''
+    panel.value.style.transform = ''
+  }
+  if (backdrop.value) {
+    backdrop.value.style.transition = ''
+    backdrop.value.style.opacity = ''
+  }
+}
+
+function onTouchStart(e: TouchEvent) {
+  drag = null
+  if (!isSheet() || !isTopModal(stackId) || e.touches.length !== 1) return
+  const target = e.target as HTMLElement
+  // Text fields keep their own gestures (selecting, moving the caret).
+  if (target.closest('input, textarea, select, [contenteditable="true"]')) return
+  const inBody = body.value?.contains(target) ?? false
+  const touch = e.touches[0]!
+  drag = {
+    x: touch.clientX,
+    y: touch.clientY,
+    t: e.timeStamp,
+    dy: 0,
+    active: null,
+    fromTop: !inBody || (body.value?.scrollTop ?? 0) <= 0,
+  }
+}
+
+function onTouchMove(e: TouchEvent) {
+  if (!drag || drag.active === false) return
+  const touch = e.touches[0]!
+  const dx = touch.clientX - drag.x
+  const dy = touch.clientY - drag.y
+  if (drag.active === null) {
+    if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return
+    drag.active = drag.fromTop && dy > 0 && dy > Math.abs(dx)
+    if (!drag.active) return
+  }
+  e.preventDefault()
+  drag.dy = Math.max(0, dy)
+  setOffset(drag.dy, '')
+}
+
+function onTouchEnd(e: TouchEvent) {
+  const d = drag
+  drag = null
+  if (!d?.active) return
+  const velocity = d.dy / Math.max(1, e.timeStamp - d.t)
+  if (d.dy > CLOSE_DISTANCE || (velocity > CLOSE_VELOCITY && d.dy > 30)) {
+    // Finish the slide from where the finger let go, then close.
+    setOffset(panel.value?.offsetHeight ?? window.innerHeight, SETTLE)
+    window.setTimeout(() => emit('close'), motionMs(200))
+  } else {
+    setOffset(0, SETTLE)
+  }
+}
+
 function activate() {
+  resetOffset()
   returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
   pushModal(stackId)
   document.addEventListener('keydown', onKeydown)
@@ -117,6 +209,7 @@ const duration = () => ({ enter: motionMs(360), leave: motionMs(240) })
         class="fixed inset-0 z-50 flex items-end justify-center md:items-center md:p-6"
       >
         <div
+          ref="backdrop"
           class="modal-backdrop absolute inset-0 bg-bg/60"
           aria-hidden="true"
           @click="emit('close')"
@@ -128,10 +221,15 @@ const duration = () => ({ enter: motionMs(360), leave: motionMs(240) })
           :aria-labelledby="titleId"
           :aria-describedby="description ? descId : undefined"
           tabindex="-1"
+          data-test="modal-panel"
           :class="[
             'modal-panel surface-raised relative flex max-h-[min(92dvh,calc(100dvh-env(safe-area-inset-top)-0.5rem))] w-full flex-col rounded-t-card outline-none md:rounded-card',
             widths[size],
           ]"
+          @touchstart="onTouchStart"
+          @touchmove="onTouchMove"
+          @touchend="onTouchEnd"
+          @touchcancel="onTouchEnd"
         >
           <div
             class="mx-auto mt-3 h-1.5 w-10 shrink-0 rounded-full bg-fg-subtle/60 md:hidden"

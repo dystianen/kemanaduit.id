@@ -43,6 +43,13 @@ onMounted(async () => {
 
 <template>
   <div class="flex min-h-11 w-full justify-center" data-test="google-signin">
-    <div v-show="!failed" ref="container" class="flex w-full justify-center" />
+    <!-- The page is color-scheme: dark but Google's iframe is light; a mismatch makes the
+         browser paint the iframe's backdrop opaque white. Matching it keeps it transparent. -->
+    <div
+      v-show="!failed"
+      ref="container"
+      class="flex w-full justify-center"
+      style="color-scheme: light"
+    />
   </div>
 </template>

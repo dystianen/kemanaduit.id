@@ -109,7 +109,8 @@ async function toggle() {
   // Opening the bell counts as seeing everything in it.
   if (freshKeys.value.size) markRead.mutate([...freshKeys.value])
   await nextTick()
-  links()[0]?.focus()
+  // Focus the panel, not the first entry: a mouse click shouldn't light up a focus ring.
+  panel.value?.focus()
 }
 
 function go(n: AppNotification) {
@@ -121,7 +122,7 @@ function onKey(e: KeyboardEvent) {
   const list = links()
   const i = list.indexOf(document.activeElement as HTMLElement)
   if (e.key === 'ArrowDown') list[(i + 1) % list.length]?.focus()
-  else if (e.key === 'ArrowUp') list[(i - 1 + list.length) % list.length]?.focus()
+  else if (e.key === 'ArrowUp') list[(i <= 0 ? list.length : i) - 1]?.focus()
   else if (e.key === 'Escape') {
     e.stopPropagation()
     close(true)
@@ -178,12 +179,13 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', onDocClick))
         :id="panelId"
         ref="panel"
         role="dialog"
+        tabindex="-1"
         :aria-label="t('notifications.title')"
         data-test="bell-panel"
-        class="surface-raised fixed inset-x-4 top-[calc(max(1rem,env(safe-area-inset-top))+3.5rem)] z-40 origin-top rounded-inner p-1.5 md:absolute md:inset-x-auto md:top-full md:right-0 md:mt-2 md:w-[23rem] md:origin-top-right"
+        class="surface-raised fixed inset-x-4 top-[calc(max(1rem,env(safe-area-inset-top))+3.5rem)] z-40 origin-top rounded-inner p-1 outline-none md:absolute md:inset-x-auto md:top-full md:right-0 md:mt-2 md:w-[23rem] md:origin-top-right"
         @keydown="onKey"
       >
-        <p class="px-3 pt-2 pb-1 text-sm font-semibold text-fg">{{ t('notifications.title') }}</p>
+        <p class="px-4 pt-2.5 pb-1 text-sm font-semibold text-fg">{{ t('notifications.title') }}</p>
 
         <div v-if="!items.length" class="px-3 py-8 text-center" data-test="bell-empty">
           <p class="text-2xl" aria-hidden="true">🌿</p>
@@ -191,7 +193,7 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', onDocClick))
           <p class="mt-1 text-xs text-fg-subtle">{{ t('notifications.emptyDesc') }}</p>
         </div>
 
-        <ul v-else class="max-h-[min(26rem,70vh)] overflow-y-auto overscroll-contain">
+        <ul v-else class="max-h-[min(26rem,70vh)] overflow-y-auto overscroll-contain p-1">
           <li v-for="n in items" :key="n.key">
             <button
               type="button"

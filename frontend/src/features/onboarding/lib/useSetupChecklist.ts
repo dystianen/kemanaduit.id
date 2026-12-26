@@ -64,12 +64,10 @@ export function useSetupChecklist() {
   /** Steps shown on the Overview checklist (the cycle has nothing to check). */
   const items = computed(() => steps.value.filter((s) => s !== 'cycle'))
   const doneCount = computed(() => items.value.filter((s) => done.value[s]).length)
+  // Also shown before the guide was finished: someone who never reached it (an old cached app
+  // at sign-up) or left it halfway still gets a way back from the Overview.
   const visible = computed(
-    () =>
-      session.me?.onboarded === true &&
-      loaded.value &&
-      !hidden.value &&
-      doneCount.value < items.value.length,
+    () => loaded.value && !hidden.value && doneCount.value < items.value.length,
   )
 
   function hide() {

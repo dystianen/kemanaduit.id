@@ -170,6 +170,13 @@ describe('SetupChecklistCard', () => {
     document.body.innerHTML = ''
   })
 
+  it('also shows for a new account that never finished the guide', async () => {
+    useSessionStore().setMe({ ...me, onboarded: false })
+    fetchMock.mockImplementation(respond(null))
+    const { w } = await mountWith(SetupChecklistCard as typeof SetupPage)
+    expect(w.find('[data-test="setup-checklist"]').text()).toContain('0 dari 3 sudah beres')
+  })
+
   it('lists what is left after the guide and can be hidden', async () => {
     useSessionStore().setMe({ ...me, onboarded: true, telegram_linked: true })
     fetchMock.mockImplementation(
@@ -187,13 +194,6 @@ describe('SetupChecklistCard', () => {
     expect(w.find('[data-test="setup-checklist-recurring"]').exists()).toBe(true)
     expect(w.find('[data-test="setup-checklist-budgets"]').exists()).toBe(false)
     await w.find('[data-test="setup-checklist-hide"]').trigger('click')
-    expect(w.find('[data-test="setup-checklist"]').exists()).toBe(false)
-  })
-
-  it('is not shown while the guide is not done yet', async () => {
-    useSessionStore().setMe({ ...me, onboarded: false })
-    fetchMock.mockImplementation(respond(null))
-    const { w } = await mountWith(SetupChecklistCard as typeof SetupPage)
     expect(w.find('[data-test="setup-checklist"]').exists()).toBe(false)
   })
 })

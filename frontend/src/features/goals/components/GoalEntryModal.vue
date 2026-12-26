@@ -144,7 +144,7 @@ async function undo(entry: number) {
         data-autofocus
         class="font-display text-lg font-semibold tabular-nums"
         :error="amountError"
-        @input="amount.onInput"
+        @input.capture="amount.onInput"
       />
       <AppSelect
         v-if="dedicated"

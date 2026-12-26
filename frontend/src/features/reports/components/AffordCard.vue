@@ -150,7 +150,7 @@ const rows = computed(() => {
         class="tabular-nums"
         data-test="afford-amount"
         :error="amountError"
-        @input="amount.onInput"
+        @input.capture="amount.onInput"
       />
       <AppButton
         type="submit"

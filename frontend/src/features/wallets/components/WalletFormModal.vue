@@ -127,7 +127,7 @@ function onSubmit() {
         class="font-display text-lg font-semibold tabular-nums"
         :hint="t('wallets.form.balanceHint')"
         :error="balanceError"
-        @input="balance.onInput"
+        @input.capture="balance.onInput"
       />
 
       <AppInput

@@ -179,7 +179,7 @@ function onSubmit() {
         class="tabular-nums"
         :hint="t('categories.form.budgetHint')"
         :error="budgetError"
-        @input="budget.onInput"
+        @input.capture="budget.onInput"
       />
 
       <FormAlert v-if="error" :message="error" />

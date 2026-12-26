@@ -180,7 +180,7 @@ function onSubmit() {
         data-autofocus
         class="font-display text-lg font-semibold tabular-nums"
         :error="amountError"
-        @input="amount.onInput"
+        @input.capture="amount.onInput"
       />
 
       <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">

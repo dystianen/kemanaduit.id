@@ -185,7 +185,7 @@ function onSubmit() {
         placeholder="0"
         class="font-display text-lg font-semibold tabular-nums"
         :error="amountError"
-        @input="total.onInput"
+        @input.capture="total.onInput"
       />
       <SegmentedToggle v-model="me" :label="t('split.me')" :options="meOptions" />
 
@@ -236,7 +236,7 @@ function onSubmit() {
             autocomplete="off"
             placeholder="0"
             class="tabular-nums"
-            @input="p.amount.onInput"
+            @input.capture="p.amount.onInput"
           />
         </div>
         <div class="flex flex-wrap items-center gap-2">

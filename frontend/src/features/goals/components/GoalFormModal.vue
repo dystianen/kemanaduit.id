@@ -140,7 +140,7 @@ function onSubmit() {
         placeholder="0"
         class="font-display text-lg font-semibold tabular-nums"
         :error="targetError"
-        @input="target.onInput"
+        @input.capture="target.onInput"
       />
       <AppInput
         v-model="deadline"

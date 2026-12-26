@@ -125,7 +125,7 @@ async function undo(payment: number) {
         class="font-display text-lg font-semibold tabular-nums"
         :hint="t('debts.pay.hint')"
         :error="amountError"
-        @input="amount.onInput"
+        @input.capture="amount.onInput"
       />
       <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <AppSelect

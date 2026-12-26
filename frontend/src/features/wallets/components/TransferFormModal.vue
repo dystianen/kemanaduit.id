@@ -144,7 +144,7 @@ function onSubmit() {
         class="font-display text-lg font-semibold tabular-nums"
         data-autofocus
         :error="amountError"
-        @input="amount.onInput"
+        @input.capture="amount.onInput"
       />
       <div class="grid gap-4 sm:grid-cols-2">
         <AppInput
@@ -157,7 +157,7 @@ function onSubmit() {
           autocomplete="off"
           placeholder="0"
           :error="feeError"
-          @input="fee.onInput"
+          @input.capture="fee.onInput"
         />
         <AppInput
           v-model="date"

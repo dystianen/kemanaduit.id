@@ -3,8 +3,10 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-if [ ! -f .env ]; then
-  echo ".env tidak ditemukan" >&2
+ENV_FILE=.env
+[ -f "$ENV_FILE" ] || ENV_FILE=backend/.env
+if [ ! -f "$ENV_FILE" ]; then
+  echo ".env tidak ditemukan (dicari di ./.env dan backend/.env)" >&2
   exit 1
 fi
 
@@ -16,7 +18,7 @@ read_env() {
     case $line in
       "$key="*) val=${line#"$key="} ;;
     esac
-  done < .env
+  done < "$ENV_FILE"
   if [ "${#val}" -ge 2 ]; then
     case $val in
       \"*\") val=${val:1:${#val}-2} ;;

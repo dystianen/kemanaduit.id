@@ -3,9 +3,9 @@ services:
     image: docker.io/library/postgres:16
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-cashtracker}
+      POSTGRES_USER: ${POSTGRES_USER:-kemanaduit}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
-      POSTGRES_DB: ${POSTGRES_DB:-cashtracker}
+      POSTGRES_DB: ${POSTGRES_DB:-kemanaduit}
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -22,7 +22,7 @@ services:
     # .env also supplies DATA_ENCRYPTION_KEY and DATA_INDEX_KEY (required).
     env_file: .env
     environment:
-      DATABASE_URL: postgres://${POSTGRES_USER:-cashtracker}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-cashtracker}
+      DATABASE_URL: postgres://${POSTGRES_USER:-kemanaduit}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-kemanaduit}
       BIND_ADDR: 0.0.0.0:8080
       # Production safety flags: override .env on purpose.
       COOKIE_SECURE: "true"

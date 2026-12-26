@@ -82,10 +82,10 @@ Alternatif: unit per container lewat `podman generate systemd --new --files --na
 Buat folder `backups/`, lalu tambahkan ke `crontab -e` (jalankan dari root repo):
 
 ```cron
-0 2 * * * cd /path/ke/cash-tracker && podman compose exec -T db pg_dump -U cashtracker cashtracker | gzip > backups/$(date +\%F).sql.gz
+0 2 * * * cd /path/ke/cash-tracker && podman compose exec -T db pg_dump -U kemanaduit kemanaduit | gzip > backups/$(date +\%F).sql.gz
 ```
 
-Ganti `cashtracker` dengan `POSTGRES_USER`/`POSTGRES_DB` jika diubah. Restore: `gunzip -c backups/FILE.sql.gz | podman compose exec -T db psql -U cashtracker cashtracker`.
+Ganti `kemanaduit` dengan `POSTGRES_USER`/`POSTGRES_DB` jika diubah. Restore: `gunzip -c backups/FILE.sql.gz | podman compose exec -T db psql -U kemanaduit kemanaduit`.
 
 ### Uji deploy secara lokal
 

@@ -12,18 +12,18 @@ jobs:
       postgres:
         image: postgres:16
         env:
-          POSTGRES_USER: cashtracker
-          POSTGRES_PASSWORD: cashtracker
-          POSTGRES_DB: cashtracker
+          POSTGRES_USER: kemanaduit
+          POSTGRES_PASSWORD: kemanaduit
+          POSTGRES_DB: kemanaduit
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U cashtracker"
+          --health-cmd "pg_isready -U kemanaduit"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
     env:
-      DATABASE_URL: postgres://cashtracker:cashtracker@localhost:5432/cashtracker
+      DATABASE_URL: postgres://kemanaduit:kemanaduit@localhost:5432/kemanaduit
       # Fixed test-only keys (same as Config::for_tests). The server refuses to start
       # with them (weak-key check); tests build their config without reading env.
       DATA_ENCRYPTION_KEY: ERERERERERERERERERERERERERERERERERERERERERE=

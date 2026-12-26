@@ -571,6 +571,10 @@
       "denied": "Notifications are blocked in this browser. Allow them in the site settings, then reopen this page.",
       "needsInstall": "On iPhone/iPad, install the app first: Share → Add to Home Screen. Open it from the Home Screen, then turn this on.",
       "unsupported": "This browser doesn't support notifications."
+    },
+    "groups": {
+      "account": "Account",
+      "reports": "Reports & notifications"
     }
   },
   "pwa": {

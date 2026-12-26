@@ -571,6 +571,10 @@
       "denied": "Notifikasi diblokir di browser ini. Izinkan dari pengaturan situs, lalu buka halaman ini lagi.",
       "needsInstall": "Di iPhone/iPad, install aplikasi dulu: Share → Add to Home Screen. Buka dari Home Screen, lalu aktifkan di sini.",
       "unsupported": "Browser ini belum mendukung notifikasi."
+    },
+    "groups": {
+      "account": "Akun",
+      "reports": "Laporan & notifikasi"
     }
   },
   "pwa": {

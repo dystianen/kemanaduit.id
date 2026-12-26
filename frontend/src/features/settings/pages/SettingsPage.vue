@@ -229,60 +229,117 @@ async function logout() {
 </script>
 
 <template>
-  <div class="stagger grid items-start gap-5 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
-    <GlassCard as="section" padding="none" class="p-5 md:p-8" aria-labelledby="profile-heading">
-      <h2 id="profile-heading" class="text-xl text-fg">{{ t('settings.profile') }}</h2>
-      <p class="mt-1 text-sm text-fg-muted">{{ t('settings.profileDesc') }}</p>
-
-      <form
-        class="mt-6 flex flex-col gap-5"
-        data-test="settings-form"
-        novalidate
-        @submit.prevent="save"
+  <div class="stagger grid items-start gap-5 lg:grid-cols-2">
+    <div class="flex flex-col gap-5" role="group" aria-labelledby="settings-account">
+      <p
+        id="settings-account"
+        class="px-1 text-xs font-semibold tracking-wider text-fg-subtle uppercase"
       >
-        <AppInput
-          v-model="name"
-          :label="t('settings.displayName')"
-          :hint="t('settings.nameHint')"
-          data-test="settings-name"
-          maxlength="64"
-          autocomplete="nickname"
-          :error="nameError"
-        />
+        {{ t('settings.groups.account') }}
+      </p>
+      <GlassCard as="section" padding="none" class="p-5 md:p-6" aria-labelledby="profile-heading">
+        <h2 id="profile-heading" class="text-xl text-fg">{{ t('settings.profile') }}</h2>
+        <p class="mt-1 text-sm text-fg-muted">{{ t('settings.profileDesc') }}</p>
 
-        <div class="flex flex-col gap-3">
-          <AppSelect
-            v-model="zone"
-            :label="t('settings.timezone')"
-            data-test="settings-zone"
-            :options="zoneOptions"
-            :hint="zone === AUTO ? t('settings.zoneAutoHint') : undefined"
-          />
+        <form
+          class="mt-6 flex flex-col gap-5"
+          data-test="settings-form"
+          novalidate
+          @submit.prevent="save"
+        >
           <AppInput
-            v-if="zone === OTHER"
-            v-model="otherZone"
-            :label="t('settings.otherZone')"
-            data-test="settings-zone-other"
-            :placeholder="t('settings.zonePlaceholder')"
-            autocomplete="off"
-            autocapitalize="off"
-            spellcheck="false"
-            :hint="t('settings.zoneHint')"
-            :error="zoneError"
+            v-model="name"
+            :label="t('settings.displayName')"
+            :hint="t('settings.nameHint')"
+            data-test="settings-name"
+            maxlength="64"
+            autocomplete="nickname"
+            :error="nameError"
           />
+
+          <div class="flex flex-col gap-3">
+            <AppSelect
+              v-model="zone"
+              :label="t('settings.timezone')"
+              data-test="settings-zone"
+              :options="zoneOptions"
+              :hint="zone === AUTO ? t('settings.zoneAutoHint') : undefined"
+            />
+            <AppInput
+              v-if="zone === OTHER"
+              v-model="otherZone"
+              :label="t('settings.otherZone')"
+              data-test="settings-zone-other"
+              :placeholder="t('settings.zonePlaceholder')"
+              autocomplete="off"
+              autocapitalize="off"
+              spellcheck="false"
+              :hint="t('settings.zoneHint')"
+              :error="zoneError"
+            />
+          </div>
+
+          <FormAlert v-if="error" :message="error" />
+
+          <div class="flex justify-end">
+            <AppButton type="submit" variant="primary" :loading="saving">{{
+              t('common.save')
+            }}</AppButton>
+          </div>
+        </form>
+      </GlassCard>
+      <GlassCard
+        as="section"
+        padding="none"
+        class="p-5 md:p-6"
+        aria-labelledby="language-heading"
+        data-test="language-card"
+      >
+        <h2 id="language-heading" class="flex items-center gap-2 text-xl text-fg">
+          <Languages class="text-accent" :size="20" :stroke-width="1.75" aria-hidden="true" />
+          {{ t('settings.language.title') }}
+        </h2>
+        <p class="mt-1 text-sm text-fg-muted">{{ t('settings.language.desc') }}</p>
+        <div
+          class="mt-4 flex flex-wrap gap-2"
+          role="group"
+          :aria-label="t('settings.language.aria')"
+        >
+          <AppButton
+            v-for="l in LANGUAGES"
+            :key="l.value"
+            size="sm"
+            :lang="l.value"
+            :variant="session.me?.language === l.value ? 'primary' : 'ghost'"
+            :aria-pressed="session.me?.language === l.value"
+            :loading="languageSaving === l.value"
+            :disabled="languageSaving != null && languageSaving !== l.value"
+            :data-test="`language-${l.value}`"
+            @click="pickLanguage(l.value)"
+          >
+            {{ l.label }}
+          </AppButton>
         </div>
+      </GlassCard>
+      <LinkedAccountsCard />
 
-        <FormAlert v-if="error" :message="error" />
+      <GlassCard as="section" padding="none" class="p-5 md:p-6" aria-labelledby="session-heading">
+        <h2 id="session-heading" class="text-xl text-fg">{{ t('settings.session') }}</h2>
+        <p class="mt-1 text-sm text-fg-muted">{{ t('settings.sessionDesc') }}</p>
+        <AppButton class="mt-4" variant="danger" :loading="loggingOut" @click="logout">
+          <LogOut :size="18" :stroke-width="1.75" aria-hidden="true" />
+          {{ t('common.logout') }}
+        </AppButton>
+      </GlassCard>
+    </div>
 
-        <div class="flex justify-end">
-          <AppButton type="submit" variant="primary" :loading="saving">{{
-            t('common.save')
-          }}</AppButton>
-        </div>
-      </form>
-    </GlassCard>
-
-    <div class="flex flex-col gap-5">
+    <div class="flex flex-col gap-5" role="group" aria-labelledby="settings-reports">
+      <p
+        id="settings-reports"
+        class="px-1 text-xs font-semibold tracking-wider text-fg-subtle uppercase"
+      >
+        {{ t('settings.groups.reports') }}
+      </p>
       <GlassCard as="section" padding="none" class="p-5 md:p-6" aria-labelledby="cycle-heading">
         <h2 id="cycle-heading" class="text-xl text-fg">{{ t('settings.cycle.title') }}</h2>
         <p class="mt-1 text-sm text-fg-muted">{{ t('settings.cycle.desc') }}</p>
@@ -364,57 +421,11 @@ async function logout() {
           </div>
         </form>
       </GlassCard>
-
       <RemindersCard />
 
       <NotificationsCard />
 
-      <GlassCard
-        as="section"
-        padding="none"
-        class="p-5 md:p-6"
-        aria-labelledby="language-heading"
-        data-test="language-card"
-      >
-        <h2 id="language-heading" class="flex items-center gap-2 text-xl text-fg">
-          <Languages class="text-accent" :size="20" :stroke-width="1.75" aria-hidden="true" />
-          {{ t('settings.language.title') }}
-        </h2>
-        <p class="mt-1 text-sm text-fg-muted">{{ t('settings.language.desc') }}</p>
-        <div
-          class="mt-4 flex flex-wrap gap-2"
-          role="group"
-          :aria-label="t('settings.language.aria')"
-        >
-          <AppButton
-            v-for="l in LANGUAGES"
-            :key="l.value"
-            size="sm"
-            :lang="l.value"
-            :variant="session.me?.language === l.value ? 'primary' : 'ghost'"
-            :aria-pressed="session.me?.language === l.value"
-            :loading="languageSaving === l.value"
-            :disabled="languageSaving != null && languageSaving !== l.value"
-            :data-test="`language-${l.value}`"
-            @click="pickLanguage(l.value)"
-          >
-            {{ l.label }}
-          </AppButton>
-        </div>
-      </GlassCard>
-
-      <LinkedAccountsCard />
-
       <InstallAppCard />
-
-      <GlassCard as="section" padding="none" class="p-5 md:p-6" aria-labelledby="session-heading">
-        <h2 id="session-heading" class="text-xl text-fg">{{ t('settings.session') }}</h2>
-        <p class="mt-1 text-sm text-fg-muted">{{ t('settings.sessionDesc') }}</p>
-        <AppButton class="mt-4" variant="danger" :loading="loggingOut" @click="logout">
-          <LogOut :size="18" :stroke-width="1.75" aria-hidden="true" />
-          {{ t('common.logout') }}
-        </AppButton>
-      </GlassCard>
     </div>
   </div>
 </template>

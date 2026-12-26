@@ -70,7 +70,7 @@ const itemClass = (name: string) => [
 
     <RouterLink :to="{ name: 'overview' }" class="rail-brand" :aria-label="t('nav.logoHome')">
       <AppLogo :size="44" />
-      <span class="rail-label text-base font-semibold text-fg">kemanaduit</span>
+      <span class="rail-label rail-wordmark">Kemana<span class="text-accent">duit</span></span>
     </RouterLink>
 
     <ul class="rail-list flex-1">
@@ -155,6 +155,9 @@ const itemClass = (name: string) => [
 }
 .rail-toggle {
   @apply hidden;
+}
+.rail-wordmark {
+  @apply font-display text-[1.375rem] font-bold tracking-tight text-fg;
 }
 
 /*

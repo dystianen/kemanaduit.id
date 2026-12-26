@@ -31,12 +31,12 @@ export const mainNav: NavItem[] = [
     icon: ArrowLeftRight,
   },
   { name: 'wallets', labelKey: 'nav.wallets', icon: WalletCards },
-  { name: 'categories', labelKey: 'nav.categories', icon: Tags },
   { name: 'summary', labelKey: 'nav.summary', shortKey: 'nav.short.summary', icon: ChartPie },
   { name: 'recurring', labelKey: 'nav.recurring', icon: Repeat },
   { name: 'goals', labelKey: 'nav.goals', icon: PiggyBank },
   { name: 'debts', labelKey: 'nav.debts', icon: HandCoins },
   { name: 'groups', labelKey: 'nav.groups', icon: Users },
+  { name: 'categories', labelKey: 'nav.categories', icon: Tags },
 ]
 
 export const settingsNav: NavItem = { name: 'settings', labelKey: 'nav.settings', icon: Settings }

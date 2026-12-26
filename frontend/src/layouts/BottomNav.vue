@@ -21,8 +21,8 @@ const menuItems = [
   byName('goals'),
   byName('debts'),
   byName('wallets'),
-  byName('categories'),
   byName('groups'),
+  byName('categories'),
   settingsNav,
 ]
 const inMenu = (name: unknown) => menuItems.some((i) => i.name === name)

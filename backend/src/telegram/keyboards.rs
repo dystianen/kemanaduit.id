@@ -8,19 +8,39 @@ use crate::{
         bot::{self, Text},
         Lang,
     },
+    parser::WalletRef,
 };
 
 pub fn tx_actions(lang: Lang, tx_id: i64) -> Keyboard {
-    vec![vec![
-        InlineButton::Callback {
-            text: Text::BtnChangeCategory.get(lang).into(),
-            data: Callback::TxPickCategory(tx_id).encode(),
-        },
-        InlineButton::Callback {
+    vec![
+        vec![
+            InlineButton::Callback {
+                text: Text::BtnChangeCategory.get(lang).into(),
+                data: Callback::TxPickCategory(tx_id).encode(),
+            },
+            InlineButton::Callback {
+                text: Text::BtnChangeWallet.get(lang).into(),
+                data: Callback::TxPickWallet(tx_id).encode(),
+            },
+        ],
+        vec![InlineButton::Callback {
             text: Text::BtnDelete.get(lang).into(),
             data: Callback::TxDelete(tx_id).encode(),
-        },
-    ]]
+        }],
+    ]
+}
+
+/// The group's wallets except the one the transaction is in now, two per row.
+pub fn wallet_picker(wallets: &[WalletRef], current: i64, tx_id: i64) -> Keyboard {
+    let buttons: Vec<InlineButton> = wallets
+        .iter()
+        .filter(|w| w.id != current)
+        .map(|w| InlineButton::Callback {
+            text: format!("💼 {}", w.name),
+            data: Callback::TxSetWallet(tx_id, w.id).encode(),
+        })
+        .collect();
+    buttons.chunks(2).map(<[_]>::to_vec).collect()
 }
 
 pub fn category_picker(

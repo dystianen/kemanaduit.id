@@ -17,6 +17,7 @@ use crate::{
         transactions::{self, DeletedVia},
         types::DebtDirection,
         users::{self, Linked, TelegramIdentity},
+        wallets,
     },
     error::AppError,
     i18n::{
@@ -443,7 +444,11 @@ async fn process_callback(state: &AppState, cb: &CallbackQuery) -> anyhow::Resul
         _ => {}
     }
     let tx_id = match callback {
-        Callback::TxDelete(t) | Callback::TxPickCategory(t) | Callback::TxSetCategory(t, _) => t,
+        Callback::TxDelete(t)
+        | Callback::TxPickCategory(t)
+        | Callback::TxSetCategory(t, _)
+        | Callback::TxPickWallet(t)
+        | Callback::TxSetWallet(t, _) => t,
         _ => return Ok(None),
     };
 
@@ -504,6 +509,60 @@ async fn process_callback(state: &AppState, cb: &CallbackQuery) -> anyhow::Resul
             state
                 .bot
                 .edit_message(chat_id, message_id, &text, Some(kb))
+                .await?;
+        }
+        Callback::TxPickWallet(_) => {
+            let wals = wallets::refs(&state.pool, gid).await.map_err(app_err)?;
+            let kb = keyboards::wallet_picker(&wals, tx.wallet.id, tx_id);
+            if kb.is_empty() {
+                return Ok(Some(Text::OnlyOneWallet.get(lang).into()));
+            }
+            let text = msg.text.clone().unwrap_or_else(|| {
+                format::card(
+                    lang,
+                    format::recorded_header(lang, tx.kind),
+                    None,
+                    &tx,
+                    today_in(&user.timezone, (state.clock)()),
+                    None,
+                )
+            });
+            state
+                .bot
+                .edit_message(chat_id, message_id, &text, Some(kb))
+                .await?;
+        }
+        Callback::TxSetWallet(_, wallet_id) => {
+            let patch = transactions::TxPatch {
+                wallet_id: Some(wallet_id),
+                ..Default::default()
+            };
+            let updated =
+                match transactions::update(&state.pool, &state.crypto, gid, tx_id, patch, user.id)
+                    .await
+                {
+                    Ok(t) => t,
+                    Err(AppError::Validation(_)) => {
+                        return Ok(Some(Text::WalletUnusable.get(lang).into()))
+                    }
+                    Err(AppError::NotFound) => return tx_not_found(),
+                    Err(e) => return Err(app_err(e)),
+                };
+            state
+                .bot
+                .edit_message(
+                    chat_id,
+                    message_id,
+                    &format::card(
+                        lang,
+                        Text::WalletUpdated.get(lang),
+                        None,
+                        &updated,
+                        today_in(&user.timezone, (state.clock)()),
+                        None,
+                    ),
+                    Some(keyboards::tx_actions(lang, tx_id)),
+                )
                 .await?;
         }
         Callback::TxSetCategory(_, cat_id) => {

@@ -444,3 +444,69 @@ async fn bare_edit_and_delete_explain_the_code(pool: PgPool) {
     app.send_update(tg_text(3, TG, "/hapus")).await;
     assert!(app.bot.take()[0].text.starts_with("Format: /hapus KODE"));
 }
+
+#[sqlx::test(migrations = "./migrations")]
+async fn callback_change_wallet(pool: PgPool) {
+    let app = TestApp::new(pool.clone()).await;
+    let id = record_one(&app).await;
+
+    // Only the default wallet: the bot says so instead of an empty picker.
+    app.send_update(tg_callback(10, TG, &format!("tw:{id}"), 77))
+        .await;
+    let sent = app.bot.take();
+    assert!(sent
+        .iter()
+        .any(|s| s.kind == SentKind::Answer && s.text.starts_with("Baru ada satu kantong")));
+
+    let gid: i64 = sqlx::query_scalar("SELECT group_id FROM transactions WHERE id = $1")
+        .bind(id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let bca: i64 = sqlx::query_scalar(
+        "INSERT INTO wallets (group_id, name, kind) VALUES ($1, 'BCA', 'bank') RETURNING id",
+    )
+    .bind(gid)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+
+    app.send_update(tg_callback(11, TG, &format!("tw:{id}"), 77))
+        .await;
+    let sent = app.bot.take();
+    let edit = sent.iter().find(|s| s.kind == SentKind::Edit).unwrap();
+    let kb = edit.kb.as_ref().unwrap();
+    assert_eq!(kb.len(), 1, "the current wallet is left out");
+    match &kb[0][0] {
+        InlineButton::Callback { text, data } => {
+            assert_eq!(text, "💼 BCA");
+            assert_eq!(data, &format!("tx:{id}:{bca}"));
+        }
+        other => panic!("{other:?}"),
+    }
+
+    app.send_update(tg_callback(12, TG, &format!("tx:{id}:{bca}"), 77))
+        .await;
+    let sent = app.bot.take();
+    let edit = sent.iter().find(|s| s.kind == SentKind::Edit).unwrap();
+    assert!(
+        edit.text.starts_with("✅ Kantong diperbarui"),
+        "{}",
+        edit.text
+    );
+    assert!(edit.text.contains("BCA"), "{}", edit.text);
+    let got: i64 = sqlx::query_scalar("SELECT wallet_id FROM transactions WHERE id = $1")
+        .bind(id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(got, bca);
+
+    // A wallet from another group is refused.
+    app.send_update(tg_callback(13, TG, &format!("tx:{id}:999999"), 77))
+        .await;
+    let sent = app.bot.take();
+    assert!(sent
+        .iter()
+        .any(|s| s.kind == SentKind::Answer && s.text == "Kantong itu sudah tidak ada"));
+}

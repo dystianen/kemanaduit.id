@@ -5,6 +5,10 @@ pub enum Callback {
     TxDelete(i64),
     TxPickCategory(i64),
     TxSetCategory(i64, i64),
+    /// `tw:tx`: show the wallets to move the transaction to.
+    TxPickWallet(i64),
+    /// `tx:tx:wallet`: move the transaction to that wallet.
+    TxSetWallet(i64, i64),
     PromptCategory(i64, i64),
     LearnKeyword(i64, bool),
     SetGroup(i64),
@@ -22,6 +26,8 @@ impl Callback {
             Callback::TxDelete(t) => format!("td:{t}"),
             Callback::TxPickCategory(t) => format!("tc:{t}"),
             Callback::TxSetCategory(t, c) => format!("ts:{t}:{c}"),
+            Callback::TxPickWallet(t) => format!("tw:{t}"),
+            Callback::TxSetWallet(t, w) => format!("tx:{t}:{w}"),
             Callback::PromptCategory(p, c) => format!("pc:{p}:{c}"),
             Callback::LearnKeyword(p, yes) => format!("kw:{p}:{}", u8::from(*yes)),
             Callback::SetGroup(g) => format!("g:{g}"),
@@ -43,6 +49,8 @@ impl Callback {
             "td" => Callback::TxDelete(num()?),
             "tc" => Callback::TxPickCategory(num()?),
             "ts" => Callback::TxSetCategory(num()?, num()?),
+            "tw" => Callback::TxPickWallet(num()?),
+            "tx" => Callback::TxSetWallet(num()?, num()?),
             "pc" => Callback::PromptCategory(num()?, num()?),
             "kw" => {
                 let p = num()?;
@@ -71,6 +79,8 @@ mod tests {
             Callback::TxDelete(1),
             Callback::TxPickCategory(22),
             Callback::TxSetCategory(3, 4),
+            Callback::TxPickWallet(i64::MAX),
+            Callback::TxSetWallet(i64::MAX, i64::MAX),
             Callback::PromptCategory(5, 6),
             Callback::LearnKeyword(7, true),
             Callback::LearnKeyword(8, false),

@@ -30,6 +30,10 @@ pub struct Config {
     pub gemini_api_key: Option<ApiKey>,
     /// `GEMINI_MODEL` (default `gemini-3.5-flash-lite`).
     pub gemini_model: String,
+    /// `VAPID_PRIVATE_KEY`: enables Web Push (generate: `cash-tracker vapid-keys`).
+    pub vapid_private_key: Option<ApiKey>,
+    /// `VAPID_SUBJECT`: contact for push services (`mailto:` or `https:`); default `PUBLIC_URL`.
+    pub vapid_subject: String,
 }
 
 /// A third-party API key; never printed by `Debug`.
@@ -131,6 +135,16 @@ impl Config {
                 .filter(|k| !k.is_empty())
                 .map(ApiKey),
             gemini_model: env_or("GEMINI_MODEL", "gemini-3.5-flash-lite"),
+            vapid_private_key: std::env::var("VAPID_PRIVATE_KEY")
+                .ok()
+                .map(|k| k.trim().to_string())
+                .filter(|k| !k.is_empty())
+                .map(ApiKey),
+            vapid_subject: std::env::var("VAPID_SUBJECT")
+                .ok()
+                .map(|k| k.trim().to_string())
+                .filter(|k| !k.is_empty())
+                .unwrap_or_else(|| env_or("PUBLIC_URL", "http://localhost:5173")),
         };
         if config.telegram_mode != TelegramMode::Off && config.bot_token.is_empty() {
             bail!("TELEGRAM_BOT_TOKEN is required unless TELEGRAM_MODE=off");
@@ -158,6 +172,8 @@ impl Config {
             data_index_key: crypto::test_index_key(),
             gemini_api_key: None,
             gemini_model: "test-model".to_string(),
+            vapid_private_key: None,
+            vapid_subject: "mailto:test@example.com".to_string(),
         }
     }
 }

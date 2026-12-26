@@ -28,6 +28,7 @@ pub struct TestApp {
     pub router: Router,
     pub pool: PgPool,
     pub bot: Arc<RecordingBotApi>,
+    pub push: Arc<cash_tracker::push::RecordingPushSender>,
     pub state: AppState,
     now: Arc<Mutex<DateTime<Utc>>>,
 }
@@ -59,6 +60,7 @@ impl TestApp {
     ) -> TestApp {
         identity_schema(&pool).await;
         let bot = Arc::new(RecordingBotApi::default());
+        let push = Arc::new(cash_tracker::push::RecordingPushSender::default());
         let now = Arc::new(Mutex::new(Utc::now()));
         let clock_now = now.clone();
         let crypto = Arc::new(Crypto::new(
@@ -72,6 +74,10 @@ impl TestApp {
             bot: bot.clone(),
             receipts: reader,
             google: Some(Arc::new(cash_tracker::google::FakeGoogleVerifier)),
+            push: Some(cash_tracker::push::Push {
+                sender: push.clone(),
+                public_key: "test-vapid-public-key".to_string(),
+            }),
             clock: Arc::new(move || *clock_now.lock().unwrap_or_else(|e| e.into_inner())),
         };
         TestApp {
@@ -79,6 +85,7 @@ impl TestApp {
             state,
             pool,
             bot,
+            push,
             now,
         }
     }

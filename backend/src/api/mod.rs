@@ -37,6 +37,10 @@ pub fn router(dev_login: bool) -> Router<AppState> {
         .route("/me/active-group", put(me::set_active_group))
         .route("/me/google", post(me::link_google))
         .route("/me/telegram-link", post(me::telegram_link))
+        .route("/me/push", post(me::push_subscribe))
+        // POST, not DELETE: the web client sends no body with DELETE.
+        .route("/me/push/unsubscribe", post(me::push_unsubscribe))
+        .route("/me/push/test", post(me::push_test))
         .route("/me/progress", get(progress::mine))
         .route("/groups", get(groups::list).post(groups::create))
         .route(

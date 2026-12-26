@@ -10,11 +10,12 @@ use sqlx::PgPool;
 use super::extract::{ApiJson, CurrentUser};
 use crate::{
     domain::{
-        groups, sessions,
+        groups, push_subscriptions, sessions,
         users::{self, Linked, ProfilePatch, User},
     },
     error::{AppError, AppResult},
-    i18n::{Lang, Msg},
+    i18n::{self, Lang, Msg},
+    push::{Notification, Push, Subscription},
     state::AppState,
 };
 
@@ -139,4 +140,83 @@ pub async fn telegram_link(
     Ok(Json(json!({
         "url": format!("https://t.me/{}?start=link_{token}", state.config.bot_username),
     })))
+}
+
+#[derive(Deserialize)]
+pub struct PushKeys {
+    p256dh: String,
+    auth: String,
+}
+
+/// `PushSubscription.toJSON()` from the browser.
+#[derive(Deserialize)]
+pub struct PushSubscriptionBody {
+    endpoint: String,
+    keys: PushKeys,
+}
+
+#[derive(Deserialize)]
+pub struct PushEndpointBody {
+    endpoint: String,
+}
+
+fn push_service(state: &AppState) -> AppResult<&Push> {
+    state
+        .push
+        .as_ref()
+        .ok_or(AppError::Validation(Msg::PushOff))
+}
+
+fn decode_key(v: &str, len: usize) -> AppResult<Vec<u8>> {
+    use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
+    URL_SAFE_NO_PAD
+        .decode(v.trim().trim_end_matches('='))
+        .ok()
+        .filter(|b| b.len() == len)
+        .ok_or(AppError::Validation(Msg::PushInvalid))
+}
+
+/// Turns notifications on for this device (idempotent; the app re-sends it on start).
+pub async fn push_subscribe(
+    State(state): State<AppState>,
+    cu: CurrentUser,
+    ApiJson(body): ApiJson<PushSubscriptionBody>,
+) -> AppResult<axum::http::StatusCode> {
+    push_service(&state)?;
+    let endpoint = body.endpoint.trim();
+    if !endpoint.starts_with("https://") || endpoint.len() > 2048 {
+        return Err(AppError::Validation(Msg::PushInvalid));
+    }
+    let sub = Subscription {
+        endpoint: endpoint.to_string(),
+        p256dh: decode_key(&body.keys.p256dh, 65)?,
+        auth: decode_key(&body.keys.auth, 16)?,
+    };
+    push_subscriptions::upsert(&state.pool, cu.user.id, &sub).await?;
+    Ok(axum::http::StatusCode::NO_CONTENT)
+}
+
+/// Turns notifications off for this device.
+pub async fn push_unsubscribe(
+    State(state): State<AppState>,
+    cu: CurrentUser,
+    ApiJson(body): ApiJson<PushEndpointBody>,
+) -> AppResult<axum::http::StatusCode> {
+    push_subscriptions::remove(&state.pool, cu.user.id, body.endpoint.trim()).await?;
+    Ok(axum::http::StatusCode::NO_CONTENT)
+}
+
+/// Sends a test notification to the user's devices; `sent` is how many accepted it.
+pub async fn push_test(State(state): State<AppState>, cu: CurrentUser) -> AppResult<Json<Value>> {
+    let push = push_service(&state)?;
+    let (title, body) = i18n::push::test(cu.user.language);
+    let n = Notification {
+        title,
+        body,
+        url: "/dashboard/settings".to_string(),
+        tag: "test".to_string(),
+    };
+    let sent =
+        push_subscriptions::send_to_user(&state.pool, push.sender.as_ref(), cu.user.id, &n).await;
+    Ok(Json(json!({ "sent": sent })))
 }

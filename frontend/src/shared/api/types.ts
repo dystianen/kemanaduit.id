@@ -14,6 +14,8 @@ export interface AppConfig {
   google_client_id?: string | null
   /** Receipt scanning is configured on the server. */
   receipt_scan?: boolean
+  /** Web Push public key (VAPID); null when notifications are not configured. */
+  vapid_public_key?: string | null
 }
 
 export interface GroupSummary {

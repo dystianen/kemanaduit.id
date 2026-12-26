@@ -15,6 +15,7 @@ pub mod name_privacy;
 pub mod period;
 pub mod progress;
 pub mod prompts;
+pub mod push_subscriptions;
 pub mod receipts;
 pub mod recurring;
 pub mod reminders;

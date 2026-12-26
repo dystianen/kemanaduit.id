@@ -382,7 +382,8 @@ async fn config_endpoint_is_public(pool: PgPool) {
             "bot_username": "test_bot",
             "dev_login": true,
             "google_client_id": "test-client",
-            "receipt_scan": true
+            "receipt_scan": true,
+            "vapid_public_key": "test-vapid-public-key"
         })
     );
 }

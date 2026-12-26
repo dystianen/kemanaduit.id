@@ -23,6 +23,7 @@ import GlassCard from '@/shared/ui/GlassCard.vue'
 import { useToast } from '@/shared/ui/useToast'
 import InstallAppCard from '../components/InstallAppCard.vue'
 import LinkedAccountsCard from '../components/LinkedAccountsCard.vue'
+import NotificationsCard from '../components/NotificationsCard.vue'
 import RemindersCard from '../components/RemindersCard.vue'
 
 const session = useSessionStore()
@@ -365,6 +366,8 @@ async function logout() {
       </GlassCard>
 
       <RemindersCard />
+
+      <NotificationsCard />
 
       <GlassCard
         as="section"

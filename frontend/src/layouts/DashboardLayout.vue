@@ -2,9 +2,11 @@
 import ProgressCelebrator from '@/features/progress/components/ProgressCelebrator.vue'
 import { useI18n } from 'vue-i18n'
 import { CloudOff } from 'lucide-vue-next'
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { useAppConfig } from '@/features/auth/api'
 import { useSessionStore } from '@/features/auth/store'
+import { syncPushSubscription } from '@/features/settings/lib/push'
 import { queryClient } from '@/shared/api/queryClient'
 import { usePullToRefresh } from '@/shared/lib/usePullToRefresh'
 import { useRefreshOnReturn } from '@/shared/lib/useRefreshOnReturn'
@@ -26,6 +28,16 @@ const router = useRouter()
 const toast = useToast()
 const { t } = useI18n()
 const sidebar = useSidebar()
+
+// A device with notifications on re-sends its subscription for whoever is signed in now.
+const config = useAppConfig()
+watch(
+  () => [session.me?.id, config.data.value?.vapid_public_key] as const,
+  ([id, key]) => {
+    if (id && key) void syncPushSubscription(key)
+  },
+  { immediate: true },
+)
 
 const retrying = ref(false)
 

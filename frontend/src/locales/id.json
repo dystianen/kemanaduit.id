@@ -535,12 +535,12 @@
     "sessionDesc": "Keluar dari dashboard di perangkat ini.",
     "reminders": {
       "title": "Pengingat",
-      "desc": "Dikirim lewat Telegram.",
+      "desc": "Pengingat harian lewat Telegram dan notifikasi perangkat (kalau aktif).",
       "daily": "Pengingat harian",
       "dailyDesc": "Hanya dikirim kalau hari itu belum ada catatan.",
       "hour": "Jam pengingat",
       "weekly": "Ringkasan mingguan",
-      "weeklyDesc": "Senin pagi: total minggu lalu, kategori terbesar, dan perbandingan dengan minggu sebelumnya.",
+      "weeklyDesc": "Senin pagi lewat Telegram: total minggu lalu, kategori terbesar, dan perbandingan dengan minggu sebelumnya.",
       "saved": "Pengingat disimpan."
     },
     "linkedDesc": "Masuk dengan salah satunya, datanya tetap satu akun.",
@@ -555,7 +555,23 @@
       "linked": "Telegram terhubung. Sekarang bisa catat lewat chat.",
       "failed": "Gagal membuat link Telegram. Coba lagi."
     },
-    "nameHint": "Nama dari Telegram/Google disimpan tersamar, jadi tidak ada yang bisa membaca nama lengkapmu, termasuk pemilik server. Nama yang kamu ketik di sini terlihat oleh anggota grup, jadi pakai nama panggilan saja."
+    "nameHint": "Nama dari Telegram/Google disimpan tersamar, jadi tidak ada yang bisa membaca nama lengkapmu, termasuk pemilik server. Nama yang kamu ketik di sini terlihat oleh anggota grup, jadi pakai nama panggilan saja.",
+    "push": {
+      "title": "Notifikasi di perangkat ini",
+      "desc": "Pengingat harian dan peringatan budget muncul langsung di HP atau laptop ini, tanpa perlu Telegram.",
+      "enable": "Aktifkan notifikasi",
+      "disable": "Matikan",
+      "test": "Kirim tes",
+      "on": "Aktif di perangkat ini.",
+      "enabled": "Notifikasi aktif.",
+      "disabled": "Notifikasi dimatikan di perangkat ini.",
+      "failed": "Gagal mengatur notifikasi. Coba lagi.",
+      "testSent": "Notifikasi tes dikirim.",
+      "testNone": "Belum ada perangkat yang menerima. Aktifkan lagi.",
+      "denied": "Notifikasi diblokir di browser ini. Izinkan dari pengaturan situs, lalu buka halaman ini lagi.",
+      "needsInstall": "Di iPhone/iPad, install aplikasi dulu: Share → Add to Home Screen. Buka dari Home Screen, lalu aktifkan di sini.",
+      "unsupported": "Browser ini belum mendukung notifikasi."
+    }
   },
   "pwa": {
     "updateAvailable": "Versi baru Kemanaduit tersedia",

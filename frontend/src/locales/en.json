@@ -535,12 +535,12 @@
     "sessionDesc": "Log out of the dashboard on this device.",
     "reminders": {
       "title": "Reminders",
-      "desc": "Sent on Telegram.",
+      "desc": "Daily reminder on Telegram and device notifications (if on).",
       "daily": "Daily reminder",
       "dailyDesc": "Only sent when nothing was recorded that day.",
       "hour": "Reminder time",
       "weekly": "Weekly summary",
-      "weeklyDesc": "Monday morning: last week's totals, top categories, and how it compares with the week before.",
+      "weeklyDesc": "Monday morning on Telegram: last week's totals, top categories, and how it compares with the week before.",
       "saved": "Reminders saved."
     },
     "linkedDesc": "Sign in with either one; it's the same account.",
@@ -555,7 +555,23 @@
       "linked": "Telegram connected. You can record by chat now.",
       "failed": "Couldn't make the Telegram link. Try again."
     },
-    "nameHint": "Names from Telegram/Google are stored masked, so nobody can read your full name, the server owner included. A name you type here is shown to your group members, so a nickname is best."
+    "nameHint": "Names from Telegram/Google are stored masked, so nobody can read your full name, the server owner included. A name you type here is shown to your group members, so a nickname is best.",
+    "push": {
+      "title": "Notifications on this device",
+      "desc": "Daily reminders and budget alerts show up right on this phone or laptop, no Telegram needed.",
+      "enable": "Turn on notifications",
+      "disable": "Turn off",
+      "test": "Send a test",
+      "on": "On for this device.",
+      "enabled": "Notifications are on.",
+      "disabled": "Notifications turned off on this device.",
+      "failed": "Couldn't set up notifications. Please try again.",
+      "testSent": "Test notification sent.",
+      "testNone": "No device received it. Turn notifications on again.",
+      "denied": "Notifications are blocked in this browser. Allow them in the site settings, then reopen this page.",
+      "needsInstall": "On iPhone/iPad, install the app first: Share → Add to Home Screen. Open it from the Home Screen, then turn this on.",
+      "unsupported": "This browser doesn't support notifications."
+    }
   },
   "pwa": {
     "updateAvailable": "A new version of Kemanaduit is available",

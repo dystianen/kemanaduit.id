@@ -16,6 +16,13 @@ use sqlx::postgres::PgPoolOptions;
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
+    // `cash-tracker vapid-keys`: print a new Web Push key pair for .env and exit.
+    if std::env::args().nth(1).as_deref() == Some("vapid-keys") {
+        let (private, public) = cash_tracker::push::VapidKeys::generate();
+        println!("VAPID_PRIVATE_KEY={private}");
+        println!("# public key (sent to browsers via /api/config): {public}");
+        return Ok(());
+    }
     tracing_subscriber::fmt()
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_default_env()
@@ -93,6 +100,20 @@ async fn main() -> anyhow::Result<()> {
             as Arc<dyn cash_tracker::google::GoogleVerifier>
     });
     tracing::info!(enabled = google.is_some(), "google sign-in");
+    let push = match &config.vapid_private_key {
+        Some(key) => {
+            let keys = cash_tracker::push::VapidKeys::from_base64url(key.expose())?;
+            let public_key = keys.public_key().to_string();
+            let sender =
+                cash_tracker::push::HttpPushSender::new(keys, config.vapid_subject.clone())?;
+            Some(cash_tracker::push::Push {
+                sender: Arc::new(sender),
+                public_key,
+            })
+        }
+        None => None,
+    };
+    tracing::info!(enabled = push.is_some(), "web push");
     let state = AppState {
         pool,
         config: Arc::new(config),
@@ -100,10 +121,12 @@ async fn main() -> anyhow::Result<()> {
         bot,
         receipts,
         google,
+        push,
         clock: Arc::new(chrono::Utc::now),
     };
     tokio::spawn(cash_tracker::telegram::recurring::run(state.clone()));
-    if mode != TelegramMode::Off {
+    // Daily reminders etc. go to Telegram and/or Web Push.
+    if mode != TelegramMode::Off || state.push.is_some() {
         tokio::spawn(notify::run(state.clone()));
     }
     if let Some(api) = polling_api {

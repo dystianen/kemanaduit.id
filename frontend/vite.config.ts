@@ -66,6 +66,8 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // Push notifications (daily reminder, budget alerts): public/push-sw.js.
+        importScripts: ['push-sw.js'],
         globPatterns: ['**/*.{js,css,html,svg,woff2,webp,png}'],
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [BACKEND],

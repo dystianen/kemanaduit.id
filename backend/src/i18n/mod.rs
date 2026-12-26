@@ -13,6 +13,7 @@ mod errors;
 pub mod insights;
 pub mod plans;
 pub mod progress;
+pub mod push;
 pub mod recurring;
 pub mod splits;
 pub mod tags;

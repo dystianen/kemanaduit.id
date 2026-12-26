@@ -10,8 +10,10 @@ use crate::error::AppResult;
 /// Ids of Telegram users with at least one scheduled message turned on.
 pub async fn candidates(pool: &PgPool) -> AppResult<Vec<i64>> {
     Ok(sqlx::query_scalar(
-        "SELECT id FROM users WHERE telegram_id_enc IS NOT NULL \
-         AND (reminder_enabled OR weekly_summary) ORDER BY id",
+        "SELECT u.id FROM users u WHERE (u.reminder_enabled OR u.weekly_summary) \
+         AND (u.telegram_id_enc IS NOT NULL \
+              OR EXISTS (SELECT 1 FROM push_subscriptions p WHERE p.user_id = u.id)) \
+         ORDER BY u.id",
     )
     .fetch_all(pool)
     .await?)

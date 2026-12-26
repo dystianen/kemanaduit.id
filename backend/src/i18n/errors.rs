@@ -68,6 +68,8 @@ pub enum Msg {
     TelegramTaken,
     GoogleOff,
     TelegramOff,
+    PushOff,
+    PushInvalid,
     LoginFailed,
     PersonLength,
     DebtAmount,
@@ -310,6 +312,14 @@ impl Msg {
             Msg::GoogleOff => (
                 "Login Google belum diaktifkan di server ini.",
                 "Google sign-in isn't set up on this server.",
+            ),
+            Msg::PushOff => (
+                "Notifikasi belum diaktifkan di server ini.",
+                "Notifications aren't set up on this server.",
+            ),
+            Msg::PushInvalid => (
+                "Data notifikasi dari browser tidak valid. Coba aktifkan lagi.",
+                "The browser sent invalid notification data. Try turning it on again.",
             ),
             Msg::TelegramOff => (
                 "Bot Telegram belum diatur di server ini.",

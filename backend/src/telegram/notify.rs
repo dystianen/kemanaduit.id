@@ -11,7 +11,7 @@ use crate::{
         budgets::{self, BudgetAlert},
         categories, groups, insights,
         period::{self, Period},
-        reminders, reports,
+        push_subscriptions, reminders, reports,
         transactions::TxView,
         types::TxKind,
         users::{self, User},
@@ -23,6 +23,7 @@ use crate::{
         Lang,
     },
     parser::amount::parse_amount_token,
+    push::Notification,
     state::AppState,
     util::format_rupiah,
 };
@@ -73,19 +74,18 @@ pub fn alert_text(lang: Lang, a: &BudgetAlert) -> String {
     )
 }
 
-/// Checks the budgets touched by freshly recorded transactions and returns
-/// the alert lines (empty when nothing crossed a threshold). Only spending
-/// dated in the current monthly period counts.
-pub async fn budget_alerts(
+/// Budgets touched by freshly recorded transactions that just crossed a threshold. Only
+/// spending dated in the current monthly period counts.
+async fn budget_alert_items(
     state: &AppState,
     user: &User,
     gid: i64,
     txs: &[TxView],
-) -> anyhow::Result<Vec<String>> {
+) -> anyhow::Result<Vec<BudgetAlert>> {
     let today = period::today_in(&user.timezone, (state.clock)());
     let (from, to) = month_range(user, today);
     let mut seen = Vec::new();
-    let mut lines = Vec::new();
+    let mut alerts = Vec::new();
     for tx in txs {
         let Some(cat) = tx.category.as_ref() else {
             continue;
@@ -102,30 +102,84 @@ pub async fn budget_alerts(
             .await
             .map_err(app_err)?
         {
-            lines.push(alert_text(user.language, &a));
+            alerts.push(a);
         }
     }
-    Ok(lines)
+    Ok(alerts)
 }
 
-/// Sends budget alerts for a transaction recorded outside the bot (dashboard)
-/// to the author's Telegram chat. Failures are logged, never returned.
+/// Checks the budgets touched by freshly recorded transactions and returns
+/// the alert lines (empty when nothing crossed a threshold).
+pub async fn budget_alerts(
+    state: &AppState,
+    user: &User,
+    gid: i64,
+    txs: &[TxView],
+) -> anyhow::Result<Vec<String>> {
+    Ok(budget_alert_items(state, user, gid, txs)
+        .await?
+        .iter()
+        .map(|a| alert_text(user.language, a))
+        .collect())
+}
+
+/// Budget alert as a push notification; opens the budget's category in Summary.
+fn budget_push(lang: Lang, a: &BudgetAlert) -> Notification {
+    let (title, body) = i18n::push::budget(
+        lang,
+        &a.icon,
+        &a.name,
+        a.threshold,
+        &format_rupiah(a.spent),
+        &format_rupiah(a.budget),
+    );
+    Notification {
+        title,
+        body,
+        url: "/dashboard/summary".to_string(),
+        tag: format!("budget-{}", a.category_id),
+    }
+}
+
+/// Sends budget alerts for a transaction recorded outside the bot (dashboard) to the
+/// author's Telegram chat and devices with push on. Failures are logged, never returned.
 pub async fn alert_after_web_create(state: &AppState, user: &User, gid: i64, tx: &TxView) {
-    let Some(chat_id) = user.telegram_id else {
+    if user.telegram_id.is_none() && state.push.is_none() {
         return;
-    };
-    match budget_alerts(state, user, gid, std::slice::from_ref(tx)).await {
-        Ok(lines) if !lines.is_empty() => {
-            if let Err(e) = state
-                .bot
-                .send_message(chat_id, &lines.join("\n"), None)
-                .await
-            {
-                tracing::warn!(error = %e, "budget alert send failed");
-            }
+    }
+    let alerts = match budget_alert_items(state, user, gid, std::slice::from_ref(tx)).await {
+        Ok(a) => a,
+        Err(e) => {
+            tracing::warn!(error = %e, "budget alert check failed");
+            return;
         }
-        Ok(_) => {}
-        Err(e) => tracing::warn!(error = %e, "budget alert check failed"),
+    };
+    if alerts.is_empty() {
+        return;
+    }
+    if let Some(chat_id) = user.telegram_id {
+        let lines: Vec<String> = alerts
+            .iter()
+            .map(|a| alert_text(user.language, a))
+            .collect();
+        if let Err(e) = state
+            .bot
+            .send_message(chat_id, &lines.join("\n"), None)
+            .await
+        {
+            tracing::warn!(error = %e, "budget alert send failed");
+        }
+    }
+    if let Some(push) = &state.push {
+        for a in &alerts {
+            push_subscriptions::send_to_user(
+                &state.pool,
+                push.sender.as_ref(),
+                user.id,
+                &budget_push(user.language, a),
+            )
+            .await;
+        }
     }
 }
 
@@ -316,45 +370,45 @@ pub async fn tick(state: &AppState, now: DateTime<Utc>) -> anyhow::Result<TickSt
 
 async fn tick_user(state: &AppState, user: &User, now: DateTime<Utc>) -> anyhow::Result<TickStats> {
     let mut stats = TickStats::default();
-    let Some(chat_id) = user.telegram_id else {
-        return Ok(stats);
-    };
+    let chat = user.telegram_id;
     let tz: Tz = user.timezone.parse().unwrap_or(chrono_tz::Asia::Jakarta);
     let local = now.with_timezone(&tz);
     let today = local.date_naive();
     let hour = local.hour();
 
-    if user.weekly_summary
-        && today.weekday() == Weekday::Mon
-        && hour == WEEKLY_HOUR
-        && reminders::claim_weekly(&state.pool, user.id, today)
-            .await
-            .map_err(app_err)?
-    {
-        if let Some(mut text) = weekly_summary_text(state, user, today).await? {
-            if let Ok(s) =
-                crate::domain::challenges::state(&state.pool, user, user.active_group_id, now).await
-            {
-                text.push_str(&crate::i18n::challenges::weekly_footer(user.language, &s));
+    // Weekly summary and period insights are Telegram-only (too long for a notification).
+    if let Some(chat_id) = chat.filter(|_| user.weekly_summary) {
+        if today.weekday() == Weekday::Mon
+            && hour == WEEKLY_HOUR
+            && reminders::claim_weekly(&state.pool, user.id, today)
+                .await
+                .map_err(app_err)?
+        {
+            if let Some(mut text) = weekly_summary_text(state, user, today).await? {
+                if let Ok(s) =
+                    crate::domain::challenges::state(&state.pool, user, user.active_group_id, now)
+                        .await
+                {
+                    text.push_str(&crate::i18n::challenges::weekly_footer(user.language, &s));
+                }
+                send_logged(state, chat_id, &text).await;
+                stats.weekly += 1;
             }
-            send_logged(state, chat_id, &text).await;
-            stats.weekly += 1;
         }
-    }
 
-    // First day of a new monthly period: insights of the one that just ended.
-    let start_day = u32::try_from(user.period_start_day).unwrap_or(1);
-    if user.weekly_summary
-        && hour == WEEKLY_HOUR
-        && period::range(Period::Month, today, start_day).0 == today
-        && reminders::claim_insight(&state.pool, user.id, today)
-            .await
-            .map_err(app_err)?
-    {
-        let (from, to) = period::range(Period::Month, today - Duration::days(1), start_day);
-        if let Some(text) = insight_text(state, user, from, to, true).await? {
-            send_logged(state, chat_id, &text).await;
-            stats.insights += 1;
+        // First day of a new monthly period: insights of the one that just ended.
+        let start_day = u32::try_from(user.period_start_day).unwrap_or(1);
+        if hour == WEEKLY_HOUR
+            && period::range(Period::Month, today, start_day).0 == today
+            && reminders::claim_insight(&state.pool, user.id, today)
+                .await
+                .map_err(app_err)?
+        {
+            let (from, to) = period::range(Period::Month, today - Duration::days(1), start_day);
+            if let Some(text) = insight_text(state, user, from, to, true).await? {
+                send_logged(state, chat_id, &text).await;
+                stats.insights += 1;
+            }
         }
     }
 
@@ -370,15 +424,27 @@ async fn tick_user(state: &AppState, user: &User, now: DateTime<Utc>) -> anyhow:
         let streak = crate::domain::progress::streak(&state.pool, user, now)
             .await
             .unwrap_or(0);
-        let mut text = String::new();
-        if streak > 0 {
-            text.push_str(&crate::i18n::progress::reminder_streak(
-                user.language,
-                streak,
-            ));
+        if let Some(chat_id) = chat {
+            let mut text = String::new();
+            if streak > 0 {
+                text.push_str(&crate::i18n::progress::reminder_streak(
+                    user.language,
+                    streak,
+                ));
+            }
+            text.push_str(Text::ReminderNudge.get(user.language));
+            send_logged(state, chat_id, &text).await;
         }
-        text.push_str(Text::ReminderNudge.get(user.language));
-        send_logged(state, chat_id, &text).await;
+        if let Some(push) = &state.push {
+            let (title, body) = i18n::push::reminder(user.language, streak);
+            let n = Notification {
+                title,
+                body,
+                url: "/dashboard/transactions?new=1".to_string(),
+                tag: "daily-reminder".to_string(),
+            };
+            push_subscriptions::send_to_user(&state.pool, push.sender.as_ref(), user.id, &n).await;
+        }
         stats.reminders += 1;
     }
     Ok(stats)

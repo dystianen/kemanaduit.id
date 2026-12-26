@@ -4,7 +4,7 @@ use chrono::{DateTime, Utc};
 use sqlx::PgPool;
 
 use crate::{
-    ai::ReceiptReader, config::Config, crypto::Crypto, google::GoogleVerifier,
+    ai::ReceiptReader, config::Config, crypto::Crypto, google::GoogleVerifier, push::Push,
     telegram::client::BotApi,
 };
 
@@ -18,5 +18,7 @@ pub struct AppState {
     pub receipts: Option<Arc<dyn ReceiptReader>>,
     /// Google sign-in; `None` when `GOOGLE_CLIENT_ID` is not set.
     pub google: Option<Arc<dyn GoogleVerifier>>,
+    /// Web Push; `None` when `VAPID_PRIVATE_KEY` is not set.
+    pub push: Option<Push>,
     pub clock: Arc<dyn Fn() -> DateTime<Utc> + Send + Sync>,
 }

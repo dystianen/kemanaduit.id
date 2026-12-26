@@ -49,6 +49,7 @@ pub async fn config(State(state): State<AppState>) -> Json<Value> {
         "dev_login": state.config.dev_login,
         "google_client_id": state.google.as_ref().and(state.config.google_client_id.as_deref()),
         "receipt_scan": state.receipts.is_some(),
+        "vapid_public_key": state.push.as_ref().map(|p| p.public_key.as_str()),
     }))
 }
 

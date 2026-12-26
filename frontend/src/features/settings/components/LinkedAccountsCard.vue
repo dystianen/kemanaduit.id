@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 import { AtSign, Mail, Send } from 'lucide-vue-next'
-import { onBeforeUnmount, ref } from 'vue'
-import { authApi, useAppConfig } from '@/features/auth/api'
+import { ref } from 'vue'
+import { useAppConfig } from '@/features/auth/api'
 import GoogleSignInButton from '@/features/auth/components/GoogleSignInButton.vue'
+import { useTelegramConnect } from '@/features/auth/lib/useTelegramConnect'
 import { useSessionStore } from '@/features/auth/store'
 import { ApiError } from '@/shared/api/client'
 import AppButton from '@/shared/ui/AppButton.vue'
@@ -18,9 +19,6 @@ const { t } = useI18n()
 
 const error = ref<string | null>(null)
 const linkingGoogle = ref(false)
-const openingTelegram = ref(false)
-/** The connect link was opened; waiting for the user to press Start in Telegram. */
-const waitingTelegram = ref(false)
 
 async function linkGoogle(credential: string) {
   error.value = null
@@ -38,39 +36,12 @@ async function linkGoogle(credential: string) {
   }
 }
 
-async function connectTelegram() {
-  error.value = null
-  openingTelegram.value = true
-  // Open the tab right away (inside the click) so it is not blocked as a popup.
-  const tab = window.open('', '_blank')
-  try {
-    const { url } = await authApi.telegramLink()
-    if (tab) tab.location.href = url
-    else window.location.href = url
-    waitingTelegram.value = true
-  } catch (e) {
-    tab?.close()
-    error.value = e instanceof ApiError ? e.message : t('settings.telegram.failed')
-  } finally {
-    openingTelegram.value = false
-  }
-}
-
-/** Back from Telegram: pick up the connection. */
-async function onFocus() {
-  if (!waitingTelegram.value) return
-  try {
-    const me = await session.refresh()
-    if (me?.telegram_linked) {
-      waitingTelegram.value = false
-      toast.success(t('settings.telegram.linked'))
-    }
-  } catch {
-    // Signed out (account merged from the bot) or offline: the app handles it.
-  }
-}
-window.addEventListener('focus', onFocus)
-onBeforeUnmount(() => window.removeEventListener('focus', onFocus))
+const {
+  opening: openingTelegram,
+  waiting: waitingTelegram,
+  error: telegramError,
+  connect: connectTelegram,
+} = useTelegramConnect()
 </script>
 
 <template>
@@ -150,6 +121,6 @@ onBeforeUnmount(() => window.removeEventListener('focus', onFocus))
       </li>
     </ul>
 
-    <FormAlert v-if="error" class="mt-4" :message="error" />
+    <FormAlert v-if="error || telegramError" class="mt-4" :message="error ?? telegramError ?? ''" />
   </GlassCard>
 </template>

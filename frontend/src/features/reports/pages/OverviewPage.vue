@@ -24,6 +24,7 @@ import StatCard from '@/shared/ui/StatCard.vue'
 import { useDaily, useOverview } from '../api'
 import AffordCard from '../components/AffordCard.vue'
 import BudgetCard from '../components/BudgetCard.vue'
+import ConnectTelegramCard from '../components/ConnectTelegramCard.vue'
 import InstallHint from '../components/InstallHint.vue'
 import TrendChart from '../components/TrendChart.vue'
 
@@ -100,6 +101,8 @@ const trendDelta = computed(() => {
   <div v-else class="grid grid-cols-1 gap-5 md:grid-cols-6 lg:grid-cols-12">
     <!-- Mobile install nudge (only while the browser offers install); sits above the hero. -->
     <InstallHint />
+    <!-- Accounts without Telegram (e.g. new from Google): connect the bot to this account. -->
+    <ConnectTelegramCard />
     <!-- Left column (lg): hero, bills + budget, recent, afford. Below lg the wrappers dissolve so cards can be reordered. -->
     <div class="contents lg:col-span-8 lg:flex lg:flex-col lg:gap-5">
       <GlassCard

@@ -88,7 +88,7 @@
       "toLogin": "Ke halaman masuk"
     },
     "or": "atau",
-    "newHere": "Baru di sini? Masuk dengan Google sudah otomatis membuat akun. Telegram bisa dihubungkan nanti dari Pengaturan.",
+    "newHere": "Baru di sini? Masuk dengan Google sudah otomatis membuat akun, lalu hubungkan Telegram dari Beranda. Sudah punya akun? Masuk dengan cara yang sama seperti sebelumnya, supaya tidak terbuat akun baru.",
     "google": {
       "verifying": "Memverifikasi akun Google…",
       "failed": "Login Google gagal. Coba lagi.",
@@ -134,7 +134,12 @@
     "budgetOver": "lewat {amount}",
     "budgetOf": "dari {amount}",
     "budgetAria": "{name}: {spent} dari {budget}, {pct}%",
-    "seeAllTx": "Lihat semua transaksi"
+    "seeAllTx": "Lihat semua transaksi",
+    "telegramNudge": {
+      "title": "Hubungkan Telegram ke akun ini",
+      "text": "Biar transaksi yang kamu catat lewat chat bot masuk ke sini. Tanpa ini, bot membuat akun terpisah.",
+      "later": "Nanti saja"
+    }
   },
   "transactions": {
     "intro": "Riwayat semua pemasukan dan pengeluaran.",

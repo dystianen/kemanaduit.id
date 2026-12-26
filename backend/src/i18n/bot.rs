@@ -94,7 +94,9 @@ Coba kirim:\n\
 • makan siang 25rb pakai gopay\n\
 • +5jt gaji\n\
 \n\
-Ketik /help untuk melihat semua perintah.",
+Ketik /help untuk melihat semua perintah.\n\
+\n\
+Sudah punya akun di web (masuk pakai Google)? Buka web → Beranda atau Pengaturan → Hubungkan Telegram, supaya catatan di sini masuk ke akun itu.",
                 "Welcome to Kemanaduit. Just chat with me to keep track of your money.\n\
 \n\
 Try sending:\n\
@@ -102,7 +104,9 @@ Try sending:\n\
 • lunch 25k with gopay\n\
 • +5m salary\n\
 \n\
-Type /help to see all commands.",
+Type /help to see all commands.\n\
+\n\
+Already have an account on the web (signed in with Google)? Open the web → Home or Settings → Connect Telegram, so what you record here goes to that account.",
             ),
             Text::DashboardIntro => (
                 "Ini link untuk membuka dashboard kamu.",

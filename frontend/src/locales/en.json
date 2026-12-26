@@ -88,7 +88,7 @@
       "toLogin": "Go to login"
     },
     "or": "or",
-    "newHere": "New here? Signing in with Google creates your account. You can connect Telegram later in Settings.",
+    "newHere": "New here? Signing in with Google creates your account; then connect Telegram from Home. Already have an account? Sign in the same way as before so no new account is created.",
     "google": {
       "verifying": "Verifying your Google account…",
       "failed": "Google sign-in failed. Try again.",
@@ -134,7 +134,12 @@
     "budgetOver": "{amount} over",
     "budgetOf": "of {amount}",
     "budgetAria": "{name}: {spent} of {budget}, {pct}%",
-    "seeAllTx": "See all transactions"
+    "seeAllTx": "See all transactions",
+    "telegramNudge": {
+      "title": "Connect Telegram to this account",
+      "text": "So what you record by chatting with the bot shows up here. Without it, the bot creates a separate account.",
+      "later": "Later"
+    }
   },
   "transactions": {
     "intro": "Your full history of income and expenses.",

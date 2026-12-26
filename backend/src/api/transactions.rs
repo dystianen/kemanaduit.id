@@ -11,7 +11,7 @@ use super::extract::{ApiJson, ApiQuery, CurrentUser};
 use crate::{
     domain::{
         categories, groups, period,
-        transactions::{self, NewTx, TxFilter, TxPage, TxPatch, TxView},
+        transactions::{self, DeletedVia, NewTx, TxFilter, TxPage, TxPatch, TxView},
         transfers::{self, TransferFilter},
         types::{Source, TxKind},
         wallets,
@@ -112,8 +112,20 @@ pub async fn delete(
     Path((gid, id)): Path<(i64, i64)>,
 ) -> AppResult<StatusCode> {
     groups::require_member(&state.pool, gid, cu.user.id).await?;
-    transactions::delete(&state.pool, gid, id).await?;
+    transactions::delete(&state.pool, gid, id, Some(cu.user.id), DeletedVia::Web).await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// Undoes a delete made in the last 30 days.
+pub async fn restore(
+    State(state): State<AppState>,
+    cu: CurrentUser,
+    Path((gid, id)): Path<(i64, i64)>,
+) -> AppResult<Json<TxView>> {
+    groups::require_member(&state.pool, gid, cu.user.id).await?;
+    Ok(Json(
+        transactions::restore(&state.pool, &state.crypto, gid, id, cu.user.id).await?,
+    ))
 }
 
 /// Name for a filter id; an id outside the group (no rows can match) is shown as such.

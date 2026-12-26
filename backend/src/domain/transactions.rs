@@ -478,16 +478,110 @@ pub async fn update(
     get(pool, crypto, gid, id).await
 }
 
-pub async fn delete(pool: &PgPool, gid: i64, id: i64) -> AppResult<()> {
-    let res = sqlx::query("DELETE FROM transactions WHERE group_id = $1 AND id = $2")
-        .bind(gid)
-        .bind(id)
-        .execute(pool)
-        .await?;
+/// How a transaction was deleted; stored with the archived row and logged.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DeletedVia {
+    Web,
+    Telegram,
+    /// Removed by the app itself (an orphan transfer fee, a duplicate recurring entry).
+    System,
+}
+
+impl DeletedVia {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            DeletedVia::Web => "web",
+            DeletedVia::Telegram => "telegram",
+            DeletedVia::System => "system",
+        }
+    }
+}
+
+/// Deletes a transaction, keeping a copy in `deleted_transactions` (30 days) so it can be
+/// restored and so every delete leaves a trace.
+pub async fn delete(
+    pool: &PgPool,
+    gid: i64,
+    id: i64,
+    deleted_by: Option<i64>,
+    via: DeletedVia,
+) -> AppResult<()> {
+    let res = sqlx::query(
+        "WITH d AS (DELETE FROM transactions WHERE group_id = $1 AND id = $2 RETURNING *) \
+         INSERT INTO deleted_transactions (id, group_id, row_data, deleted_by, via) \
+         SELECT d.id, d.group_id, to_jsonb(d), $3, $4 FROM d \
+         ON CONFLICT (id) DO UPDATE SET row_data = EXCLUDED.row_data, \
+           deleted_by = EXCLUDED.deleted_by, via = EXCLUDED.via, deleted_at = now()",
+    )
+    .bind(gid)
+    .bind(id)
+    .bind(deleted_by)
+    .bind(via.as_str())
+    .execute(pool)
+    .await?;
     if res.rows_affected() == 0 {
         return Err(AppError::NotFound);
     }
+    tracing::info!(
+        group_id = gid,
+        tx_id = id,
+        deleted_by,
+        via = via.as_str(),
+        "transaction deleted"
+    );
     Ok(())
+}
+
+/// Puts a deleted transaction back (same id and short code). Its wallet falls back to the
+/// group's default wallet and its category to none when those were deleted meanwhile.
+pub async fn restore(
+    pool: &PgPool,
+    crypto: &Crypto,
+    gid: i64,
+    id: i64,
+    actor_id: i64,
+) -> AppResult<TxView> {
+    let mut tx = pool.begin().await?;
+    let restored = sqlx::query(
+        "WITH a AS (DELETE FROM deleted_transactions WHERE group_id = $1 AND id = $2 \
+                    RETURNING row_data), \
+              r AS (SELECT (jsonb_populate_record(NULL::transactions, a.row_data)).* FROM a) \
+         INSERT INTO transactions (id, short_id, group_id, kind, amount, category_id, wallet_id, \
+           note, occurred_on, source, raw_text, created_by, updated_by, created_at, updated_at, \
+           recurring_id) \
+         SELECT r.id, r.short_id, r.group_id, r.kind, r.amount, \
+           (SELECT c.id FROM categories c WHERE c.id = r.category_id AND c.group_id = $1), \
+           COALESCE((SELECT w.id FROM wallets w WHERE w.id = r.wallet_id AND w.group_id = $1), \
+                    (SELECT w.id FROM wallets w WHERE w.group_id = $1 AND w.is_default)), \
+           r.note, r.occurred_on, r.source, r.raw_text, r.created_by, $3, r.created_at, now(), \
+           (SELECT rc.id FROM recurring rc WHERE rc.id = r.recurring_id \
+              AND NOT EXISTS (SELECT 1 FROM transactions t \
+                              WHERE t.recurring_id = rc.id AND t.occurred_on = r.occurred_on)) \
+         FROM r",
+    )
+    .bind(gid)
+    .bind(id)
+    .bind(actor_id)
+    .execute(&mut *tx)
+    .await
+    .map_err(
+        |e| match e.as_database_error().and_then(|d| d.constraint()) {
+            // Its short code was reused meanwhile; extremely unlikely, and then not restorable.
+            Some("transactions_group_id_short_id_key") => AppError::NotFound,
+            _ => e.into(),
+        },
+    )?;
+    if restored.rows_affected() == 0 {
+        return Err(AppError::NotFound);
+    }
+    tx.commit().await?;
+    tracing::info!(
+        group_id = gid,
+        tx_id = id,
+        restored_by = actor_id,
+        "transaction restored"
+    );
+    get(pool, crypto, gid, id).await
 }
 
 /// Group that owns the transaction, if it exists. Callers must still verify

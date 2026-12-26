@@ -95,6 +95,10 @@ pub fn router(dev_login: bool) -> Router<AppState> {
                 .patch(transactions::update)
                 .delete(transactions::delete),
         )
+        .route(
+            "/groups/{gid}/transactions/{id}/restore",
+            post(transactions::restore),
+        )
         .route("/groups/{gid}/reports/overview", get(reports::overview))
         .route("/groups/{gid}/reports/summary", get(reports::summary))
         .route("/groups/{gid}/reports/daily", get(reports::daily))

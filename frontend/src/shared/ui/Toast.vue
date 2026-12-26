@@ -5,6 +5,10 @@ import { useToast } from './useToast'
 
 const { toasts, dismiss } = useToast()
 const { t } = useI18n()
+function runAction(id: number, run: () => void) {
+  dismiss(id)
+  run()
+}
 const icons = { success: CircleCheck, error: CircleAlert, info: Info }
 const tones = { success: 'text-income', error: 'text-expense', info: 'text-accent-2' }
 
@@ -41,6 +45,15 @@ function pin(el: Element) {
           :stroke-width="1.75"
         />
         <p class="min-w-0 flex-1 py-1.5 text-sm text-fg">{{ item.message }}</p>
+        <button
+          v-if="item.action"
+          type="button"
+          data-toast-action
+          class="min-h-11 shrink-0 rounded-full px-3 text-sm font-semibold text-accent transition-colors hover:bg-glass-strong"
+          @click="runAction(item.id, item.action.run)"
+        >
+          {{ item.action.label }}
+        </button>
         <button
           type="button"
           class="grid size-11 shrink-0 place-items-center rounded-full text-fg-subtle transition-colors hover:bg-glass-strong hover:text-fg"

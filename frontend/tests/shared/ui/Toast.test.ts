@@ -19,4 +19,18 @@ describe('Toast', () => {
     expect(items[0].attributes('role')).toBe('alert')
     expect(items[1].attributes('role')).toBe('status')
   })
+
+  it('runs the action and closes the toast when its button is tapped', async () => {
+    const w = mount(Toast)
+    let undone = 0
+    t.successWithAction('Transaksi dihapus.', { label: 'Urungkan', run: () => undone++ })
+    await nextTick()
+
+    const button = w.get('[data-toast-action]')
+    expect(button.text()).toBe('Urungkan')
+    await button.trigger('click')
+
+    expect(undone).toBe(1)
+    expect(t.toasts.value).toHaveLength(0)
+  })
 })

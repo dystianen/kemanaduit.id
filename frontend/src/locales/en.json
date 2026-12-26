@@ -24,7 +24,8 @@
     "category": "Category",
     "wallet": "Wallet",
     "member": "Member",
-    "amount": "Amount"
+    "amount": "Amount",
+    "undo": "Undo"
   },
   "nav": {
     "main": "Main navigation",
@@ -159,6 +160,8 @@
     "deleteMessage": "This transaction will be deleted permanently. Continue?",
     "deleted": "Transaction deleted.",
     "deleteFailed": "Couldn't delete the transaction. Please try again.",
+    "restored": "Transaction restored.",
+    "restoreFailed": "Couldn't restore the transaction.",
     "saved": "Transaction saved.",
     "saveFailed": "Couldn't save the transaction. Please try again.",
     "filters": {

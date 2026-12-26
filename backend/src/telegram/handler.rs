@@ -13,7 +13,8 @@ use crate::{
     domain::{
         categories, groups,
         period::{today_in, Period},
-        sessions, transactions,
+        sessions,
+        transactions::{self, DeletedVia},
         types::DebtDirection,
         users::{self, Linked, TelegramIdentity},
     },
@@ -466,7 +467,7 @@ async fn process_callback(state: &AppState, cb: &CallbackQuery) -> anyhow::Resul
 
     match callback {
         Callback::TxDelete(_) => {
-            transactions::delete(&state.pool, gid, tx_id)
+            transactions::delete(&state.pool, gid, tx_id, Some(user.id), DeletedVia::Telegram)
                 .await
                 .map_err(app_err)?;
             state

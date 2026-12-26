@@ -35,7 +35,7 @@ import GlassCard from '@/shared/ui/GlassCard.vue'
 import Modal from '@/shared/ui/Modal.vue'
 import Skeleton from '@/shared/ui/Skeleton.vue'
 import { useToast } from '@/shared/ui/useToast'
-import { useDeleteTransaction, useTransactions } from '../api'
+import { useDeleteTransaction, useRestoreTransaction, useTransactions } from '../api'
 import ExportXlsxModal from '../components/ExportXlsxModal.vue'
 import ImportModal from '../components/ImportModal.vue'
 import TxFilterFields from '../components/TxFilterFields.vue'
@@ -204,14 +204,26 @@ onBeforeUnmount(() => observer?.disconnect())
 
 // ---- Delete ----------------------------------------------------------------------------------
 const remove = useDeleteTransaction(gid)
+const restore = useRestoreTransaction(gid)
 const pendingDelete = ref<Tx | null>(null)
+async function undoDelete(id: number) {
+  try {
+    await restore.mutateAsync(id)
+    toast.success(t('transactions.restored'))
+  } catch (e) {
+    toast.error(e instanceof ApiError ? e.message : t('transactions.restoreFailed'))
+  }
+}
 async function confirmDelete() {
   const tx = pendingDelete.value
   if (!tx) return
   try {
     await remove.mutateAsync(tx.id)
     pendingDelete.value = null
-    toast.success(t('transactions.deleted'))
+    toast.successWithAction(t('transactions.deleted'), {
+      label: t('common.undo'),
+      run: () => void undoDelete(tx.id),
+    })
   } catch (e) {
     toast.error(e instanceof ApiError ? e.message : t('transactions.deleteFailed'))
   }

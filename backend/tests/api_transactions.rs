@@ -426,6 +426,76 @@ async fn delete_204_then_404(pool: PgPool) {
 }
 
 #[sqlx::test(migrations = "./migrations")]
+async fn deleted_transactions_are_archived_and_can_be_restored(pool: PgPool) {
+    let app = TestApp::new(pool).await;
+    let (user, cookie) = app.login(1, "Anto").await;
+    let (_, cookie_b) = app.login(2, "Budi").await;
+    let gid = user.active_group_id;
+    let wallets = format!("/api/groups/{gid}/wallets");
+    let (_, cash) = app
+        .request(
+            Method::POST,
+            &wallets,
+            Some(json!({"name": "Dompet", "kind": "cash", "initial_balance": 0})),
+            Some(&cookie),
+        )
+        .await;
+    let (_, tx) = post(
+        &app,
+        gid,
+        &cookie,
+        json!({"kind": "income", "amount": 2_500_000, "wallet_id": cash["id"], "note": "gaji"}),
+    )
+    .await;
+    let path = format!("{}/{}", txs(gid), tx["id"]);
+    let (status, _) = app
+        .request(Method::DELETE, &path, None, Some(&cookie))
+        .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+
+    let (by, via): (Option<i64>, String) =
+        sqlx::query_as("SELECT deleted_by, via FROM deleted_transactions WHERE id = $1")
+            .bind(tx["id"].as_i64().unwrap())
+            .fetch_one(&app.pool)
+            .await
+            .unwrap();
+    assert_eq!((by, via.as_str()), (Some(user.id), "web"));
+
+    // Its wallet is gone meanwhile: it comes back in the default wallet.
+    let (status, _) = app
+        .request(
+            Method::DELETE,
+            &format!("{wallets}/{}", cash["id"]),
+            None,
+            Some(&cookie),
+        )
+        .await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+
+    let restore = format!("{path}/restore");
+    let (status, _) = app
+        .request(Method::POST, &restore, None, Some(&cookie_b))
+        .await;
+    assert_eq!(status, StatusCode::NOT_FOUND, "not a member");
+    let (status, back) = app
+        .request(Method::POST, &restore, None, Some(&cookie))
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(back["id"], tx["id"]);
+    assert_eq!(back["short_id"], tx["short_id"]);
+    assert_eq!(back["amount"], 2_500_000);
+    assert_eq!(back["note"], "gaji");
+    assert_ne!(back["wallet"]["id"], cash["id"]);
+
+    let (status, _) = app.request(Method::GET, &path, None, Some(&cookie)).await;
+    assert_eq!(status, StatusCode::OK);
+    let (status, _) = app
+        .request(Method::POST, &restore, None, Some(&cookie))
+        .await;
+    assert_eq!(status, StatusCode::NOT_FOUND, "already restored");
+}
+
+#[sqlx::test(migrations = "./migrations")]
 async fn invalid_query_params_422_indonesian(pool: PgPool) {
     let app = TestApp::new(pool).await;
     let (user, cookie) = app.login(1, "Anto").await;

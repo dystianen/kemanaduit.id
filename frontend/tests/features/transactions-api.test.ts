@@ -2,7 +2,11 @@ import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
-import { useCreateTransaction, useDeleteTransaction } from '@/features/transactions/api'
+import {
+  useCreateTransaction,
+  useDeleteTransaction,
+  useRestoreTransaction,
+} from '@/features/transactions/api'
 
 describe('transaction mutations', () => {
   const fetchMock = vi.fn<typeof fetch>()
@@ -19,11 +23,16 @@ describe('transaction mutations', () => {
     let mutations!: {
       create: ReturnType<typeof useCreateTransaction>
       remove: ReturnType<typeof useDeleteTransaction>
+      restore: ReturnType<typeof useRestoreTransaction>
     }
     mount(
       defineComponent({
         setup() {
-          mutations = { create: useCreateTransaction(10), remove: useDeleteTransaction(10) }
+          mutations = {
+            create: useCreateTransaction(10),
+            remove: useDeleteTransaction(10),
+            restore: useRestoreTransaction(10),
+          }
           return () => h('div')
         },
       }),
@@ -59,6 +68,23 @@ describe('transaction mutations', () => {
       expect.arrayContaining([
         ['overview', 10],
         ['summary', 10],
+        ['wallets', 10],
+      ]),
+    )
+  })
+
+  it('restore posts to the restore endpoint and refreshes balances', async () => {
+    const { mutations, keys } = setup()
+    fetchMock.mockImplementation(async () => new Response('{"id":5}', { status: 200 }))
+
+    await mutations.restore.mutateAsync(5)
+
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(String(url)).toContain('/api/groups/10/transactions/5/restore')
+    expect(init?.method).toBe('POST')
+    expect(keys()).toEqual(
+      expect.arrayContaining([
+        ['overview', 10],
         ['wallets', 10],
       ]),
     )

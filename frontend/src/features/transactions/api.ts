@@ -69,3 +69,13 @@ export function useDeleteTransaction(gid: Gid) {
     onSuccess: invalidate,
   })
 }
+
+/** Undoes a delete (the server keeps deleted transactions for 30 days). */
+export function useRestoreTransaction(gid: Gid) {
+  const invalidate = useInvalidate(gid)
+  return useMutation({
+    mutationFn: (id: number) =>
+      api<Tx>('POST', `/groups/${toValue(gid)}/transactions/${id}/restore`),
+    onSuccess: invalidate,
+  })
+}

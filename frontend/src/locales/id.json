@@ -24,7 +24,8 @@
     "category": "Kategori",
     "wallet": "Kantong",
     "member": "Anggota",
-    "amount": "Nominal"
+    "amount": "Nominal",
+    "undo": "Urungkan"
   },
   "nav": {
     "main": "Navigasi utama",
@@ -159,6 +160,8 @@
     "deleteMessage": "Transaksi ini akan dihapus permanen. Lanjutkan?",
     "deleted": "Transaksi dihapus.",
     "deleteFailed": "Gagal menghapus transaksi. Coba lagi.",
+    "restored": "Transaksi dikembalikan.",
+    "restoreFailed": "Gagal mengembalikan transaksi.",
     "saved": "Transaksi disimpan.",
     "saveFailed": "Gagal menyimpan transaksi. Coba lagi.",
     "filters": {

@@ -10,7 +10,9 @@ use sqlx::{FromRow, PgPool};
 use super::{
     categories,
     transactions::WalletBrief,
-    transactions::{self, check_wallet, clean_note, validate_amount, NewTx, TxPatch, UserBrief},
+    transactions::{
+        self, check_wallet, clean_note, validate_amount, DeletedVia, NewTx, TxPatch, UserBrief,
+    },
     types::{Source, TxKind},
     users::decrypt_err,
 };
@@ -241,7 +243,8 @@ pub async fn create(
         Err(e) => {
             // Don't leave an orphan fee behind.
             if let Some(fid) = fee_tx_id {
-                let _ = transactions::delete(pool, gid, fid).await;
+                let _ =
+                    transactions::delete(pool, gid, fid, Some(user_id), DeletedVia::System).await;
             }
             Err(e.into())
         }
@@ -272,7 +275,7 @@ pub async fn update(
             Some(fid)
         }
         (Some(fid), false) => {
-            transactions::delete(pool, gid, fid).await?;
+            transactions::delete(pool, gid, fid, Some(user_id), DeletedVia::System).await?;
             None
         }
         (None, true) => {

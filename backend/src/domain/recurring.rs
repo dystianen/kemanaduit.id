@@ -8,8 +8,8 @@ use sqlx::{FromRow, PgPool};
 
 use super::{
     transactions::{
-        self, check_category, check_wallet, validate_amount, CategoryBrief, NewTx, TxView,
-        WalletBrief,
+        self, check_category, check_wallet, validate_amount, CategoryBrief, DeletedVia, NewTx,
+        TxView, WalletBrief,
     },
     types::{Frequency, Source, TxKind},
 };
@@ -422,7 +422,7 @@ pub async fn record_occurrence(
         .await;
     if let Err(e) = linked {
         // Recorded concurrently: keep the first one.
-        transactions::delete(pool, gid, tx.id).await?;
+        transactions::delete(pool, gid, tx.id, None, DeletedVia::System).await?;
         if e.as_database_error().and_then(|d| d.constraint()) == Some("transactions_recurring_once")
         {
             return Ok(None);

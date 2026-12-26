@@ -8,7 +8,7 @@ use crate::{
         groups,
         period::{self, Period},
         reports,
-        transactions::{self, TxPatch, TxView},
+        transactions::{self, DeletedVia, TxPatch, TxView},
         types::TxKind,
         users::{self, User},
         wallets,
@@ -154,15 +154,19 @@ pub async fn undo(state: &AppState, user: &User, chat_id: i64) -> anyhow::Result
         .map_err(app_err)?
     {
         None => nothing(),
-        Some(tx) => match transactions::delete(&state.pool, gid, tx.id).await {
-            Ok(()) => format!(
-                "{}\n{}",
-                Text::LastTxUndone.get(lang),
-                format::compact_line(lang, &tx)
-            ),
-            Err(AppError::NotFound) => nothing(),
-            Err(e) => return Err(app_err(e)),
-        },
+        Some(tx) => {
+            match transactions::delete(&state.pool, gid, tx.id, Some(user.id), DeletedVia::Telegram)
+                .await
+            {
+                Ok(()) => format!(
+                    "{}\n{}",
+                    Text::LastTxUndone.get(lang),
+                    format::compact_line(lang, &tx)
+                ),
+                Err(AppError::NotFound) => nothing(),
+                Err(e) => return Err(app_err(e)),
+            }
+        }
     };
     state.bot.send_message(chat_id, &text, None).await?;
     Ok(())
@@ -189,15 +193,19 @@ pub async fn hapus(
     let lang = user.language;
     let text = match find_tx(state, user, raw_id).await? {
         None => not_found(lang, clean_id(raw_id)),
-        Some(tx) => match transactions::delete(&state.pool, gid, tx.id).await {
-            Ok(()) => format!(
-                "{}\n{}",
-                Text::TxDeleted.get(lang),
-                format::compact_line(lang, &tx)
-            ),
-            Err(AppError::NotFound) => not_found(lang, clean_id(raw_id)),
-            Err(e) => return Err(app_err(e)),
-        },
+        Some(tx) => {
+            match transactions::delete(&state.pool, gid, tx.id, Some(user.id), DeletedVia::Telegram)
+                .await
+            {
+                Ok(()) => format!(
+                    "{}\n{}",
+                    Text::TxDeleted.get(lang),
+                    format::compact_line(lang, &tx)
+                ),
+                Err(AppError::NotFound) => not_found(lang, clean_id(raw_id)),
+                Err(e) => return Err(app_err(e)),
+            }
+        }
     };
     state.bot.send_message(chat_id, &text, None).await?;
     Ok(())

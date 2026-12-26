@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type { Debt, DebtDirection, DebtInput } from '@/shared/api/types'
+import type { Debt, DebtDirection, DebtInput, Wallet } from '@/shared/api/types'
 import { useRupiahInput } from '@/shared/lib/useRupiahInput'
 import AppButton from '@/shared/ui/AppButton.vue'
 import AppInput from '@/shared/ui/AppInput.vue'
+import AppSelect from '@/shared/ui/AppSelect.vue'
 import FormAlert from '@/shared/ui/FormAlert.vue'
 import Modal from '@/shared/ui/Modal.vue'
 import SegmentedToggle from '@/shared/ui/SegmentedToggle.vue'
@@ -17,8 +18,15 @@ const props = withDefaults(
     direction?: DebtDirection
     error?: string | null
     submitting?: boolean
+    wallets?: Wallet[]
   }>(),
-  { initial: undefined, direction: 'lent', error: null, submitting: false },
+  {
+    initial: undefined,
+    direction: 'lent',
+    error: null,
+    submitting: false,
+    wallets: () => [],
+  },
 )
 const emit = defineEmits<{ submit: [input: DebtInput]; close: [] }>()
 const { t } = useI18n()
@@ -29,6 +37,8 @@ const dir = ref<DebtDirection>('lent')
 const person = ref('')
 const note = ref('')
 const dueOn = ref('')
+const walletId = ref<number | null>(null)
+const walletOptions = computed(() => props.wallets.map((w) => ({ value: w.id, label: w.name })))
 const personError = ref<string | null>(null)
 const amountError = ref<string | null>(null)
 const amount = useRupiahInput({ onChange: () => (amountError.value = null) })
@@ -43,6 +53,7 @@ function reset() {
   person.value = d?.person ?? ''
   note.value = d?.note ?? ''
   dueOn.value = d?.due_on ?? ''
+  walletId.value = null
   amount.setValue(d?.amount ?? null)
   personError.value = null
   amountError.value = null
@@ -66,6 +77,7 @@ function onSubmit() {
     amount: a,
     note: note.value.trim(),
     due_on: dueOn.value || null,
+    ...(props.initial == null && walletId.value != null ? { wallet_id: walletId.value } : {}),
   })
 }
 </script>
@@ -111,6 +123,15 @@ function onSubmit() {
         autocomplete="off"
       />
       <AppInput v-model="dueOn" :label="t('debts.form.due')" type="date" data-test="debt-due" />
+      <AppSelect
+        v-if="!initial && wallets.length"
+        v-model="walletId"
+        :label="dir === 'lent' ? t('debts.form.wallet.lent') : t('debts.form.wallet.borrowed')"
+        :placeholder="t('debts.form.walletNone')"
+        :options="walletOptions"
+        :hint="t('debts.form.walletHint')"
+        data-test="debt-wallet"
+      />
       <FormAlert v-if="error" :message="error" />
     </form>
     <template #footer>

@@ -673,7 +673,7 @@
     "inDedicated": "Kantong khusus: {wallet}"
   },
   "debts": {
-    "intro": "Catat siapa yang pinjam ke kamu dan ke siapa kamu pinjam. Lewat bot: /piutang andi 100rb",
+    "intro": "Catat siapa yang pinjam ke kamu dan ke siapa kamu pinjam, lalu cicilannya. Lewat bot: /piutang andi 100rb, lalu /bayar andi 50rb",
     "add": "Catat Hutang/Piutang",
     "addShort": "Tambah",
     "edit": "Ubah Catatan",
@@ -682,7 +682,7 @@
     "loadFailed": "Gagal memuat hutang-piutang",
     "owedToYou": "Orang lain ke kamu",
     "youOwe": "Kamu ke orang lain",
-    "separateNote": "Dicatat terpisah dan tidak mengubah saldo kantong.",
+    "separateNote": "Pilih kantong saat mencatat atau mencicil supaya saldonya ikut berubah.",
     "emptyTitle": "Belum ada hutang-piutang",
     "emptyDesc": "Pinjamkan uang ke teman atau pinjam ke saudara? Catat di sini supaya tidak lupa.",
     "lent": "Piutang",
@@ -697,9 +697,9 @@
     "hide": "Sembunyikan",
     "editAria": "Ubah catatan {person}",
     "deleteAria": "Hapus catatan {person}",
-    "historyAria": "Riwayat pembayaran {person}",
+    "historyAria": "Riwayat cicilan {person}",
     "deleteTitle": "Hapus catatan ini?",
-    "deleteMessage": "Catatan dan riwayat pembayarannya akan dihapus.",
+    "deleteMessage": "Catatan dan riwayat cicilannya akan dihapus. Transaksi kantong yang ikut tercatat juga dihapus, jadi saldo kembali seperti semula.",
     "form": {
       "direction": "Jenis",
       "who": {
@@ -711,21 +711,43 @@
       "notePlaceholder": "Contoh: patungan makan",
       "due": "Jatuh tempo (opsional)",
       "personRequired": "Nama wajib diisi (maks. 60 karakter).",
-      "amountInvalid": "Nominal harus lebih dari 0 dan paling besar Rp1 triliun."
+      "amountInvalid": "Nominal harus lebih dari 0 dan paling besar Rp1 triliun.",
+      "wallet": {
+        "lent": "Uangnya keluar dari kantong",
+        "borrowed": "Uangnya masuk ke kantong"
+      },
+      "walletNone": "Tidak dicatat di kantong",
+      "walletHint": "Kalau dipilih, dicatat juga sebagai transaksi supaya saldonya ikut berubah."
     },
     "pay": {
-      "open": "Catat pembayaran",
-      "title": "Pembayaran: {person}",
+      "open": {
+        "lent": "Terima cicilan",
+        "borrowed": "Bayar cicilan"
+      },
+      "title": "Cicilan: {person}",
       "desc": "Sisa {remaining} dari {total}",
-      "amount": "Nominal dibayar",
-      "hint": "Sudah terisi sisa penuh. Ubah kalau baru dicicil.",
-      "submit": "Simpan pembayaran",
-      "history": "Riwayat pembayaran",
-      "undo": "Hapus pembayaran ini",
-      "saved": "Pembayaran dicatat.",
+      "amount": "Nominal cicilan",
+      "hint": "Sudah terisi sisa penuh. Ubah kalau baru dicicil sebagian.",
+      "submit": "Simpan cicilan",
+      "history": "Riwayat cicilan",
+      "undo": "Hapus cicilan ini",
+      "saved": "Cicilan dicatat.",
       "settled": "Lunas! 🎉",
       "amountRequired": "Isi nominalnya.",
-      "tooMuch": "Paling banyak {amount}."
+      "tooMuch": "Paling banyak {amount}.",
+      "wallet": {
+        "lent": "Masuk ke kantong",
+        "borrowed": "Dibayar dari kantong"
+      },
+      "walletHint": "Dicatat juga sebagai transaksi di kantong ini.",
+      "date": "Tanggal"
+    },
+    "paidOf": "Terbayar {paid} dari {total}",
+    "history": {
+      "show": "Riwayat cicilan ({n})",
+      "hide": "Tutup riwayat",
+      "started": "Dicatat {date}",
+      "noWallet": "Tidak lewat kantong"
     }
   },
   "transfers": {

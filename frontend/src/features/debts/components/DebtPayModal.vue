@@ -1,20 +1,30 @@
 <script setup lang="ts">
 import { Trash2 } from 'lucide-vue-next'
-import { ref, useId, watch } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ApiError } from '@/shared/api/client'
-import type { Debt } from '@/shared/api/types'
+import type { Debt, Wallet } from '@/shared/api/types'
 import { formatRupiah } from '@/shared/lib/format'
 import { formatShortDate } from '@/shared/lib/period'
 import { useRupiahInput } from '@/shared/lib/useRupiahInput'
 import AppButton from '@/shared/ui/AppButton.vue'
 import AppInput from '@/shared/ui/AppInput.vue'
+import AppSelect from '@/shared/ui/AppSelect.vue'
 import FormAlert from '@/shared/ui/FormAlert.vue'
 import Modal from '@/shared/ui/Modal.vue'
 import { useToast } from '@/shared/ui/useToast'
 import { useDeleteDebtPayment, usePayDebt } from '../api'
 
-const props = defineProps<{ debt: Debt | null; gid: number | undefined }>()
+const props = withDefaults(
+  defineProps<{
+    debt: Debt | null
+    gid: number | undefined
+    wallets?: Wallet[]
+    /** Today in the user's timezone (yyyy-mm-dd). */
+    today?: string
+  }>(),
+  { wallets: () => [], today: '' },
+)
 const emit = defineEmits<{ close: [] }>()
 const { t } = useI18n()
 const toast = useToast()
@@ -25,12 +35,19 @@ const undoPay = useDeleteDebtPayment(() => props.gid)
 const amountError = ref<string | null>(null)
 const formError = ref<string | null>(null)
 const amount = useRupiahInput({ onChange: () => (amountError.value = null) })
+const walletId = ref<number | null>(null)
+const paidOn = ref('')
+const walletOptions = computed(() => props.wallets.map((w) => ({ value: w.id, label: w.name })))
+const lent = computed(() => props.debt?.direction === 'lent')
 
 watch(
   () => props.debt?.id,
   (id) => {
     if (id == null) return
     amount.setValue(props.debt?.remaining ?? null)
+    // Start from the wallet the debt went through, else the main wallet.
+    walletId.value = props.debt?.wallet?.id ?? props.wallets.find((w) => w.is_default)?.id ?? null
+    paidOn.value = props.today
     amountError.value = null
     formError.value = null
   },
@@ -51,7 +68,12 @@ async function onSubmit() {
   }
   formError.value = null
   try {
-    const updated = await pay.mutateAsync({ id: d.id, amount: a })
+    const updated = await pay.mutateAsync({
+      id: d.id,
+      amount: a,
+      wallet_id: walletId.value,
+      ...(paidOn.value && paidOn.value !== props.today ? { paid_on: paidOn.value } : {}),
+    })
     toast.success(updated.settled ? t('debts.pay.settled') : t('debts.pay.saved'))
     emit('close')
   } catch (e) {
@@ -105,6 +127,25 @@ async function undo(payment: number) {
         :error="amountError"
         @input="amount.onInput"
       />
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <AppSelect
+          v-model="walletId"
+          :label="lent ? t('debts.pay.wallet.lent') : t('debts.pay.wallet.borrowed')"
+          :placeholder="t('debts.form.walletNone')"
+          :options="walletOptions"
+          data-test="debt-pay-wallet"
+        />
+        <AppInput
+          v-model="paidOn"
+          :label="t('debts.pay.date')"
+          type="date"
+          :max="today || undefined"
+          data-test="debt-pay-date"
+        />
+      </div>
+      <p v-if="walletId != null" class="-mt-1 text-xs text-fg-subtle">
+        {{ t('debts.pay.walletHint') }}
+      </p>
       <FormAlert v-if="formError" :message="formError" />
     </form>
 
@@ -121,7 +162,10 @@ async function undo(payment: number) {
         >
           <div class="min-w-0 flex-1">
             <p class="text-sm font-semibold text-fg tabular-nums">{{ formatRupiah(p.amount) }}</p>
-            <p class="text-xs text-fg-subtle">{{ formatShortDate(p.paid_on) }}</p>
+            <p class="text-xs text-fg-subtle">
+              {{ formatShortDate(p.paid_on) }} ·
+              {{ p.wallet ? p.wallet.name : t('debts.history.noWallet') }}
+            </p>
           </div>
           <button
             type="button"

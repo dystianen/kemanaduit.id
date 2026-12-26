@@ -14,9 +14,17 @@ export function useDebts(gid: Gid) {
   })
 }
 
+/** Debts can move wallet money, so everything that shows balances refreshes too. */
 function useInvalidate(gid: Gid) {
   const qc = useQueryClient()
-  return () => qc.invalidateQueries({ queryKey: ['debts', toValue(gid)] })
+  return () => {
+    const g = toValue(gid)
+    return Promise.all(
+      ['debts', 'transactions', 'wallets', 'overview', 'summary', 'daily'].map((k) =>
+        qc.invalidateQueries({ queryKey: [k, g] }),
+      ),
+    )
+  }
 }
 
 export function useSaveDebt(gid: Gid) {
@@ -38,12 +46,20 @@ export function useDeleteDebt(gid: Gid) {
   })
 }
 
-/** `amount: null` pays off what is left. */
+export interface PayDebtInput {
+  id: number
+  /** null pays off what is left. */
+  amount: number | null
+  /** Also record the payment in this wallet; null = not in a wallet. */
+  wallet_id: number | null
+  paid_on?: string
+}
+
 export function usePayDebt(gid: Gid) {
   const invalidate = useInvalidate(gid)
   return useMutation({
-    mutationFn: ({ id, amount }: { id: number; amount: number | null }) =>
-      api<Debt>('POST', `/groups/${toValue(gid)}/debts/${id}/payments`, { amount }),
+    mutationFn: ({ id, ...body }: PayDebtInput) =>
+      api<Debt>('POST', `/groups/${toValue(gid)}/debts/${id}/payments`, body),
     onSuccess: invalidate,
   })
 }

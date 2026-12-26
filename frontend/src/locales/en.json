@@ -673,7 +673,7 @@
     "inDedicated": "Own wallet: {wallet}"
   },
   "debts": {
-    "intro": "Keep track of who borrowed from you and who you borrowed from. In the bot: /lent andi 100k",
+    "intro": "Keep track of who borrowed from you, who you borrowed from, and every repayment. In the bot: /lent andi 100k, then /paid andi 50k",
     "add": "Record a Debt",
     "addShort": "Add",
     "edit": "Edit Entry",
@@ -682,7 +682,7 @@
     "loadFailed": "Couldn't load debts",
     "owedToYou": "Owed to you",
     "youOwe": "You owe",
-    "separateNote": "Tracked separately; wallet balances don't change.",
+    "separateNote": "Pick a wallet when you record a debt or a repayment and its balance follows.",
     "emptyTitle": "No debts yet",
     "emptyDesc": "Lent money to a friend or borrowed from family? Note it here so nobody forgets.",
     "lent": "Lent",
@@ -697,9 +697,9 @@
     "hide": "Hide",
     "editAria": "Edit entry for {person}",
     "deleteAria": "Delete entry for {person}",
-    "historyAria": "Payment history for {person}",
+    "historyAria": "Repayment history for {person}",
     "deleteTitle": "Delete this entry?",
-    "deleteMessage": "The entry and its payment history will be deleted.",
+    "deleteMessage": "The entry and its repayment history will be deleted. Wallet transactions recorded with it are deleted too, so balances go back to how they were.",
     "form": {
       "direction": "Type",
       "who": {
@@ -711,21 +711,43 @@
       "notePlaceholder": "e.g. split dinner",
       "due": "Due date (optional)",
       "personRequired": "Name is required (max 60 characters).",
-      "amountInvalid": "The amount must be more than 0 and at most Rp1 trillion."
+      "amountInvalid": "The amount must be more than 0 and at most Rp1 trillion.",
+      "wallet": {
+        "lent": "Money left this wallet",
+        "borrowed": "Money went into this wallet"
+      },
+      "walletNone": "Not in a wallet",
+      "walletHint": "If picked, it's also recorded as a transaction so the balance follows."
     },
     "pay": {
-      "open": "Record payment",
-      "title": "Payment: {person}",
+      "open": {
+        "lent": "Receive repayment",
+        "borrowed": "Pay installment"
+      },
+      "title": "Repayment: {person}",
       "desc": "{remaining} left of {total}",
-      "amount": "Amount paid",
+      "amount": "Amount",
       "hint": "Prefilled with the full amount left. Change it for a partial payment.",
-      "submit": "Save payment",
-      "history": "Payment history",
-      "undo": "Remove this payment",
-      "saved": "Payment recorded.",
+      "submit": "Save repayment",
+      "history": "Repayment history",
+      "undo": "Remove this repayment",
+      "saved": "Repayment recorded.",
       "settled": "Settled! 🎉",
       "amountRequired": "Enter an amount.",
-      "tooMuch": "At most {amount}."
+      "tooMuch": "At most {amount}.",
+      "wallet": {
+        "lent": "Into wallet",
+        "borrowed": "Paid from wallet"
+      },
+      "walletHint": "Also recorded as a transaction in this wallet.",
+      "date": "Date"
+    },
+    "paidOf": "{paid} paid of {total}",
+    "history": {
+      "show": "Repayments ({n})",
+      "hide": "Hide history",
+      "started": "Recorded {date}",
+      "noWallet": "Not in a wallet"
     }
   },
   "transfers": {

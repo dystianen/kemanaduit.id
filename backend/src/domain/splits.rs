@@ -162,19 +162,27 @@ pub async fn create(
         None
     };
     let debt_note = crate::i18n::splits::debt_note(lang, &note);
+    let actor = debts::Actor {
+        user_id,
+        lang,
+        source: Source::Web,
+        today: input.occurred_on,
+    };
     let mut debts_out = Vec::with_capacity(names.len());
     for (name, amount) in names.into_iter().zip(each) {
         debts_out.push(
             debts::create(
                 pool,
+                crypto,
                 gid,
-                user_id,
+                &actor,
                 DebtInput {
                     direction: DebtDirection::Lent,
                     person: name,
                     amount,
                     note: debt_note.clone(),
                     due_on: None,
+                    wallet_id: None,
                 },
             )
             .await?,

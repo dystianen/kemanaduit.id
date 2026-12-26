@@ -6,7 +6,7 @@ use chrono::{Datelike, NaiveDate};
 use super::record::app_err;
 use crate::{
     domain::{
-        debts::{self, DebtInput},
+        debts::{self, Actor, DebtInput, PayInput},
         goals::{self, Goal, GoalInput, NewEntry},
         groups,
         period::today_in,
@@ -288,21 +288,32 @@ pub async fn debt(
         let text = debt_list_text(state, user).await?;
         return reply(state, chat_id, &text).await;
     };
-    let (person, amount, note) = split_amount(arg);
+    let (person, amount, mut note) = split_amount(arg);
     let (Some(amount), false) = (amount, person.is_empty()) else {
         return reply(state, chat_id, &txt::debt_usage(lang, lent)).await;
     };
     let gid = user.active_group_id;
+    // A wallet named in the note moves the money there too.
+    let wals = wallets::refs(&state.pool, gid).await.map_err(app_err)?;
+    let wallet = parser::wallet_in(&note, &wals).and_then(|id| wals.iter().find(|w| w.id == id));
+    if let Some(w) = wallet {
+        let n = note.trim().to_lowercase();
+        if n == w.name.to_lowercase() || w.aliases.iter().any(|a| a.to_lowercase() == n) {
+            note.clear();
+        }
+    }
     let d = match debts::create(
         &state.pool,
+        &state.crypto,
         gid,
-        user.id,
+        &tg_actor(state, user),
         DebtInput {
             direction,
             person,
             amount,
             note,
             due_on: None,
+            wallet_id: wallet.map(|w| w.id),
         },
     )
     .await
@@ -318,18 +329,31 @@ pub async fn debt(
         .filter(|x| x.direction == direction)
         .map(|x| x.remaining)
         .sum();
-    let text = txt::debt_recorded(
+    let mut text = txt::debt_recorded(
         lang,
         lent,
         &d.person,
         &format_rupiah(amount),
         &format_rupiah(total),
     );
+    if let Some(w) = &d.wallet {
+        text = format!("{text}\n{}", txt::in_wallet(lang, &w.name));
+    }
     reply(state, chat_id, &text).await
 }
 
-/// `/bayar <person> [amount]`: pays open debts with that person, oldest
-/// first; without an amount everything with them is settled.
+fn tg_actor(state: &AppState, user: &User) -> Actor {
+    Actor {
+        user_id: user.id,
+        lang: user.language,
+        source: Source::Telegram,
+        today: today_in(&user.timezone, (state.clock)()),
+    }
+}
+
+/// `/bayar <person> [amount] [wallet]`: pays open debts with that person, oldest first;
+/// without an amount everything with them is settled. Each payment is recorded in the named
+/// wallet, or the default wallet.
 pub async fn pay(
     state: &AppState,
     user: &User,
@@ -338,16 +362,39 @@ pub async fn pay(
 ) -> anyhow::Result<()> {
     let lang = user.language;
     let gid = user.active_group_id;
-    let (person, amount, _) = split_amount(arg.unwrap_or(""));
+    let (mut person, amount, note) = split_amount(arg.unwrap_or(""));
     if person.is_empty() {
         return reply(state, chat_id, &txt::pay_usage(lang)).await;
     }
-    let open = debts::open_with(&state.pool, gid, &person)
+    let wals = wallets::refs(&state.pool, gid).await.map_err(app_err)?;
+    let mut wallet_id = parser::wallet_in(&note, &wals);
+    let mut open = debts::open_with(&state.pool, gid, &person)
         .await
         .map_err(app_err)?;
+    // `/bayar andi bca`: without an amount the wallet ends up in the name.
+    if open.is_empty() && amount.is_none() {
+        if let Some((name, last)) = person.rsplit_once(' ') {
+            if let Some(w) = parser::wallet_in(last, &wals) {
+                let found = debts::open_with(&state.pool, gid, name)
+                    .await
+                    .map_err(app_err)?;
+                if !found.is_empty() {
+                    open = found;
+                    wallet_id = Some(w);
+                    person = name.to_string();
+                }
+            }
+        }
+    }
     if open.is_empty() {
         return reply(state, chat_id, &txt::no_open_debt(lang, &person)).await;
     }
+    let wallet_id = match wallet_id {
+        Some(w) => w,
+        None => wallets::default_id(&state.pool, gid)
+            .await
+            .map_err(app_err)?,
+    };
     let name = open[0].person.clone();
     let total: i64 = open.iter().map(|d| d.remaining).sum();
     let amount = amount.unwrap_or(total);
@@ -355,14 +402,19 @@ pub async fn pay(
         let text = txt::pay_too_much(lang, &name, &format_rupiah(total));
         return reply(state, chat_id, &text).await;
     }
-    let today = today_in(&user.timezone, (state.clock)());
+    let actor = tg_actor(state, user);
     let mut left = amount;
     for d in &open {
         if left == 0 {
             break;
         }
         let part = left.min(d.remaining);
-        debts::pay(&state.pool, gid, d.id, user.id, Some(part), today)
+        let input = PayInput {
+            amount: Some(part),
+            paid_on: None,
+            wallet_id: Some(wallet_id),
+        };
+        debts::pay(&state.pool, &state.crypto, gid, d.id, &actor, input)
             .await
             .map_err(app_err)?;
         left -= part;
@@ -372,6 +424,14 @@ pub async fn pay(
         txt::settled(lang, &name, &format_rupiah(amount))
     } else {
         txt::paid(lang, &name, &format_rupiah(amount), &format_rupiah(after))
+    };
+    let wallet = wals
+        .iter()
+        .find(|w| w.id == wallet_id)
+        .map(|w| w.name.as_str());
+    let text = match wallet {
+        Some(w) => format!("{text}\n{}", txt::in_wallet(lang, w)),
+        None => text,
     };
     reply(state, chat_id, &text).await
 }

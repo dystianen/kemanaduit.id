@@ -208,17 +208,22 @@ pub fn debts_footer(lang: Lang) -> String {
 
 pub fn debt_usage(lang: Lang, lent: bool) -> String {
     match (lang, lent) {
-        (Lang::Id, true) => {
-            "Format: /piutang NAMA NOMINAL [catatan]\nContoh: /piutang andi 100rb makan siang"
-                .into()
-        }
-        (Lang::Id, false) => {
-            "Format: /hutang NAMA NOMINAL [catatan]\nContoh: /hutang budi 50rb bensin".into()
-        }
-        (Lang::En, true) => {
-            "Format: /lent NAME AMOUNT [note]\nExample: /lent andi 100k lunch".into()
-        }
-        (Lang::En, false) => "Format: /owe NAME AMOUNT [note]\nExample: /owe budi 50k fuel".into(),
+        (Lang::Id, true) => "Format: /piutang NAMA NOMINAL [catatan]\n\
+Contoh: /piutang andi 100rb makan siang\n\
+Sebut nama kantong supaya saldonya ikut berkurang: /piutang andi 100rb bca"
+            .into(),
+        (Lang::Id, false) => "Format: /hutang NAMA NOMINAL [catatan]\n\
+Contoh: /hutang budi 50rb bensin\n\
+Sebut nama kantong supaya saldonya ikut bertambah: /hutang budi 50rb tunai"
+            .into(),
+        (Lang::En, true) => "Format: /lent NAME AMOUNT [note]\n\
+Example: /lent andi 100k lunch\n\
+Name a wallet to take the money out of it: /lent andi 100k bca"
+            .into(),
+        (Lang::En, false) => "Format: /owe NAME AMOUNT [note]\n\
+Example: /owe budi 50k fuel\n\
+Name a wallet to put the money in it: /owe budi 50k cash"
+            .into(),
     }
 }
 
@@ -242,8 +247,14 @@ pub fn debt_recorded(lang: Lang, lent: bool, person: &str, amount: &str, total: 
 pub fn pay_usage(lang: Lang) -> String {
     pick(
         lang,
-        "Format: /bayar NAMA [NOMINAL]\nContoh: /bayar andi 50rb, atau /bayar andi untuk melunasi semuanya".into(),
-        "Format: /paid NAME [AMOUNT]\nExample: /paid andi 50k, or /paid andi to settle it all".into(),
+        "Format: /bayar NAMA [NOMINAL] [kantong]\n\
+Contoh: /bayar andi 50rb, atau /bayar andi untuk melunasi semuanya.\n\
+Cicilan dicatat di kantong utama; sebut kantong lain kalau perlu: /bayar andi 50rb bca"
+            .into(),
+        "Format: /paid NAME [AMOUNT] [wallet]\n\
+Example: /paid andi 50k, or /paid andi to settle it all.\n\
+Payments go to the default wallet; name another one if needed: /paid andi 50k bca"
+            .into(),
     )
 }
 
@@ -276,6 +287,15 @@ pub fn settled(lang: Lang, person: &str, amount: &str) -> String {
         lang,
         format!("🎉 Lunas! Pembayaran {amount} dengan {person} dicatat."),
         format!("🎉 Settled! Payment of {amount} with {person} recorded."),
+    )
+}
+
+/// Extra line: the money was recorded in this wallet too.
+pub fn in_wallet(lang: Lang, wallet: &str) -> String {
+    pick(
+        lang,
+        format!("💼 Tercatat di kantong {wallet}."),
+        format!("💼 Recorded in the {wallet} wallet."),
     )
 }
 

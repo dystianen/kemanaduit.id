@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CloudOff, HandCoins, Pencil, Plus, Split, Trash2 } from 'lucide-vue-next'
+import { ChevronDown, CloudOff, HandCoins, Pencil, Plus, Split, Trash2 } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSessionStore } from '@/features/auth/store'
@@ -18,7 +18,7 @@ import { useCategories } from '@/features/categories/api'
 import { useMembers } from '@/features/groups/api'
 import { useWallets } from '@/features/wallets/api'
 import type { SplitInput } from '@/shared/api/types'
-import { useDebts, useDeleteDebt, useSaveDebt, useSplitBill } from '../api'
+import { useDebts, useDeleteDebt, useDeleteDebtPayment, useSaveDebt, useSplitBill } from '../api'
 import DebtFormModal from '../components/DebtFormModal.vue'
 import DebtPayModal from '../components/DebtPayModal.vue'
 import SplitBillModal from '../components/SplitBillModal.vue'
@@ -98,6 +98,23 @@ const paying = ref<Debt | null>(null)
 watch(items, (all) => {
   if (paying.value) paying.value = all.find((d) => d.id === paying.value?.id) ?? null
 })
+
+// ---- History ---------------------------------------------------------------------------------
+const openHistory = ref(new Set<number>())
+function toggleHistory(id: number) {
+  const next = new Set(openHistory.value)
+  if (next.has(id)) next.delete(id)
+  else next.add(id)
+  openHistory.value = next
+}
+const undoPay = useDeleteDebtPayment(gid)
+async function removePayment(d: Debt, payment: number) {
+  try {
+    await undoPay.mutateAsync({ id: d.id, payment })
+  } catch (e) {
+    toast.error(e instanceof ApiError ? e.message : t('common.saveFailed'))
+  }
+}
 
 // ---- Delete ----------------------------------------------------------------------------------
 const remove = useDeleteDebt(gid)
@@ -247,9 +264,6 @@ const errorMessage = (e: unknown) =>
                     >
                       {{ formatRupiah(d.remaining) }}
                     </p>
-                    <p v-if="d.paid_amount > 0" class="text-xs text-fg-subtle tabular-nums">
-                      {{ t('overview.budgetOf', { amount: formatRupiah(d.amount) }) }}
-                    </p>
                   </div>
                 </div>
                 <div
@@ -262,6 +276,86 @@ const errorMessage = (e: unknown) =>
                     :style="{ width: `${Math.round((d.paid_amount / d.amount) * 100)}%` }"
                   />
                 </div>
+                <p
+                  v-if="d.paid_amount > 0"
+                  class="mt-1.5 text-xs text-fg-subtle tabular-nums"
+                  data-test="debt-paid-of"
+                >
+                  {{
+                    t('debts.paidOf', {
+                      paid: formatRupiah(d.paid_amount),
+                      total: formatRupiah(d.amount),
+                    })
+                  }}
+                </p>
+                <button
+                  v-if="d.payments.length"
+                  type="button"
+                  class="-ml-1 mt-1 inline-flex h-9 items-center gap-1 rounded-full px-1 text-xs font-semibold text-fg-muted transition-colors hover:text-fg"
+                  :aria-expanded="openHistory.has(d.id)"
+                  :aria-controls="`debt-history-${d.id}`"
+                  data-test="debt-history-toggle"
+                  @click="toggleHistory(d.id)"
+                >
+                  {{
+                    openHistory.has(d.id)
+                      ? t('debts.history.hide')
+                      : t('debts.history.show', { n: d.payments.length })
+                  }}
+                  <ChevronDown
+                    :size="14"
+                    :stroke-width="2"
+                    aria-hidden="true"
+                    :class="['transition-transform', openHistory.has(d.id) && 'rotate-180']"
+                  />
+                </button>
+                <ol
+                  v-if="openHistory.has(d.id)"
+                  :id="`debt-history-${d.id}`"
+                  class="mt-1 flex flex-col border-l border-glass-border pl-3"
+                  data-test="debt-history"
+                >
+                  <li class="flex items-center gap-2 py-1.5 text-xs text-fg-subtle">
+                    <span class="min-w-0 flex-1 truncate">
+                      {{
+                        t('debts.history.started', {
+                          date: formatShortDate(d.created_at.slice(0, 10)),
+                        })
+                      }}
+                      <template v-if="d.wallet"> · {{ d.wallet.name }}</template>
+                    </span>
+                    <span class="shrink-0 tabular-nums">{{ formatRupiah(d.amount) }}</span>
+                    <span class="size-8 shrink-0" aria-hidden="true" />
+                  </li>
+                  <li
+                    v-for="p in d.payments"
+                    :key="p.id"
+                    class="flex items-center gap-2 py-0.5 text-xs"
+                    data-test="debt-history-row"
+                  >
+                    <span class="min-w-0 flex-1 truncate text-fg-muted">
+                      {{ formatShortDate(p.paid_on) }} ·
+                      {{ p.wallet ? p.wallet.name : t('debts.history.noWallet') }}
+                    </span>
+                    <span
+                      :class="[
+                        'shrink-0 font-semibold tabular-nums',
+                        d.direction === 'lent' ? 'text-income' : 'text-expense',
+                      ]"
+                    >
+                      {{ d.direction === 'lent' ? '+' : '−' }}{{ formatRupiah(p.amount) }}
+                    </span>
+                    <button
+                      type="button"
+                      class="grid size-8 shrink-0 place-items-center rounded-full text-fg-subtle transition-colors hover:bg-expense/15 hover:text-expense disabled:opacity-40"
+                      :aria-label="t('debts.pay.undo')"
+                      :disabled="undoPay.isPending.value"
+                      @click="removePayment(d, p.id)"
+                    >
+                      <Trash2 :size="14" :stroke-width="1.75" aria-hidden="true" />
+                    </button>
+                  </li>
+                </ol>
                 <div class="mt-2 flex items-center gap-1">
                   <AppButton
                     size="sm"
@@ -270,7 +364,11 @@ const errorMessage = (e: unknown) =>
                     data-test="debt-pay"
                     @click="paying = d"
                   >
-                    {{ t('debts.pay.open') }}
+                    {{
+                      d.direction === 'lent'
+                        ? t('debts.pay.open.lent')
+                        : t('debts.pay.open.borrowed')
+                    }}
                   </AppButton>
                   <span class="flex-1" />
                   <button
@@ -357,6 +455,7 @@ const errorMessage = (e: unknown) =>
 
     <DebtFormModal
       :open="formOpen"
+      :wallets="wallets.data.value ?? []"
       :initial="editing ?? undefined"
       :direction="newDirection"
       :error="formError"
@@ -364,7 +463,13 @@ const errorMessage = (e: unknown) =>
       @submit="onSubmit"
       @close="formOpen = false"
     />
-    <DebtPayModal :debt="paying" :gid="gid" @close="paying = null" />
+    <DebtPayModal
+      :debt="paying"
+      :gid="gid"
+      :wallets="wallets.data.value ?? []"
+      :today="today"
+      @close="paying = null"
+    />
     <SplitBillModal
       :open="splitOpen"
       :categories="categories.data.value ?? []"

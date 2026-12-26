@@ -305,7 +305,7 @@ async fn bot_debts(pool: PgPool) {
     // 120rb spreads over both debts with andi, oldest first.
     assert_eq!(
         say(&app, 7, "/bayar andi 120rb").await,
-        "✅ Pembayaran Rp120.000 dengan andi dicatat. Sisa: Rp30.000."
+        "✅ Pembayaran Rp120.000 dengan andi dicatat. Sisa: Rp30.000.\n💼 Tercatat di kantong Tunai."
     );
     assert!(say(&app, 8, "/bayar andi 1jt")
         .await
@@ -316,4 +316,180 @@ async fn bot_debts(pool: PgPool) {
         .starts_with("Tidak ada hutang-piutang yang belum lunas"));
     assert!(say(&app, 11, "/bayar").await.starts_with("Format"));
     assert!(say(&app, 12, "/piutang andi").await.starts_with("Format"));
+}
+
+async fn balance(app: &TestApp, cookie: &str, gid: i64, name: &str) -> i64 {
+    let (_, ws) = app
+        .request(
+            Method::GET,
+            &format!("/api/groups/{gid}/wallets"),
+            None,
+            Some(cookie),
+        )
+        .await;
+    ws.as_array()
+        .unwrap()
+        .iter()
+        .find(|w| w["name"] == name)
+        .unwrap_or_else(|| panic!("wallet {name}: {ws}"))["balance"]
+        .as_i64()
+        .unwrap()
+}
+
+async fn tx_notes(pool: &PgPool) -> Vec<(String, i64, String)> {
+    sqlx::query_as("SELECT kind, amount, note FROM transactions ORDER BY id")
+        .fetch_all(pool)
+        .await
+        .unwrap()
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn debt_payments_move_wallet_money(pool: PgPool) {
+    let app = TestApp::new(pool.clone()).await;
+    let (user, cookie) = app.login(TG, "Budi").await;
+    let gid = user.active_group_id;
+    let (_, bca) = app
+        .request(
+            Method::POST,
+            &format!("/api/groups/{gid}/wallets"),
+            Some(json!({"name": "BCA", "kind": "bank", "initial_balance": 1000000})),
+            Some(&cookie),
+        )
+        .await;
+    let bca = bca["id"].as_i64().unwrap();
+    let base = format!("/api/groups/{gid}/debts");
+
+    // Lending 300rb out of BCA is an expense there.
+    let (s, d) = app
+        .request(
+            Method::POST,
+            &base,
+            Some(
+                json!({"direction": "lent", "person": "Andi", "amount": 300000, "wallet_id": bca}),
+            ),
+            Some(&cookie),
+        )
+        .await;
+    assert_eq!(s, StatusCode::CREATED, "{d}");
+    assert_eq!(d["wallet"]["name"], "BCA");
+    assert_eq!(balance(&app, &cookie, gid, "BCA").await, 700000);
+    let id = d["id"].as_i64().unwrap();
+    let pay = format!("{base}/{id}/payments");
+
+    // Andi pays back 100rb into BCA: an income there.
+    let (s, d) = app
+        .request(
+            Method::POST,
+            &pay,
+            Some(json!({"amount": 100000, "wallet_id": bca})),
+            Some(&cookie),
+        )
+        .await;
+    assert_eq!(s, StatusCode::CREATED, "{d}");
+    assert_eq!(d["payments"][0]["wallet"]["name"], "BCA");
+    assert_eq!(balance(&app, &cookie, gid, "BCA").await, 800000);
+
+    // A payment without a wallet leaves the balances alone.
+    let (_, d) = app
+        .request(
+            Method::POST,
+            &pay,
+            Some(json!({"amount": 50000})),
+            Some(&cookie),
+        )
+        .await;
+    assert!(d["payments"][1]["wallet"].is_null(), "{d}");
+    assert_eq!(balance(&app, &cookie, gid, "BCA").await, 800000);
+
+    // An unknown wallet is refused and no payment is left behind.
+    let (s, _) = app
+        .request(
+            Method::POST,
+            &pay,
+            Some(json!({"amount": 10000, "wallet_id": 999999})),
+            Some(&cookie),
+        )
+        .await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY);
+    let (_, list) = app.request(Method::GET, &base, None, Some(&cookie)).await;
+    assert_eq!(list["items"][0]["payments"].as_array().unwrap().len(), 2);
+
+    let notes = tx_notes(&pool).await;
+    assert_eq!(
+        notes,
+        vec![
+            ("expense".into(), 300000, "Pinjamkan ke Andi".into()),
+            ("income".into(), 100000, "Cicilan piutang dari Andi".into()),
+        ]
+    );
+
+    // Editing the amount keeps the opening transaction in step.
+    let (s, _) = app
+        .request(
+            Method::PATCH,
+            &format!("{base}/{id}"),
+            Some(json!({"direction": "lent", "person": "Andi", "amount": 400000})),
+            Some(&cookie),
+        )
+        .await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(balance(&app, &cookie, gid, "BCA").await, 700000);
+
+    // Undoing a payment takes its income back out.
+    let pid = d["payments"][0]["id"].as_i64().unwrap();
+    let (s, _) = app
+        .request(Method::DELETE, &format!("{pay}/{pid}"), None, Some(&cookie))
+        .await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(balance(&app, &cookie, gid, "BCA").await, 600000);
+
+    // Deleting the debt removes its transactions too (archived, so they can be restored).
+    let (s, _) = app
+        .request(Method::DELETE, &format!("{base}/{id}"), None, Some(&cookie))
+        .await;
+    assert_eq!(s, StatusCode::NO_CONTENT);
+    assert_eq!(balance(&app, &cookie, gid, "BCA").await, 1000000);
+    assert!(tx_notes(&pool).await.is_empty());
+    let archived: i64 = sqlx::query_scalar("SELECT count(*) FROM deleted_transactions")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(archived, 2);
+}
+
+#[sqlx::test(migrations = "./migrations")]
+async fn bot_debt_payments_go_to_a_wallet(pool: PgPool) {
+    let app = TestApp::new(pool.clone()).await;
+    start(&app).await;
+    let (user, cookie) = app.login(TG, "Budi").await;
+    let gid = user.active_group_id;
+    app.request(
+        Method::POST,
+        &format!("/api/groups/{gid}/wallets"),
+        Some(json!({"name": "BCA", "kind": "bank", "initial_balance": 500000})),
+        Some(&cookie),
+    )
+    .await;
+
+    // Naming a wallet on /hutang puts the borrowed money there.
+    let t = say(&app, 2, "/hutang citra 200rb bca").await;
+    assert!(t.ends_with("💼 Tercatat di kantong BCA."), "{t}");
+    assert_eq!(balance(&app, &cookie, gid, "BCA").await, 700000);
+    // Without a wallet nothing moves.
+    let t = say(&app, 3, "/piutang andi 50rb").await;
+    assert!(!t.contains("💼"), "{t}");
+
+    // Paying back goes to the default wallet unless another one is named.
+    let t = say(&app, 4, "/bayar citra 50rb").await;
+    assert!(t.ends_with("💼 Tercatat di kantong Tunai."), "{t}");
+    assert_eq!(balance(&app, &cookie, gid, "Tunai").await, -50000);
+    let t = say(&app, 5, "/bayar citra bca").await;
+    assert!(t.starts_with("🎉 Lunas!"), "{t}");
+    assert!(t.ends_with("💼 Tercatat di kantong BCA."), "{t}");
+    assert_eq!(balance(&app, &cookie, gid, "BCA").await, 550000);
+    let sources: Vec<String> = sqlx::query_scalar("SELECT DISTINCT source FROM transactions")
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    assert_eq!(sources, vec!["telegram".to_string()]);
 }

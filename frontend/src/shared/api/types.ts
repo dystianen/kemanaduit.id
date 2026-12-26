@@ -301,6 +301,8 @@ export interface DebtPayment {
   id: number
   amount: number
   paid_on: string
+  /** Wallet the payment was recorded in; null = not in a wallet. */
+  wallet?: { id: number; name: string } | null
 }
 
 export interface Debt {
@@ -314,6 +316,8 @@ export interface Debt {
   note: string
   due_on: string | null
   created_at: string
+  /** Wallet the money came from / went to when the debt was made. */
+  wallet?: { id: number; name: string } | null
   payments: DebtPayment[]
 }
 
@@ -323,6 +327,8 @@ export interface DebtInput {
   amount: number
   note: string
   due_on: string | null
+  /** Only on create: also record the money in this wallet. */
+  wallet_id?: number | null
 }
 
 export interface DebtList {

@@ -9,12 +9,24 @@ use serde::{Deserialize, Serialize};
 use super::extract::{ApiJson, CurrentUser};
 use crate::{
     domain::{
-        debts::{self, Debt, DebtInput, DebtTotals},
+        debts::{self, Actor, Debt, DebtInput, DebtTotals, PayInput},
         groups, period,
+        transactions::DeletedVia,
+        types::Source,
+        users::User,
     },
     error::AppResult,
     state::AppState,
 };
+
+fn actor(user: &User) -> Actor {
+    Actor {
+        user_id: user.id,
+        lang: user.language,
+        source: Source::Web,
+        today: period::today_in(&user.timezone, Utc::now()),
+    }
+}
 
 #[derive(Serialize)]
 pub struct DebtList {
@@ -41,7 +53,7 @@ pub async fn create(
     ApiJson(input): ApiJson<DebtInput>,
 ) -> AppResult<(StatusCode, Json<Debt>)> {
     groups::require_member(&state.pool, gid, cu.user.id).await?;
-    let debt = debts::create(&state.pool, gid, cu.user.id, input).await?;
+    let debt = debts::create(&state.pool, &state.crypto, gid, &actor(&cu.user), input).await?;
     Ok((StatusCode::CREATED, Json(debt)))
 }
 
@@ -61,7 +73,7 @@ pub async fn delete(
     Path((gid, id)): Path<(i64, i64)>,
 ) -> AppResult<StatusCode> {
     groups::require_member(&state.pool, gid, cu.user.id).await?;
-    debts::delete(&state.pool, gid, id).await?;
+    debts::delete(&state.pool, gid, id, cu.user.id, DeletedVia::Web).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -72,6 +84,9 @@ pub struct PayBody {
     amount: Option<i64>,
     #[serde(default)]
     paid_on: Option<NaiveDate>,
+    /// Also record the payment in this wallet; omitted or `null`: not in a wallet.
+    #[serde(default)]
+    wallet_id: Option<i64>,
 }
 
 pub async fn pay(
@@ -81,10 +96,12 @@ pub async fn pay(
     ApiJson(body): ApiJson<PayBody>,
 ) -> AppResult<(StatusCode, Json<Debt>)> {
     groups::require_member(&state.pool, gid, cu.user.id).await?;
-    let paid_on = body
-        .paid_on
-        .unwrap_or_else(|| period::today_in(&cu.user.timezone, Utc::now()));
-    let debt = debts::pay(&state.pool, gid, id, cu.user.id, body.amount, paid_on).await?;
+    let input = PayInput {
+        amount: body.amount,
+        paid_on: body.paid_on,
+        wallet_id: body.wallet_id,
+    };
+    let debt = debts::pay(&state.pool, &state.crypto, gid, id, &actor(&cu.user), input).await?;
     Ok((StatusCode::CREATED, Json(debt)))
 }
 
@@ -95,6 +112,6 @@ pub async fn delete_payment(
 ) -> AppResult<Json<Debt>> {
     groups::require_member(&state.pool, gid, cu.user.id).await?;
     Ok(Json(
-        debts::delete_payment(&state.pool, gid, id, payment).await?,
+        debts::delete_payment(&state.pool, gid, id, payment, cu.user.id, DeletedVia::Web).await?,
     ))
 }

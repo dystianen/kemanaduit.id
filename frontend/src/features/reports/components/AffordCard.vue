@@ -70,6 +70,8 @@ const reasonText = computed(() => {
       return t('afford.reason.fits', { free: money(r.free_after), until })
     case 'big_share':
       return t('afford.reason.bigShare', { free: money(r.free_before), until })
+    case 'goals':
+      return t('afford.reason.goals', { short: money(r.goals_short ?? 0) })
     case 'over_budget': {
       const b = r.budget
       const left = b ? Math.max(b.budget - b.spent, 0) : 0
@@ -101,14 +103,15 @@ const rows = computed(() => {
       sign: '−',
     },
   ]
-  if (r.goals_reserve > 0)
-    list.push({ key: 'goals', label: t('afford.rows.goals'), value: r.goals_reserve, sign: '−' })
   if (r.debts_due > 0)
     list.push({ key: 'debts', label: t('afford.rows.debts'), value: r.debts_due, sign: '−' })
   if (r.bills_due > 0)
     list.push({ key: 'bills', label: t('afford.rows.bills'), value: r.bills_due, sign: '−' })
   return list
 })
+
+const goals = computed(() => result.value?.goals ?? [])
+const planned = computed(() => goals.value.filter((g) => !g.overdue))
 </script>
 
 <template>
@@ -196,6 +199,18 @@ const rows = computed(() => {
           </dd>
         </div>
         <div
+          v-if="result.free_after !== result.free_before"
+          class="flex items-baseline justify-between gap-3"
+          data-test="afford-after"
+        >
+          <dt class="min-w-0 text-fg-muted">{{ t('afford.rows.after') }}</dt>
+          <dd
+            :class="['shrink-0 tabular-nums', result.free_after < 0 ? 'text-expense' : 'text-fg']"
+          >
+            {{ money(result.free_after) }}
+          </dd>
+        </div>
+        <div
           v-if="result.budget && result.reason !== 'over_budget'"
           class="flex items-baseline justify-between gap-3"
         >
@@ -205,6 +220,53 @@ const rows = computed(() => {
           <dd class="shrink-0 text-fg tabular-nums">{{ money(result.budget.left_after) }}</dd>
         </div>
       </dl>
+
+      <section
+        v-if="goals.length"
+        class="rounded-inner bg-glass px-3 py-3 text-sm"
+        aria-labelledby="afford-goals-title"
+        data-test="afford-goals"
+      >
+        <h3 id="afford-goals-title" class="flex items-center gap-1.5 font-semibold text-fg">
+          <PiggyBank :size="16" :stroke-width="1.75" class="text-accent" aria-hidden="true" />
+          {{ t('afford.goals.title') }}
+        </h3>
+        <ul class="mt-2 flex flex-col gap-1.5">
+          <li
+            v-for="g in goals"
+            :key="g.name"
+            class="flex items-baseline justify-between gap-3"
+            data-test="afford-goal"
+          >
+            <span class="min-w-0 truncate text-fg-muted">
+              {{ g.icon }} {{ g.name }}
+              <span class="text-xs text-fg-subtle">
+                · {{ t('afford.goals.deadline', { date: formatDate(g.deadline) }) }}
+              </span>
+            </span>
+            <span v-if="!g.overdue" class="shrink-0 text-fg tabular-nums">{{
+              money(g.share)
+            }}</span>
+            <RouterLink
+              v-else
+              :to="{ name: 'goals' }"
+              class="shrink-0 text-xs font-semibold text-warn hover:underline"
+            >
+              {{ t('afford.goals.overdue') }} · {{ t('afford.goals.fix') }}
+            </RouterLink>
+          </li>
+        </ul>
+        <p
+          v-if="planned.length"
+          :class="['mt-2 text-xs', (result.goals_short ?? 0) > 0 ? 'text-warn' : 'text-fg-subtle']"
+        >
+          {{
+            (result.goals_short ?? 0) > 0
+              ? t('afford.goals.short', { amount: money(result.goals_short ?? 0) })
+              : t('afford.goals.covered')
+          }}
+        </p>
+      </section>
 
       <p v-if="result.no_history" class="text-xs text-fg-subtle">{{ t('afford.noHistory') }}</p>
 

@@ -75,7 +75,7 @@ pub fn render(lang: Lang, a: &Assessment) -> String {
         Reason::Fits => pick(
             lang,
             format!(
-                "Setelah beli, masih ada uang longgar {} sampai {until}.",
+                "Setelah beli, masih bisa dipakai {} sampai {until}.",
                 rp(a.free_after)
             ),
             format!(
@@ -86,7 +86,7 @@ pub fn render(lang: Lang, a: &Assessment) -> String {
         Reason::BigShare => pick(
             lang,
             format!(
-                "Ini lebih dari separuh uang longgarmu ({}) sampai {until}.",
+                "Ini lebih dari separuh uang yang bisa dipakai ({}) sampai {until}.",
                 rp(a.free_before)
             ),
             format!(
@@ -114,10 +114,21 @@ pub fn render(lang: Lang, a: &Assessment) -> String {
                 ),
             )
         }
+        Reason::Goals => pick(
+            lang,
+            format!(
+                "Uangnya cukup, tapi setoran target tabungan periode ini jadi kurang {}.",
+                rp(a.goals_short)
+            ),
+            format!(
+                "You have the money, but this period's savings goals would be {} short.",
+                rp(a.goals_short)
+            ),
+        ),
         Reason::Short => pick(
             lang,
             format!(
-                "Kalau beli, uangmu kurang sekitar {} sampai gajian ({until}).",
+                "Kalau beli, uang untuk kebutuhan sampai gajian ({until}) kurang sekitar {}.",
                 rp(-a.free_after)
             ),
             format!(
@@ -163,13 +174,6 @@ pub fn render(lang: Lang, a: &Assessment) -> String {
             rp(a.daily_spend)
         ),
     ));
-    if a.goals_reserve > 0 {
-        lines.push(pick(
-            lang,
-            format!("🎯 Jatah target tabungan: {}", rp(a.goals_reserve)),
-            format!("🎯 Savings goals share: {}", rp(a.goals_reserve)),
-        ));
-    }
     if a.debts_due > 0 {
         lines.push(pick(
             lang,
@@ -186,9 +190,50 @@ pub fn render(lang: Lang, a: &Assessment) -> String {
     }
     lines.push(pick(
         lang,
-        format!("= Uang longgar: {}", rp(a.free_before)),
-        format!("= Spare money: {}", rp(a.free_before)),
+        format!("= Bisa dipakai sampai gajian: {}", rp(a.free_before)),
+        format!("= Spendable until payday: {}", rp(a.free_before)),
     ));
+    if !a.goals.is_empty() {
+        lines.push(String::new());
+        lines.push(pick(
+            lang,
+            "🎯 Setoran target tabungan periode ini:".into(),
+            "🎯 Savings goals this period:".into(),
+        ));
+        for g in &a.goals {
+            lines.push(if g.overdue {
+                pick(
+                    lang,
+                    format!(
+                        "• {} {}: deadline sudah lewat, perbarui di web",
+                        g.icon, g.name
+                    ),
+                    format!(
+                        "• {} {}: deadline passed, update it on the web",
+                        g.icon, g.name
+                    ),
+                )
+            } else {
+                pick(
+                    lang,
+                    format!(
+                        "• {} {}: {} (deadline {})",
+                        g.icon,
+                        g.name,
+                        rp(g.share),
+                        date(lang, g.deadline)
+                    ),
+                    format!(
+                        "• {} {}: {} (due {})",
+                        g.icon,
+                        g.name,
+                        rp(g.share),
+                        date(lang, g.deadline)
+                    ),
+                )
+            });
+        }
+    }
     if let (Some(b), false) = (&a.budget, a.reason == Reason::OverBudget) {
         lines.push(pick(
             lang,

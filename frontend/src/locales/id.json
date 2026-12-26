@@ -787,7 +787,7 @@
   },
   "afford": {
     "title": "Boleh beli nggak?",
-    "subtitle": "Cek dulu sebelum checkout: dihitung dari saldo, pengeluaran rutin, target, dan hutang sampai gajian.",
+    "subtitle": "Cek dulu sebelum checkout: dihitung dari saldo, pengeluaran biasa, tagihan, dan hutang sampai gajian. Target tabungan ikut dicek.",
     "item": "Barang",
     "itemPlaceholder": "mis. sepatu",
     "price": "Harga",
@@ -800,24 +800,33 @@
       "no": "Sebaiknya tunda dulu."
     },
     "reason": {
-      "fits": "Setelah beli, masih ada uang longgar {free} sampai {until}.",
-      "bigShare": "Ini lebih dari separuh uang longgarmu ({free}) sampai {until}.",
+      "fits": "Setelah beli, masih bisa dipakai {free} sampai {until}.",
+      "bigShare": "Ini lebih dari separuh uang yang bisa dipakai ({free}) sampai {until}.",
       "overBudget": "Budget {cat} tinggal {left}; kalau beli, lewat {over}.",
-      "short": "Kalau beli, uangmu kurang sekitar {short} sampai gajian ({until}).",
-      "noBalance": "Uang yang bisa dipakai ({balance}) belum cukup."
+      "short": "Kalau beli, uang untuk kebutuhan sampai gajian ({until}) kurang sekitar {short}.",
+      "noBalance": "Uang yang bisa dipakai ({balance}) belum cukup.",
+      "goals": "Uangnya cukup, tapi setoran target tabungan periode ini jadi kurang {short}."
     },
     "rows": {
       "balance": "Saldo semua kantong",
       "spend": "Perkiraan pengeluaran {days} hari lagi (± {daily}/hari)",
-      "goals": "Jatah target tabungan",
       "debts": "Hutang jatuh tempo",
-      "free": "Uang longgar",
+      "free": "Bisa dipakai sampai gajian",
       "budget": "Sisa budget {cat} setelah beli",
       "savings": "Uang tabungan (tidak dipakai)",
-      "bills": "Tagihan rutin"
+      "bills": "Tagihan rutin",
+      "after": "Sisa setelah beli"
     },
     "noHistory": "Belum ada catatan pengeluaran 30 hari terakhir, jadi perkiraannya belum akurat.",
-    "saveFirst": "Nabung dulu lewat Target Tabungan"
+    "saveFirst": "Nabung dulu lewat Target Tabungan",
+    "goals": {
+      "title": "Setoran target tabungan periode ini",
+      "overdue": "Deadline sudah lewat",
+      "fix": "Perbarui",
+      "covered": "Masih tertutup setelah beli.",
+      "short": "Kurang {amount} kalau beli.",
+      "deadline": "deadline {date}"
+    }
   },
   "recurring": {
     "intro": "Tagihan, langganan, dan gaji yang berulang. Dicatat otomatis di tanggalnya, atau diingatkan lewat Telegram.",

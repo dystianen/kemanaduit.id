@@ -4,12 +4,14 @@
 //! free money = balance of every wallet
 //!            − savings kept in wallets (set aside for goals, or dedicated savings wallets)
 //!            − expected spending until the period ends (average of the last 30 days)
-//!            − this period's share of savings goals with a deadline
+//!            − recurring bills still due this period
 //!            − debts the group owes that fall due before the period ends
 //!
-//! The purchase is fine when it fits in the free money, "careful" when it takes
-//! more than half of it or breaks the category budget, and "no" when it does
-//! not fit at all.
+//! The purchase is "no" only when it does not fit the free money (the group would really
+//! run short). Savings goals are a plan, not a bill: this period's share of each goal with a
+//! deadline (minus what was already put in this period) only makes a purchase "careful"
+//! when it eats into that share. "Careful" also when it takes more than half of the free
+//! money or breaks the category budget.
 
 use chrono::{Duration, NaiveDate};
 use serde::Serialize;
@@ -43,6 +45,8 @@ pub enum Reason {
     Fits,
     /// Fits, but takes more than half of the free money.
     BigShare,
+    /// Fits, but leaves too little to put this period's share into the savings goals.
+    Goals,
     /// Fits the free money but goes over the category budget.
     OverBudget,
     /// Fits the balance, but leaves too little for the rest of the period.
@@ -56,6 +60,18 @@ pub struct CategoryInfo {
     pub id: i64,
     pub name: String,
     pub icon: String,
+}
+
+/// One savings goal's part of this period's plan.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct GoalShare {
+    pub name: String,
+    pub icon: String,
+    /// Still to put in this period (already-made deposits this period are taken off).
+    pub share: i64,
+    pub deadline: NaiveDate,
+    /// The deadline has passed and the goal isn't reached: nothing is planned for it.
+    pub overdue: bool,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -82,13 +98,18 @@ pub struct Assessment {
     pub days_left: i64,
     pub period_end: NaiveDate,
     pub expected_spend: i64,
+    /// Sum of the goals' shares still to put in this period. Not taken off the free money.
     pub goals_reserve: i64,
+    pub goals: Vec<GoalShare>,
     pub debts_due: i64,
     /// Recurring expenses still due this period (bills, subscriptions).
     pub bills_due: i64,
+    /// Money that can be spent until the period ends, before the purchase.
     pub free_before: i64,
-    /// Free money after the purchase; negative = short by that much.
+    /// Same after the purchase; negative = short by that much.
     pub free_after: i64,
+    /// How much of this period's goal shares the purchase leaves uncovered (0 = none).
+    pub goals_short: i64,
     pub budget: Option<BudgetInfo>,
     /// No expense at all in the last 30 days: the estimate has nothing to go on.
     pub no_history: bool,
@@ -115,6 +136,7 @@ pub struct Judged {
     pub expected_spend: i64,
     pub free_before: i64,
     pub free_after: i64,
+    pub goals_short: i64,
     pub budget: Option<BudgetInfo>,
 }
 
@@ -132,7 +154,6 @@ pub fn judge(i: &Inputs) -> Judged {
         .balance
         .saturating_sub(i.savings_locked)
         .saturating_sub(expected_spend)
-        .saturating_sub(i.goals_reserve)
         .saturating_sub(i.debts_due)
         .saturating_sub(i.bills_due);
     let free_after = free_before.saturating_sub(i.amount);
@@ -142,6 +163,13 @@ pub fn judge(i: &Inputs) -> Judged {
         left_after: budget.saturating_sub(spent).saturating_sub(i.amount),
     });
     let over_budget = budget.as_ref().is_some_and(|b| b.left_after < 0);
+    // Goal money the purchase takes away: what the goals still need minus what is left over
+    // after buying, but never more than the purchase itself (the rest was short anyway).
+    let goals_short = i
+        .goals_reserve
+        .saturating_sub(free_after.max(0))
+        .min(i.amount)
+        .max(0);
 
     let (verdict, reason) = if i.amount > i.balance.saturating_sub(i.savings_locked) {
         (Verdict::No, Reason::NoBalance)
@@ -149,6 +177,8 @@ pub fn judge(i: &Inputs) -> Judged {
         (Verdict::No, Reason::Short)
     } else if over_budget {
         (Verdict::Careful, Reason::OverBudget)
+    } else if goals_short > 0 {
+        (Verdict::Careful, Reason::Goals)
     } else if i.amount.saturating_mul(2) > free_before {
         (Verdict::Careful, Reason::BigShare)
     } else {
@@ -161,21 +191,35 @@ pub fn judge(i: &Inputs) -> Judged {
         expected_spend,
         free_before,
         free_after,
+        goals_short,
         budget,
     }
 }
 
-/// Amount to put aside this period for a goal: what is left, spread over the
-/// whole months until the deadline (at least one), rounded up to Rp1.000.
-pub fn goal_share(target: i64, saved: i64, deadline: NaiveDate, today: NaiveDate) -> i64 {
-    let left = target.saturating_sub(saved);
-    if left <= 0 {
+/// Amount to put aside this period for a goal: what was left when the period began, spread
+/// over the whole months until the deadline (at least one), rounded up to Rp1.000, minus what
+/// was already put in this period. A passed deadline plans nothing (see [`GoalShare::overdue`]).
+pub fn goal_share(
+    target: i64,
+    saved: i64,
+    saved_this_period: i64,
+    deadline: NaiveDate,
+    today: NaiveDate,
+) -> i64 {
+    if deadline < today {
+        return 0;
+    }
+    let left_at_start = target.saturating_sub(saved.saturating_sub(saved_this_period));
+    if left_at_start <= 0 {
         return 0;
     }
     let days = (deadline - today).num_days().max(0);
     let months = ((days as f64) / 30.44).ceil().max(1.0) as i64;
-    let per_month = ceil_div(ceil_div(left, months), 1_000) * 1_000;
-    per_month.min(left)
+    let per_month = (ceil_div(ceil_div(left_at_start, months), 1_000) * 1_000).min(left_at_start);
+    per_month
+        .saturating_sub(saved_this_period.max(0))
+        .min(target.saturating_sub(saved))
+        .max(0)
 }
 
 pub async fn assess(
@@ -212,14 +256,42 @@ pub async fn assess(
     .fetch_one(pool)
     .await?;
 
-    let goals_reserve = goals::list(pool, gid)
+    // Deposits made since the period began, per goal.
+    let this_period: Vec<(i64, i64)> = sqlx::query_as(
+        "SELECT e.goal_id, COALESCE(SUM(e.amount), 0)::BIGINT FROM goal_entries e \
+         JOIN goals g ON g.id = e.goal_id \
+         WHERE g.group_id = $1 AND e.created_at >= $2::date GROUP BY e.goal_id",
+    )
+    .bind(gid)
+    .bind(from)
+    .fetch_all(pool)
+    .await?;
+    let mut goal_list: Vec<GoalShare> = goals::list(pool, gid)
         .await?
         .iter()
+        .filter(|g| g.saved_amount < g.target_amount)
         .filter_map(|g| {
-            g.deadline
-                .map(|d| goal_share(g.target_amount, g.saved_amount, d, today))
+            let d = g.deadline?;
+            let now = this_period
+                .iter()
+                .find(|(id, _)| *id == g.id)
+                .map_or(0, |(_, a)| *a);
+            let share = goal_share(g.target_amount, g.saved_amount, now, d, today);
+            let overdue = d < today;
+            (share > 0 || overdue).then(|| GoalShare {
+                name: g.name.clone(),
+                icon: g.icon.clone(),
+                share,
+                deadline: d,
+                overdue,
+            })
         })
-        .fold(0_i64, i64::saturating_add);
+        .collect();
+    // Planned goals first, then the overdue notes.
+    goal_list.sort_by_key(|g| g.overdue);
+    let goals_reserve = goal_list
+        .iter()
+        .fold(0_i64, |acc, g| acc.saturating_add(g.share));
 
     let debts_due = debts::list(pool, gid)
         .await?
@@ -278,10 +350,12 @@ pub async fn assess(
         period_end,
         expected_spend: j.expected_spend,
         goals_reserve,
+        goals: goal_list,
         debts_due,
         bills_due,
         free_before: j.free_before,
         free_after: j.free_after,
+        goals_short: j.goals_short,
         budget: j.budget,
         no_history: count == 0,
     })
@@ -307,18 +381,45 @@ mod tests {
 
     #[test]
     fn fits_comfortably() {
-        let j = judge(&base());
+        let j = judge(&Inputs {
+            goals_reserve: 0,
+            ..base()
+        });
         assert_eq!(j.daily_spend, 100_000);
         assert_eq!(j.expected_spend, 1_000_000);
-        assert_eq!(j.free_before, 3_000_000);
-        assert_eq!(j.free_after, 2_500_000);
+        assert_eq!(j.free_before, 4_000_000);
+        assert_eq!(j.free_after, 3_500_000);
+        assert_eq!(j.goals_short, 0);
         assert_eq!((j.verdict, j.reason), (Verdict::Yes, Reason::Fits));
+    }
+
+    #[test]
+    fn goals_are_a_plan_not_a_bill() {
+        // Free 4jt, goals still need 1jt this period. 500rb leaves 3,5jt: fine.
+        let j = judge(&base());
+        assert_eq!(j.free_before, 4_000_000, "goals are not taken off");
+        assert_eq!((j.verdict, j.reason), (Verdict::Yes, Reason::Fits));
+        // A huge goal share never turns a purchase that fits into "no".
+        let j = judge(&Inputs {
+            amount: 300_000,
+            goals_reserve: 57_200_000,
+            ..base()
+        });
+        assert_eq!((j.verdict, j.reason), (Verdict::Careful, Reason::Goals));
+        assert_eq!(j.goals_short, 300_000, "at most the price itself");
+        // 3,5jt of 4jt free leaves 500rb, so the 1jt goal share is 500rb short.
+        let j = judge(&Inputs {
+            amount: 3_500_000,
+            ..base()
+        });
+        assert_eq!((j.verdict, j.reason), (Verdict::Careful, Reason::Goals));
+        assert_eq!(j.goals_short, 500_000);
     }
 
     #[test]
     fn big_share_is_careful() {
         let j = judge(&Inputs {
-            amount: 2_000_000,
+            amount: 2_500_000,
             ..base()
         });
         assert_eq!((j.verdict, j.reason), (Verdict::Careful, Reason::BigShare));
@@ -327,7 +428,7 @@ mod tests {
     #[test]
     fn short_and_no_balance() {
         let j = judge(&Inputs {
-            amount: 3_500_000,
+            amount: 4_500_000,
             ..base()
         });
         assert_eq!((j.verdict, j.reason), (Verdict::No, Reason::Short));
@@ -343,6 +444,7 @@ mod tests {
     fn budget_breaks_are_careful() {
         let j = judge(&Inputs {
             budget: Some((1_000_000, 800_000)),
+            goals_reserve: 0,
             ..base()
         });
         assert_eq!(
@@ -356,10 +458,20 @@ mod tests {
     fn savings_are_not_spendable() {
         let j = judge(&Inputs {
             savings_locked: 2_500_000,
+            goals_reserve: 0,
             ..base()
         });
-        assert_eq!(j.free_before, 500_000);
-        assert_eq!((j.verdict, j.reason), (Verdict::Careful, Reason::BigShare));
+        assert_eq!(j.free_before, 1_500_000);
+        assert_eq!(
+            judge(&Inputs {
+                amount: 1_000_000,
+                savings_locked: 2_500_000,
+                goals_reserve: 0,
+                ..base()
+            })
+            .reason,
+            Reason::BigShare
+        );
         let j = judge(&Inputs {
             amount: 3_000_000,
             savings_locked: 2_500_000,
@@ -371,7 +483,7 @@ mod tests {
     #[test]
     fn debts_due_count() {
         let j = judge(&Inputs {
-            debts_due: 2_800_000,
+            debts_due: 3_800_000,
             ..base()
         });
         assert_eq!((j.verdict, j.reason), (Verdict::No, Reason::Short));
@@ -382,16 +494,26 @@ mod tests {
         let today = NaiveDate::from_ymd_opt(2026, 12, 24).unwrap();
         let in_4_months = NaiveDate::from_ymd_opt(2027, 4, 24).unwrap();
         assert_eq!(
-            goal_share(5_000_000, 1_000_000, in_4_months, today),
+            goal_share(5_000_000, 1_000_000, 0, in_4_months, today),
             1_000_000
         );
-        // Past deadline: everything that is left.
+        // 400rb already put in this period: 600rb still to go.
+        assert_eq!(
+            goal_share(5_000_000, 1_400_000, 400_000, in_4_months, today),
+            600_000
+        );
+        // Put in more than this month's share: nothing left to plan.
+        assert_eq!(
+            goal_share(5_000_000, 2_500_000, 1_500_000, in_4_months, today),
+            0
+        );
+        // Past deadline: nothing planned (shown as overdue instead).
         let past = NaiveDate::from_ymd_opt(2026, 12, 1).unwrap();
-        assert_eq!(goal_share(5_000_000, 4_500_000, past, today), 500_000);
-        assert_eq!(goal_share(5_000_000, 5_000_000, in_4_months, today), 0);
+        assert_eq!(goal_share(5_000_000, 4_500_000, 0, past, today), 0);
+        assert_eq!(goal_share(5_000_000, 5_000_000, 0, in_4_months, today), 0);
         // Rounded up to Rp1.000.
         assert_eq!(
-            goal_share(2_500_500, 0, today + Duration::days(45), today),
+            goal_share(2_500_500, 0, 0, today + Duration::days(45), today),
             1_251_000
         );
     }

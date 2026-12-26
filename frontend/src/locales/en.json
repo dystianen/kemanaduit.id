@@ -787,7 +787,7 @@
   },
   "afford": {
     "title": "Can I buy it?",
-    "subtitle": "Check before checkout: based on your balance, usual spending, goals and debts until payday.",
+    "subtitle": "Check before checkout: based on your balance, usual spending, bills and debts until payday. Savings goals are checked too.",
     "item": "Item",
     "itemPlaceholder": "e.g. shoes",
     "price": "Price",
@@ -800,24 +800,33 @@
       "no": "Better wait."
     },
     "reason": {
-      "fits": "After buying it you still have {free} to spare until {until}.",
-      "bigShare": "That's more than half of your spare money ({free}) until {until}.",
+      "fits": "After buying it you can still spend {free} until {until}.",
+      "bigShare": "That's more than half of what you can spend ({free}) until {until}.",
       "overBudget": "Only {left} is left in the {cat} budget; this goes {over} over.",
-      "short": "After buying it you'd be about {short} short until payday ({until}).",
-      "noBalance": "Your spendable money ({balance}) isn't enough."
+      "short": "After buying it you'd be about {short} short for your needs until payday ({until}).",
+      "noBalance": "Your spendable money ({balance}) isn't enough.",
+      "goals": "You have the money, but this period's savings goals would be {short} short."
     },
     "rows": {
       "balance": "All wallets",
       "spend": "Expected spending, next {days} days (± {daily}/day)",
-      "goals": "Savings goals share",
       "debts": "Debts due",
-      "free": "Spare money",
+      "free": "Spendable until payday",
       "budget": "{cat} budget left after buying",
       "savings": "Savings (kept aside)",
-      "bills": "Recurring bills"
+      "bills": "Recurring bills",
+      "after": "Left after buying"
     },
     "noHistory": "No expenses recorded in the last 30 days, so the estimate is rough.",
-    "saveFirst": "Save up first with a savings goal"
+    "saveFirst": "Save up first with a savings goal",
+    "goals": {
+      "title": "Savings goals this period",
+      "overdue": "Deadline passed",
+      "fix": "Update",
+      "covered": "Still covered after buying.",
+      "short": "{amount} short if you buy it.",
+      "deadline": "due {date}"
+    }
   },
   "recurring": {
     "intro": "Bills, subscriptions and salary that repeat. Recorded on their due date, or announced on Telegram.",

@@ -102,7 +102,7 @@ async fn goals_debts_and_budget_count(pool: PgPool) {
     let app = TestApp::new(pool).await;
     let (gid, cookie) = setup(&app).await;
     // Goal: Rp2jt left, deadline in ~2 months -> Rp1jt this period.
-    let (s, _) = app
+    let (s, goal) = app
         .request(
             Method::POST,
             &format!("/api/groups/{gid}/goals"),
@@ -111,6 +111,14 @@ async fn goals_debts_and_budget_count(pool: PgPool) {
         )
         .await;
     assert_eq!(s, StatusCode::CREATED);
+    // A goal whose deadline passed plans nothing; it's only flagged.
+    app.request(
+        Method::POST,
+        &format!("/api/groups/{gid}/goals"),
+        Some(json!({"name": "Laptop", "target_amount": 57000000, "deadline": "2026-11-01"})),
+        Some(&cookie),
+    )
+    .await;
     // Debt due before the period ends.
     let (s, _) = app
         .request(
@@ -153,13 +161,43 @@ async fn goals_debts_and_budget_count(pool: PgPool) {
 
     let (_, a) = ask(&app, gid, &cookie, "amount=1200000&item=sepatu").await;
     assert_eq!(a["goals_reserve"], 1_000_000);
+    assert_eq!(a["goals"][0]["name"], "Liburan");
+    assert_eq!(a["goals"][0]["share"], 1_000_000);
+    assert_eq!(a["goals"][1]["name"], "Laptop");
+    assert_eq!(a["goals"][1]["overdue"], true);
+    assert_eq!(a["goals"][1]["share"], 0);
     assert_eq!(a["debts_due"], 500_000);
-    assert_eq!(a["free_before"], 6_800_000);
+    // Goals are not taken off the spendable money.
+    assert_eq!(a["free_before"], 7_800_000);
     assert_eq!(a["budget"]["left_after"], -200_000);
     assert_eq!(
         (a["verdict"].clone(), a["reason"].clone()),
         (json!("careful"), json!("over_budget"))
     );
+
+    // Fits the money but eats into the goal share: careful, never "no".
+    let (_, a) = ask(&app, gid, &cookie, "amount=7000000&item=kulkas").await;
+    assert_eq!(
+        (a["verdict"].clone(), a["reason"].clone()),
+        (json!("careful"), json!("goals"))
+    );
+    assert_eq!(a["goals_short"], 200_000);
+
+    // A deposit this period lowers what the goal still needs.
+    let goal = goal["id"].as_i64().unwrap();
+    let (s, _) = app
+        .request(
+            Method::POST,
+            &format!("/api/groups/{gid}/goals/{goal}/entries"),
+            Some(json!({"amount": 400000})),
+            Some(&cookie),
+        )
+        .await;
+    assert_eq!(s, StatusCode::CREATED);
+    let (_, a) = ask(&app, gid, &cookie, "amount=7000000&item=kulkas").await;
+    assert_eq!(a["goals"][0]["share"], 600_000);
+    assert_eq!(a["goals_short"], 0, "{a}");
+    assert_eq!(a["reason"], "big_share", "{a}");
 }
 
 async fn say(app: &TestApp, id: i64, text: &str) -> String {
@@ -185,6 +223,7 @@ async fn bot_answers_without_recording(pool: PgPool) {
     let r = say(&app, 3, "/bolehbeli motor 9jt").await;
     assert!(r.starts_with("❌ Sebaiknya tunda dulu."), "{r}");
     assert!(r.contains("kurang sekitar Rp700.000"), "{r}");
+    assert!(r.contains("Bisa dipakai sampai gajian"), "{r}");
     assert!(r.contains("/target motor 9000000"), "{r}");
 
     let r = say(&app, 4, "/bolehbeli").await;

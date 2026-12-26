@@ -345,7 +345,7 @@ export interface ReceiptScan {
 /** Answer of "Boleh beli nggak?" (`GET /groups/{gid}/afford`). */
 export interface Affordability {
   verdict: 'yes' | 'careful' | 'no'
-  reason: 'fits' | 'big_share' | 'over_budget' | 'short' | 'no_balance'
+  reason: 'fits' | 'big_share' | 'goals' | 'over_budget' | 'short' | 'no_balance'
   item: string
   amount: number
   category: { id: number; name: string; icon: string } | null
@@ -356,13 +356,17 @@ export interface Affordability {
   days_left: number
   period_end: string
   expected_spend: number
+  /** Still to put into savings goals this period; not taken off `free_before`. */
   goals_reserve: number
+  goals?: { name: string; icon: string; share: number; deadline: string; overdue: boolean }[]
   debts_due: number
   /** Recurring expenses still due this period. */
   bills_due: number
   free_before: number
   /** Negative = short by that much. */
   free_after: number
+  /** Goal money the purchase leaves uncovered (0 = none). */
+  goals_short?: number
   budget: { budget: number; spent: number; left_after: number } | null
   no_history: boolean
 }

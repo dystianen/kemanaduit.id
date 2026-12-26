@@ -56,8 +56,8 @@
     "goals": "Target Tabungan",
     "debts": "Hutang-Piutang",
     "recurring": "Rutin",
-    "collapse": "Lipat menu",
-    "expand": "Buka menu",
+    "collapse": "Sembunyikan menu",
+    "expand": "Tampilkan menu",
     "setup": "Panduan setup"
   },
   "auth": {

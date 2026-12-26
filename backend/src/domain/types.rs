@@ -53,6 +53,7 @@ macro_rules! text_enum {
 }
 
 text_enum!(TxKind { Income => "income", Expense => "expense" });
+text_enum!(NotifyVia { Telegram => "telegram", Push => "push", Both => "both" });
 text_enum!(WalletKind { Cash => "cash", Bank => "bank", Ewallet => "ewallet", Other => "other" });
 text_enum!(Role { Owner => "owner", Member => "member" });
 text_enum!(Source { Telegram => "telegram", Web => "web" });
@@ -129,5 +130,35 @@ mod tests {
         assert_eq!(Lang::from_tag(Some("ru")), Lang::Id);
         assert_eq!(Lang::from_tag(Some("eng")), Lang::Id);
         assert_eq!(Lang::from_tag(None), Lang::Id);
+    }
+}
+
+impl NotifyVia {
+    /// Which channels to use: `(telegram, push)`. The preference only matters when both are
+    /// available; otherwise whichever exists is used, so nobody ends up with nothing.
+    pub fn channels(self, has_telegram: bool, has_push: bool) -> (bool, bool) {
+        match self {
+            NotifyVia::Telegram => (has_telegram, has_push && !has_telegram),
+            NotifyVia::Push => (has_telegram && !has_push, has_push),
+            NotifyVia::Both => (has_telegram, has_push),
+        }
+    }
+}
+
+#[cfg(test)]
+mod notify_via_tests {
+    use super::NotifyVia;
+
+    #[test]
+    fn the_preference_applies_only_when_both_channels_exist() {
+        use NotifyVia::*;
+        assert_eq!(Telegram.channels(true, true), (true, false));
+        assert_eq!(Push.channels(true, true), (false, true));
+        assert_eq!(Both.channels(true, true), (true, true));
+        // Missing channel: fall back to the other one.
+        assert_eq!(Telegram.channels(false, true), (false, true));
+        assert_eq!(Push.channels(true, false), (true, false));
+        assert_eq!(Both.channels(false, true), (false, true));
+        assert_eq!(Push.channels(false, false), (false, false));
     }
 }

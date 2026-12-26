@@ -241,3 +241,67 @@ async fn budget_alert_from_the_web_arrives_by_push(pool: PgPool) {
     assert_eq!(sent[0].1.body, "Rp85.000 dari Rp100.000 periode ini.");
     assert_eq!(sent[0].1.tag, format!("budget-{food}"));
 }
+
+#[sqlx::test(migrations = "./migrations")]
+async fn telegram_and_push_users_pick_where_reminders_go(pool: PgPool) {
+    let app = TestApp::new(pool.clone()).await;
+    let (user, cookie) = app.login(8181, "Budi").await;
+    sqlx::query("UPDATE users SET timezone = 'Asia/Jakarta', reminder_hour = 20 WHERE id = $1")
+        .bind(user.id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    subscribe(&app, &cookie, "https://push.example/phone").await;
+    app.bot.take();
+
+    // Default: Telegram only, no double reminder.
+    notify::tick(&app.state, jakarta(22, 20)).await.unwrap();
+    assert_eq!(app.bot.take().len(), 1);
+    assert!(app.push.sent().is_empty());
+
+    let set = |via: &'static str| {
+        let app = &app;
+        let cookie = cookie.clone();
+        async move {
+            let (s, me) = app
+                .request(
+                    Method::PATCH,
+                    "/api/me",
+                    Some(json!({ "notify_via": via })),
+                    Some(&cookie),
+                )
+                .await;
+            assert_eq!(s, StatusCode::OK, "{me}");
+            assert_eq!(me["notify_via"], via);
+        }
+    };
+
+    set("push").await;
+    notify::tick(&app.state, jakarta(23, 20)).await.unwrap();
+    assert!(app.bot.take().is_empty());
+    assert_eq!(app.push.sent().len(), 1);
+
+    set("both").await;
+    notify::tick(&app.state, jakarta(24, 20)).await.unwrap();
+    assert_eq!(app.bot.take().len(), 1);
+    assert_eq!(app.push.sent().len(), 2);
+
+    // "push" with no device left falls back to Telegram.
+    set("push").await;
+    sqlx::query("DELETE FROM push_subscriptions")
+        .execute(&pool)
+        .await
+        .unwrap();
+    notify::tick(&app.state, jakarta(25, 20)).await.unwrap();
+    assert_eq!(app.bot.take().len(), 1);
+
+    let (s, _) = app
+        .request(
+            Method::PATCH,
+            "/api/me",
+            Some(json!({ "notify_via": "sms" })),
+            Some(&cookie),
+        )
+        .await;
+    assert!(s.is_client_error());
+}

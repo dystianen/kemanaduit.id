@@ -11,6 +11,7 @@ use super::extract::{ApiJson, CurrentUser};
 use crate::{
     domain::{
         groups, push_subscriptions, sessions,
+        types::NotifyVia,
         users::{self, Linked, ProfilePatch, User},
     },
     error::{AppError, AppResult},
@@ -37,6 +38,7 @@ pub async fn build_me(pool: &PgPool, user: &User) -> AppResult<Value> {
         "reminder_enabled": user.reminder_enabled,
         "reminder_hour": user.reminder_hour,
         "weekly_summary": user.weekly_summary,
+        "notify_via": user.notify_via,
         "onboarded": onboarded,
         "groups": groups,
     }))
@@ -66,6 +68,8 @@ pub struct PatchMe {
     reminder_enabled: Option<bool>,
     reminder_hour: Option<i16>,
     weekly_summary: Option<bool>,
+    /// `"telegram"`, `"push"` or `"both"`.
+    notify_via: Option<NotifyVia>,
 }
 
 pub async fn patch_me(
@@ -91,6 +95,7 @@ pub async fn patch_me(
             reminder_enabled: body.reminder_enabled,
             reminder_hour: body.reminder_hour,
             weekly_summary: body.weekly_summary,
+            notify_via: body.notify_via,
         },
     )
     .await?;

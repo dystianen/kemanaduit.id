@@ -141,10 +141,27 @@ fn budget_push(lang: Lang, a: &BudgetAlert) -> Notification {
     }
 }
 
+/// Which of Telegram / push to use for this user right now, per their `notify_via`.
+async fn channels(state: &AppState, user: &User) -> (Option<i64>, bool) {
+    let has_push = state.push.is_some()
+        && push_subscriptions::has_any(&state.pool, user.id)
+            .await
+            .unwrap_or_else(|e| {
+                tracing::warn!(user_id = user.id, error = ?e, "push: subscription check failed");
+                false
+            });
+    let (tg, push) = user
+        .notify_via
+        .channels(user.telegram_id.is_some(), has_push);
+    (user.telegram_id.filter(|_| tg), push)
+}
+
 /// Sends budget alerts for a transaction recorded outside the bot (dashboard) to the
-/// author's Telegram chat and devices with push on. Failures are logged, never returned.
+/// author's Telegram chat and/or devices with push on (see `notify_via`). Failures are logged,
+/// never returned.
 pub async fn alert_after_web_create(state: &AppState, user: &User, gid: i64, tx: &TxView) {
-    if user.telegram_id.is_none() && state.push.is_none() {
+    let (chat, push_on) = channels(state, user).await;
+    if chat.is_none() && !push_on {
         return;
     }
     let alerts = match budget_alert_items(state, user, gid, std::slice::from_ref(tx)).await {
@@ -157,7 +174,7 @@ pub async fn alert_after_web_create(state: &AppState, user: &User, gid: i64, tx:
     if alerts.is_empty() {
         return;
     }
-    if let Some(chat_id) = user.telegram_id {
+    if let Some(chat_id) = chat {
         let lines: Vec<String> = alerts
             .iter()
             .map(|a| alert_text(user.language, a))
@@ -170,7 +187,7 @@ pub async fn alert_after_web_create(state: &AppState, user: &User, gid: i64, tx:
             tracing::warn!(error = %e, "budget alert send failed");
         }
     }
-    if let Some(push) = &state.push {
+    if let Some(push) = state.push.as_ref().filter(|_| push_on) {
         for a in &alerts {
             push_subscriptions::send_to_user(
                 &state.pool,
@@ -424,6 +441,7 @@ async fn tick_user(state: &AppState, user: &User, now: DateTime<Utc>) -> anyhow:
         let streak = crate::domain::progress::streak(&state.pool, user, now)
             .await
             .unwrap_or(0);
+        let (chat, push_on) = channels(state, user).await;
         if let Some(chat_id) = chat {
             let mut text = String::new();
             if streak > 0 {
@@ -435,7 +453,7 @@ async fn tick_user(state: &AppState, user: &User, now: DateTime<Utc>) -> anyhow:
             text.push_str(Text::ReminderNudge.get(user.language));
             send_logged(state, chat_id, &text).await;
         }
-        if let Some(push) = &state.push {
+        if let Some(push) = state.push.as_ref().filter(|_| push_on) {
             let (title, body) = i18n::push::reminder(user.language, streak);
             let n = Notification {
                 title,

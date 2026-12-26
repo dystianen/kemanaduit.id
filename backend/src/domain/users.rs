@@ -3,6 +3,7 @@ use sqlx::{FromRow, PgConnection, PgPool};
 
 use super::name_privacy::{mask_email, mask_name};
 use super::seed;
+use super::types::NotifyVia;
 use crate::google::GoogleIdentity;
 use crate::{
     crypto::{Crypto, CryptoError},
@@ -28,6 +29,8 @@ pub struct User {
     /// Local hour (0..=23) of the daily reminder.
     pub reminder_hour: i16,
     pub weekly_summary: bool,
+    /// Where reminders and budget alerts go when both Telegram and push are set up.
+    pub notify_via: NotifyVia,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -67,6 +70,7 @@ pub struct ProfilePatch {
     pub reminder_enabled: Option<bool>,
     pub reminder_hour: Option<i16>,
     pub weekly_summary: Option<bool>,
+    pub notify_via: Option<NotifyVia>,
 }
 
 #[derive(FromRow)]
@@ -84,6 +88,7 @@ struct UserRow {
     reminder_enabled: bool,
     reminder_hour: i16,
     weekly_summary: bool,
+    notify_via: String,
 }
 
 pub(crate) fn decrypt_err(e: CryptoError) -> AppError {
@@ -127,6 +132,7 @@ impl UserRow {
             reminder_enabled: self.reminder_enabled,
             reminder_hour: self.reminder_hour,
             weekly_summary: self.weekly_summary,
+            notify_via: self.notify_via.parse().unwrap_or(NotifyVia::Telegram),
         })
     }
 }
@@ -134,7 +140,7 @@ impl UserRow {
 const USER_COLS: &str = "id, display_name_enc, telegram_id_enc, telegram_username_enc, \
                          google_email_enc, timezone, \
                          timezone_auto, period_start_day, active_group_id, language, reminder_enabled, \
-                         reminder_hour, weekly_summary";
+                         reminder_hour, weekly_summary, notify_via";
 
 const TELEGRAM_ID_DOMAIN: &str = "telegram_id";
 
@@ -566,7 +572,8 @@ pub async fn update_profile(
          reminder_enabled = COALESCE($6, reminder_enabled), \
          reminder_hour = COALESCE($7, reminder_hour), \
          weekly_summary = COALESCE($8, weekly_summary), \
-         timezone_auto = COALESCE($9, timezone_auto) \
+         timezone_auto = COALESCE($9, timezone_auto), \
+         notify_via = COALESCE($10, notify_via) \
          WHERE id = $1 RETURNING {USER_COLS}"
     ))
     .bind(id)
@@ -578,6 +585,7 @@ pub async fn update_profile(
     .bind(patch.reminder_hour)
     .bind(patch.weekly_summary)
     .bind(patch.timezone_auto)
+    .bind(patch.notify_via.map(|v| v.as_str()))
     .fetch_one(pool)
     .await?;
     row.into_user(crypto)

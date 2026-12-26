@@ -46,6 +46,8 @@ export interface Me {
   reminder_hour: number
   /** Monday-morning summary of the previous week on Telegram. */
   weekly_summary: boolean
+  /** Where reminders and budget alerts go when both Telegram and push are set up. */
+  notify_via?: NotifyVia
   /** Finished or skipped the first-run setup guide (missing on older servers = treat as done). */
   onboarded?: boolean
   active_group_id: number
@@ -61,7 +63,10 @@ export interface MePatch {
   reminder_enabled?: boolean
   reminder_hour?: number
   weekly_summary?: boolean
+  notify_via?: NotifyVia
 }
+
+export type NotifyVia = 'telegram' | 'push' | 'both'
 
 /** Payload passed by the Telegram Login Widget to `data-onauth`. */
 export interface TelegramAuthPayload {

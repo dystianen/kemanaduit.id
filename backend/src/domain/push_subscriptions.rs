@@ -64,6 +64,16 @@ pub async fn list(pool: &PgPool, user_id: i64) -> AppResult<Vec<Subscription>> {
         .collect())
 }
 
+/// Whether the user has push turned on on at least one device.
+pub async fn has_any(pool: &PgPool, user_id: i64) -> AppResult<bool> {
+    Ok(
+        sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM push_subscriptions WHERE user_id = $1)")
+            .bind(user_id)
+            .fetch_one(pool)
+            .await?,
+    )
+}
+
 /// Sends to every device of the user; expired subscriptions are removed. Returns how many
 /// devices accepted it. Failures are logged, never returned.
 pub async fn send_to_user(

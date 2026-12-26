@@ -571,7 +571,19 @@
       "testNone": "Belum ada perangkat yang menerima. Aktifkan lagi.",
       "denied": "Notifikasi diblokir di browser ini. Izinkan dari pengaturan situs, lalu buka halaman ini lagi.",
       "needsInstall": "Di iPhone/iPad, install aplikasi dulu: Share → Add to Home Screen. Buka dari Home Screen, lalu aktifkan di sini.",
-      "unsupported": "Browser ini belum mendukung notifikasi."
+      "unsupported": "Browser ini belum mendukung notifikasi.",
+      "viaLabel": "Kirim pengingat & peringatan budget lewat",
+      "viaTelegram": "Telegram",
+      "viaPush": "Notifikasi",
+      "viaBoth": "Keduanya",
+      "viaHint": {
+        "telegram": "Hanya lewat Telegram, perangkat ini tidak ikut bunyi.",
+        "push": "Hanya lewat notifikasi, Telegram tidak dobel. Ringkasan mingguan tetap di Telegram.",
+        "both": "Dikirim ke Telegram dan perangkat, jadi akan dobel."
+      },
+      "viaSwitched": "Notifikasi aktif. Pengingat sekarang lewat notifikasi saja supaya tidak dobel dengan Telegram.",
+      "viaSaved": "Tersimpan.",
+      "viaFailed": "Gagal menyimpan. Coba lagi."
     },
     "groups": {
       "account": "Akun",

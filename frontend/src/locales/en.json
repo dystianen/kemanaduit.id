@@ -571,7 +571,19 @@
       "testNone": "No device received it. Turn notifications on again.",
       "denied": "Notifications are blocked in this browser. Allow them in the site settings, then reopen this page.",
       "needsInstall": "On iPhone/iPad, install the app first: Share → Add to Home Screen. Open it from the Home Screen, then turn this on.",
-      "unsupported": "This browser doesn't support notifications."
+      "unsupported": "This browser doesn't support notifications.",
+      "viaLabel": "Send reminders & budget alerts via",
+      "viaTelegram": "Telegram",
+      "viaPush": "Notifications",
+      "viaBoth": "Both",
+      "viaHint": {
+        "telegram": "Telegram only; this device stays quiet.",
+        "push": "Notifications only, no double on Telegram. The weekly summary stays on Telegram.",
+        "both": "Sent to Telegram and your devices, so you'll get them twice."
+      },
+      "viaSwitched": "Notifications on. Reminders now come as notifications only, so they don't double up with Telegram.",
+      "viaSaved": "Saved.",
+      "viaFailed": "Couldn't save. Try again."
     },
     "groups": {
       "account": "Account",

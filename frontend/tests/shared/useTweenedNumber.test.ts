@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick, ref } from 'vue'
-import { useTweenedNumber } from '@/shared/lib/useTweenedNumber'
+import { resetTweenIntro, useTweenedNumber } from '@/shared/lib/useTweenedNumber'
 
 function mockReducedMotion(reduce: boolean) {
   vi.stubGlobal(
@@ -24,6 +24,7 @@ function advance(ms: number) {
 
 describe('useTweenedNumber', () => {
   beforeEach(() => {
+    resetTweenIntro()
     now = 0
     queue = []
     let seq = 0
@@ -59,6 +60,34 @@ describe('useTweenedNumber', () => {
     advance(600)
     expect(value.value).toBe(400_000)
     scope.stop()
+  })
+
+  it('counts up only on the first page load; later mounts show the number directly', async () => {
+    mockReducedMotion(false)
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const first = effectScope()
+    const a = first.run(() => useTweenedNumber(ref(500_000), 600))!
+    expect(a.value).toBe(0)
+    advance(700)
+    expect(a.value).toBe(500_000)
+    first.stop()
+
+    vi.advanceTimersByTime(5_000)
+    const later = effectScope()
+    const source = ref(0)
+    const b = later.run(() => useTweenedNumber(source, 600))!
+    source.value = 750_000
+    await nextTick()
+    expect(b.value).toBe(750_000)
+    expect(queue).toHaveLength(0)
+
+    source.value = 800_000
+    await nextTick()
+    expect(queue).toHaveLength(1)
+    advance(700)
+    expect(b.value).toBe(800_000)
+    later.stop()
+    vi.useRealTimers()
   })
 
   it('jumps immediately under prefers-reduced-motion', async () => {

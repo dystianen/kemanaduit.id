@@ -238,10 +238,13 @@ const planned = computed(() => goals.value.filter((g) => !g.overdue))
             class="flex items-baseline justify-between gap-3"
             data-test="afford-goal"
           >
-            <span class="min-w-0 truncate text-fg-muted">
-              {{ g.icon }} {{ g.name }}
-              <span class="text-xs text-fg-subtle">
-                · {{ t('afford.goals.deadline', { date: formatDate(g.deadline) }) }}
+            <span class="flex min-w-0 items-baseline gap-2 text-fg-muted">
+              <span class="shrink-0 text-base leading-none" aria-hidden="true">{{ g.icon }}</span>
+              <span class="min-w-0 truncate">
+                {{ g.name }}
+                <span class="text-xs text-fg-subtle">
+                  · {{ t('afford.goals.deadline', { date: formatDate(g.deadline) }) }}
+                </span>
               </span>
             </span>
             <span v-if="!g.overdue" class="shrink-0 text-fg tabular-nums">{{

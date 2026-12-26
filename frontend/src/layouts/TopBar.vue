@@ -6,6 +6,7 @@ import { RouterLink, useRoute } from 'vue-router'
 import { useAppConfig } from '@/features/auth/api'
 import { useSessionStore } from '@/features/auth/store'
 import GroupSwitcher from '@/features/groups/components/GroupSwitcher.vue'
+import NotificationBell from '@/features/notifications/components/NotificationBell.vue'
 import AppButton from '@/shared/ui/AppButton.vue'
 import { telegramUrl } from './nav'
 
@@ -52,6 +53,7 @@ const initials = computed(() => {
         <Send :size="18" :stroke-width="1.75" />
       </a>
     </template>
+    <NotificationBell />
     <RouterLink
       :to="{ name: 'settings' }"
       class="glass grid size-11 shrink-0 place-items-center rounded-full font-display text-sm font-semibold text-fg transition-[background-color,scale] hover:bg-glass-strong active:scale-[0.97]"

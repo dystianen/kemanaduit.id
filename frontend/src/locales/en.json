@@ -1149,5 +1149,31 @@
       "desc": "Go through the first steps again: Telegram, payday, wallets, budgets and recurring transactions.",
       "open": "Open the guide"
     }
+  },
+  "notifications": {
+    "title": "Notifications",
+    "open": "Notifications",
+    "openUnread": "Notifications, {n} new",
+    "new": "new",
+    "emptyTitle": "All clear",
+    "emptyDesc": "Nothing needs you right now. Budgets, bills and debts that are coming due will show up here.",
+    "when": {
+      "today": "today",
+      "tomorrow": "tomorrow",
+      "inDays": "in {n} days"
+    },
+    "budgetWarn": "{name} budget is at {pct}%",
+    "budgetOver": "{name} budget exceeded",
+    "budgetDetail": "{spent} of {limit} spent",
+    "recurringDue": "{amount} · due {when}",
+    "recurringIncome": "{amount} · arrives {when}",
+    "recurringAuto": "{amount} · recorded automatically {when}",
+    "recurringLate": "{amount} · {n} days late, not recorded yet",
+    "debtLent": "{name} owes you",
+    "debtBorrowed": "Pay back {name}",
+    "debtDue": "{amount} left · due {when}",
+    "debtLate": "{amount} left · {n} days late",
+    "goal": "{name} goal is past its deadline",
+    "goalDetail": "{amount} to go · update the deadline or save more"
   }
 }

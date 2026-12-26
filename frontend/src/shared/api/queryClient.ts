@@ -2,9 +2,15 @@ import { MutationCache, QueryClient } from '@tanstack/vue-query'
 import { ApiError } from './client'
 
 export const queryClient: QueryClient = new QueryClient({
-  // Almost every write can earn XP or extend the streak: refresh progress after any of them.
+  // Almost every write can earn XP or extend the streak, or change what the bell shows:
+  // refresh both after any of them.
   mutationCache: new MutationCache({
-    onSuccess: (): Promise<void> => queryClient.invalidateQueries({ queryKey: ['progress'] }),
+    onSuccess: async (): Promise<void> => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['progress'] }),
+        queryClient.invalidateQueries({ queryKey: ['notifications'] }),
+      ])
+    },
   }),
   defaultOptions: {
     queries: {

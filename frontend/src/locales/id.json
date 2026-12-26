@@ -1149,5 +1149,31 @@
       "desc": "Ulangi langkah awal: Telegram, tanggal gajian, kantong, budget, dan transaksi rutin.",
       "open": "Buka panduan"
     }
+  },
+  "notifications": {
+    "title": "Notifikasi",
+    "open": "Notifikasi",
+    "openUnread": "Notifikasi, {n} baru",
+    "new": "baru",
+    "emptyTitle": "Semua aman",
+    "emptyDesc": "Belum ada yang perlu diurus. Nanti budget, tagihan, dan hutang yang mendekati jatuh tempo muncul di sini.",
+    "when": {
+      "today": "hari ini",
+      "tomorrow": "besok",
+      "inDays": "{n} hari lagi"
+    },
+    "budgetWarn": "Budget {name} sudah {pct}%",
+    "budgetOver": "Budget {name} terlewati",
+    "budgetDetail": "Terpakai {spent} dari {limit}",
+    "recurringDue": "{amount} · jatuh tempo {when}",
+    "recurringIncome": "{amount} · masuk {when}",
+    "recurringAuto": "{amount} · dicatat otomatis {when}",
+    "recurringLate": "{amount} · telat {n} hari, belum dicatat",
+    "debtLent": "{name} perlu bayar ke kamu",
+    "debtBorrowed": "Bayar hutang ke {name}",
+    "debtDue": "Sisa {amount} · jatuh tempo {when}",
+    "debtLate": "Sisa {amount} · telat {n} hari",
+    "goal": "Target {name} lewat tenggat",
+    "goalDetail": "Kurang {amount} · perbarui tenggat atau tambah tabungan"
   }
 }

@@ -53,6 +53,10 @@ pub async fn prune(pool: &PgPool) -> AppResult<PruneStats> {
     sqlx::query("DELETE FROM deleted_transactions WHERE deleted_at < now() - interval '30 days'")
         .execute(pool)
         .await?;
+    // Notification keys carry their date, so old ones never come back.
+    sqlx::query("DELETE FROM notification_reads WHERE read_at < now() - interval '180 days'")
+        .execute(pool)
+        .await?;
     Ok(PruneStats {
         sessions,
         magic_links,

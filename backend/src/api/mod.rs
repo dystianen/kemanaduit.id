@@ -15,6 +15,7 @@ pub mod goals;
 pub mod groups;
 pub mod imports;
 pub mod me;
+pub mod notifications;
 pub mod progress;
 pub mod receipts;
 pub mod recurring;
@@ -111,6 +112,8 @@ pub fn router(dev_login: bool) -> Router<AppState> {
         .route("/groups/{gid}/reports/budgets", get(reports::budgets))
         .route("/groups/{gid}/reports/trend", get(reports::trend))
         .route("/groups/{gid}/afford", get(afford::check))
+        .route("/groups/{gid}/notifications", get(notifications::list))
+        .route("/notifications/read", post(notifications::mark_read))
         .route(
             "/groups/{gid}/transfers",
             get(transfers::list).post(transfers::create),

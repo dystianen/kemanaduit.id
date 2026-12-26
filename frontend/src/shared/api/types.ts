@@ -548,3 +548,27 @@ export interface MemberWeek {
   /** Spending well ahead of their usual pace. */
   ahead_of_pace: boolean
 }
+
+export type NotificationKind = 'budget_warn' | 'budget_over' | 'recurring' | 'debt' | 'goal'
+
+/** One entry of the header bell, computed by the server from live data. */
+export interface AppNotification {
+  key: string
+  kind: NotificationKind
+  urgent: boolean
+  icon: string
+  name: string
+  amount: number
+  limit: number | null
+  /** Days until the date; negative = late. */
+  days: number | null
+  direction: 'lent' | 'borrowed' | null
+  tx_kind: 'income' | 'expense' | null
+  auto: boolean | null
+  read: boolean
+}
+
+export interface NotificationFeed {
+  items: AppNotification[]
+  unread: number
+}

@@ -1187,5 +1187,16 @@
     "debtLate": "{amount} left · {n} days late",
     "goal": "{name} goal is past its deadline",
     "goalDetail": "{amount} to go · update the deadline or save more"
+  },
+  "privacy": {
+    "toggle": "Hide amounts",
+    "hide": "Hide amounts",
+    "show": "Show amounts",
+    "title": "Privacy",
+    "desc": "Hide money amounts when you open the app around other people. Applies to this device only.",
+    "now": "Hide amounts",
+    "nowDesc": "Every amount becomes Rp•••••. Also available from the eye icon at the top.",
+    "onOpen": "Always hide when the app opens",
+    "onOpenDesc": "The app always opens with amounts hidden. Tap the eye icon to see them."
   }
 }

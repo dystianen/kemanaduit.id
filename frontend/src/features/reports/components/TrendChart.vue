@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { amountsHidden } from '@/shared/lib/privacy'
 import {
   CategoryScale,
   Chart as ChartJS,
@@ -133,6 +134,8 @@ const data = computed<ChartData<'line'>>(() => {
 })
 
 const options = computed<ChartOptions<'line'>>(() => {
+  // Ticks and tooltips format amounts lazily: rebuild them when amounts are hidden or shown.
+  void amountsHidden.value
   const c = colors.value
   const font = { family: token('font-sans'), size: 11 }
   const theme = tooltipTheme()

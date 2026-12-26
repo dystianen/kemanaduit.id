@@ -24,6 +24,7 @@ import { useToast } from '@/shared/ui/useToast'
 import InstallAppCard from '../components/InstallAppCard.vue'
 import LinkedAccountsCard from '../components/LinkedAccountsCard.vue'
 import NotificationsCard from '../components/NotificationsCard.vue'
+import PrivacyCard from '../components/PrivacyCard.vue'
 import RemindersCard from '../components/RemindersCard.vue'
 
 const session = useSessionStore()
@@ -322,6 +323,7 @@ async function logout() {
         </div>
       </GlassCard>
       <LinkedAccountsCard />
+      <PrivacyCard />
 
       <GlassCard as="section" padding="none" class="p-5 md:p-6" aria-labelledby="guide-heading">
         <h2 id="guide-heading" class="text-xl text-fg">{{ t('setup.settings.title') }}</h2>

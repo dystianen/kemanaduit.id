@@ -1,6 +1,7 @@
 import type { DailyTotal } from '@/shared/api/types'
 import { currentLocale, intlTag, t, type Locale } from '@/shared/i18n'
 import { MONTHS_SHORT } from '@/shared/lib/format'
+import { amountsHidden, MASK } from '@/shared/lib/privacy'
 
 /** Running sum of daily totals: `[5, 0, 3]` → `[5, 5, 8]` (dates kept). */
 export function toCumulative(points: DailyTotal[]): DailyTotal[] {
@@ -42,6 +43,7 @@ export function formatPercent(share: number): string {
 
 /** Axis ticks: `0`, `50rb`, `1,2jt` (en: `0`, `50k`, `1.2M`). */
 export function compactRupiah(n: number, locale: Locale = currentLocale()): string {
+  if (amountsHidden.value) return n === 0 ? '0' : MASK
   const [thousand, million] = locale === 'en' ? ['k', 'M'] : ['rb', 'jt']
   if (n >= 1_000_000)
     return `${(n / 1_000_000).toLocaleString(intlTag(locale), { maximumFractionDigits: 1 })}${million}`

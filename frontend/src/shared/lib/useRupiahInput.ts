@@ -1,10 +1,10 @@
 import { computed, ref } from 'vue'
-import { formatRupiah, parseRupiahInput } from './format'
+import { formatRupiahExact, parseRupiahInput } from './format'
 
 const MAX_DIGITS = 15 // still a safe integer
 
 /** `"25000"` → `"25.000"` (thousand separators, no "Rp"). */
-const groupDigits = (digits: string) => (digits ? formatRupiah(Number(digits)).slice(2) : '')
+const groupDigits = (digits: string) => (digits ? formatRupiahExact(Number(digits)).slice(2) : '')
 
 /**
  * Rupiah text field state: the user types digits, the field shows `25.000`.

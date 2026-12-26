@@ -1187,5 +1187,16 @@
     "debtLate": "Sisa {amount} · telat {n} hari",
     "goal": "Target {name} lewat tenggat",
     "goalDetail": "Kurang {amount} · perbarui tenggat atau tambah tabungan"
+  },
+  "privacy": {
+    "toggle": "Sembunyikan nominal",
+    "hide": "Sembunyikan nominal",
+    "show": "Tampilkan nominal",
+    "title": "Privasi",
+    "desc": "Sembunyikan angka uang saat membuka app di depan orang lain. Berlaku di perangkat ini saja.",
+    "now": "Sembunyikan nominal",
+    "nowDesc": "Semua nominal jadi Rp•••••. Bisa juga lewat ikon mata di atas.",
+    "onOpen": "Selalu sembunyikan saat app dibuka",
+    "onOpenDesc": "App selalu terbuka dalam keadaan tersembunyi. Ketuk ikon mata untuk melihat."
   }
 }

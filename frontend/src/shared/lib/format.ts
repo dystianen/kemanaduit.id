@@ -1,4 +1,5 @@
 import { currentLocale, type Locale } from '@/shared/i18n'
+import { amountsHidden, MASK } from './privacy'
 
 /** Explicit month names (not `Intl`), so output is identical in every browser and in tests. */
 export const MONTHS_SHORT: Record<Locale, readonly string[]> = {
@@ -36,9 +37,16 @@ export const MONTHS_LONG: Record<Locale, readonly string[]> = {
   ],
 }
 
-/** `Rp18.000`, `Rp0`, `-Rp5.000` — identical to the backend's `format_rupiah`.
- *  Same in both languages (product decision): the currency format never follows the locale. */
+/** Displayed amount: like `formatRupiahExact`, or `Rp•••••` while amounts are hidden (sign
+ *  included, so a deficit doesn't show either). Reactive: templates re-render on toggle. */
 export function formatRupiah(n: number): string {
+  return amountsHidden.value ? `Rp${MASK}` : formatRupiahExact(n)
+}
+
+/** `Rp18.000`, `Rp0`, `-Rp5.000` — identical to the backend's `format_rupiah`.
+ *  Same in both languages (product decision): the currency format never follows the locale.
+ *  Never hidden: for inputs and exports. */
+export function formatRupiahExact(n: number): string {
   const digits = Math.abs(Math.trunc(n))
     .toString()
     .replace(/\B(?=(\d{3})+(?!\d))/g, '.')

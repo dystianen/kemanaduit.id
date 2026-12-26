@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { amountsHidden } from '@/shared/lib/privacy'
 import {
   BarElement,
   CategoryScale,
@@ -64,6 +65,8 @@ const data = computed<ChartData<'bar'>>(() => {
 })
 
 const options = computed<ChartOptions<'bar'>>(() => {
+  // Ticks and tooltips format amounts lazily: rebuild them when amounts are hidden or shown.
+  void amountsHidden.value
   const subtle = canvasColor(token('color-fg-subtle'))
   const font = { family: token('font-sans'), size: 11 }
   const c = canvasColor(token('color-chart-1'))

@@ -7,6 +7,7 @@ import { useAppConfig } from '@/features/auth/api'
 import { useSessionStore } from '@/features/auth/store'
 import GroupSwitcher from '@/features/groups/components/GroupSwitcher.vue'
 import NotificationBell from '@/features/notifications/components/NotificationBell.vue'
+import HideAmountsButton from '@/shared/ui/HideAmountsButton.vue'
 import AppButton from '@/shared/ui/AppButton.vue'
 import { telegramUrl } from './nav'
 
@@ -53,6 +54,7 @@ const initials = computed(() => {
         <Send :size="18" :stroke-width="1.75" />
       </a>
     </template>
+    <HideAmountsButton />
     <NotificationBell />
     <RouterLink
       :to="{ name: 'settings' }"

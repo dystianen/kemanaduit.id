@@ -400,7 +400,8 @@
     "picture": {
       "title": "Kondisi keuanganmu sekarang",
       "desc": "Gambaran semua fitur dalam satu tempat: kantong, hutang-piutang, tagihan, target, dan budget."
-    }
+    },
+    "openCategory": "Lihat transaksi {name}"
   },
   "groups": {
     "intro": "Catat keuangan bersama keluarga atau teman. Semua anggota bisa melihat dan mencatat transaksi grup.",

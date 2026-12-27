@@ -400,7 +400,8 @@
     "picture": {
       "title": "Your finances right now",
       "desc": "Every feature at a glance: wallets, debts, bills, goals and budgets."
-    }
+    },
+    "openCategory": "See {name} transactions"
   },
   "groups": {
     "intro": "Track money together with family or friends. Every member can see and add group transactions.",

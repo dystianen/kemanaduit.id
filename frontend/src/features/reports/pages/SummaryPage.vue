@@ -199,6 +199,7 @@ const errorMessage = (e: unknown) =>
           :colors="expenseColors"
           show-allocation
           tone="expense"
+          :range="range"
         />
       </GlassCard>
 
@@ -231,6 +232,7 @@ const errorMessage = (e: unknown) =>
           :colors="incomeColors"
           :show-allocation="false"
           tone="income"
+          :range="range"
         />
       </GlassCard>
 

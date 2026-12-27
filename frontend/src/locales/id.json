@@ -1201,5 +1201,220 @@
     "nowDesc": "Semua nominal jadi Rp•••••. Bisa juga lewat ikon mata di atas.",
     "onOpen": "Selalu sembunyikan saat app dibuka",
     "onOpenDesc": "App selalu terbuka dalam keadaan tersembunyi. Ketuk ikon mata untuk melihat."
+  },
+  "landing": {
+    "login": "Masuk",
+    "hero": {
+      "title": "Catat duit semudah kirim chat.",
+      "body": "Kirim “kopi 18rb” ke bot Telegram Kemanaduit. Nominal, kategori, dan kantongnya tercatat sendiri, lalu langsung muncul di dashboard.",
+      "telegram": "Mulai di Telegram",
+      "web": "Masuk lewat web",
+      "note": "Masuk dengan akun Telegram atau Google. Tidak perlu install aplikasi."
+    },
+    "demo": {
+      "label": "Contoh percakapan dengan bot Kemanaduit",
+      "typing": "mengetik…",
+      "placeholder": "Tulis pesan",
+      "changeCategory": "✏️ Ganti kategori",
+      "changeWallet": "💼 Ganti kantong",
+      "delete": "🗑 Hapus"
+    },
+    "steps": {
+      "title": "Mulai dalam tiga langkah",
+      "login": {
+        "title": "Masuk dengan Telegram atau Google",
+        "body": "Akunmu langsung siap, lengkap dengan kantong Tunai dan kategori yang umum dipakai."
+      },
+      "chat": {
+        "title": "Kirim pengeluaran ke bot",
+        "body": "Tulis seperti biasa, misalnya “makan siang 25rb”. Bot mencatatnya dan membalas dalam hitungan detik."
+      },
+      "see": {
+        "title": "Lihat ke mana duitmu pergi",
+        "body": "Buka dashboard untuk melihat ringkasan harian, mingguan, dan bulanan per kategori."
+      }
+    },
+    "examples": {
+      "title": "Tulis seperti kamu ngomong",
+      "body": "Tidak ada formulir. Bot mengenali nominal, kategori, dan kantong dari kalimat biasa.",
+      "single": {
+        "message": "kopi susu 18rb",
+        "result": "Tercatat Rp18.000 di Makanan & Minuman."
+      },
+      "many": {
+        "message": "makan 25rb, parkir 2k",
+        "result": "Dua transaksi sekaligus: Makanan & Minuman dan Transportasi."
+      },
+      "wallet": {
+        "message": "bensin 50rb pake bca",
+        "result": "Diambil dari kantong BCA-mu, bukan dari Tunai."
+      },
+      "income": {
+        "message": "+freelance 400k",
+        "result": "Tanda + di depan menjadikannya pemasukan."
+      },
+      "receipt": {
+        "message": "📷 foto struk",
+        "result": "Total belanjanya dibaca otomatis dari foto."
+      },
+      "summary": {
+        "message": "/bulan",
+        "result": "Ringkasan bulan ini: pemasukan, pengeluaran, dan kategori terbesar."
+      }
+    },
+    "features": {
+      "title": "Dan masih banyak lagi",
+      "body": "Fitur kecil yang bikin kebiasaan mencatat bertahan.",
+      "budget": {
+        "title": "Budget per kategori",
+        "body": "Bot mengingatkan saat budget hampir habis dan saat sudah terlewati."
+      },
+      "bills": {
+        "title": "Tagihan rutin",
+        "body": "Listrik, internet, langganan, gaji: dicatat otomatis atau diingatkan saat jatuh tempo."
+      },
+      "groups": {
+        "title": "Grup bersama",
+        "body": "Catat keuangan keluarga atau usaha bareng, terpisah dari catatan pribadimu."
+      },
+      "afford": {
+        "title": "Boleh beli nggak?",
+        "body": "Ketik /bolehbeli sepatu 800rb, bot menghitung apakah aman sampai gajian berikutnya."
+      },
+      "challenges": {
+        "title": "Tantangan hemat mingguan",
+        "body": "Pilih satu tantangan tiap minggu, dibuat dari kebiasaanmu sendiri. Berhasil, dapat XP."
+      },
+      "streak": {
+        "title": "Level dan runtutan",
+        "body": "Kumpulkan XP tiap mencatat dan jaga runtutan harianmu."
+      },
+      "transfer": {
+        "title": "Transfer antar kantong",
+        "body": "Pindah saldo dari BCA ke GoPay tanpa tercatat sebagai pengeluaran, lengkap dengan biaya admin."
+      },
+      "receipt": {
+        "title": "Scan struk",
+        "body": "Kirim foto struk ke bot, totalnya dibaca otomatis."
+      },
+      "reminders": {
+        "title": "Pengingat dan notifikasi",
+        "body": "Pengingat harian kalau belum mencatat, ringkasan mingguan tiap Senin, lewat Telegram atau notifikasi HP."
+      },
+      "payday": {
+        "title": "Periode ikut gajian",
+        "body": "Atur periode bulanan mulai dari tanggal gajian, bukan selalu tanggal 1."
+      },
+      "install": {
+        "title": "Pasang di HP",
+        "body": "Dashboard bisa dipasang di layar utama dan dibuka seperti aplikasi."
+      },
+      "language": {
+        "title": "Indonesia dan Inggris",
+        "body": "Bot dan dashboard tersedia dalam dua bahasa."
+      }
+    },
+    "privacy": {
+      "title": "Privasi dipikirkan sejak awal",
+      "identity": {
+        "title": "Identitas akun dienkripsi",
+        "body": "Nama dan ID Telegram disimpan terenkripsi, jadi isi database tidak menunjukkan siapa pemiliknya."
+      },
+      "names": {
+        "title": "Nama disamarkan",
+        "body": "Nama dari Telegram atau Google hanya disimpan dalam bentuk tersamar, misalnya “An*** S***”."
+      },
+      "messages": {
+        "title": "Pesan aslimu tidak disimpan",
+        "body": "Bot hanya menyimpan hasilnya: nominal, kategori, kantong, dan catatan."
+      },
+      "hide": {
+        "title": "Sembunyikan nominal",
+        "body": "Satu ketukan di ikon mata menyamarkan semua angka saat kamu membuka dashboard di tempat umum."
+      }
+    },
+    "cta": {
+      "title": "Coba catat pengeluaran pertamamu hari ini."
+    },
+    "footer": "Catatan keuangan pribadi dan keluarga, cukup lewat chat.",
+    "dashboard": {
+      "title": "Begini dashboard-nya",
+      "body": "Semua yang kamu catat lewat chat langsung tersusun di sini: saldo, pemasukan, pengeluaran, budget, tagihan, dan runtutan harian. Tampil rapi di laptop maupun HP.",
+      "altDesktop": "Halaman Overview Kemanaduit di laptop: selisih bulan ini, pemasukan, pengeluaran, total saldo, level XP, tantangan minggu ini, dan budget per kategori",
+      "altMobile": "Halaman Overview Kemanaduit di HP"
+    },
+    "tour": {
+      "title": "Fitur utama",
+      "summary": {
+        "title": "Tahu ke mana duitmu pergi",
+        "body": "Summary harian sampai tahunan, arus kas 6 bulan, dan insight otomatis: kategori yang naik, kebiasaan yang berulang, sampai hari paling boros.",
+        "bot": "/insight",
+        "alt": "Halaman Summary dengan insight pengeluaran dan grafik arus kas 6 bulan"
+      },
+      "goals": {
+        "title": "Nabung dengan target yang jelas",
+        "body": "Buat target seperti liburan atau dana darurat. Kemanaduit menghitung berapa yang perlu disisihkan tiap bulan supaya tepat waktu.",
+        "bot": "/nabung liburan 200rb",
+        "alt": "Halaman Target Tabungan dengan progres tiga target"
+      },
+      "transactions": {
+        "title": "Riwayat lengkap, gampang dicari",
+        "body": "Cari dan saring per kategori, kantong, atau tanggal. Impor mutasi bank dari CSV, PDF, atau screenshot, dan ekspor ke Excel kapan saja.",
+        "bot": "/edit KYS03 30rb",
+        "alt": "Halaman Transaksi dengan filter, impor mutasi, dan ekspor Excel"
+      },
+      "debts": {
+        "title": "Utang, piutang, dan patungan",
+        "body": "Catat siapa pinjam ke siapa dan cicilannya. Habis makan bareng, bagi tagihannya: bagianmu jadi pengeluaran, bagian teman jadi piutang.",
+        "bot": "/patungan makan 300rb andi budi",
+        "alt": "Halaman Hutang-Piutang dengan daftar piutang dan hutang"
+      }
+    },
+    "compare": {
+      "title": "Kenapa Kemanaduit?",
+      "body": "Kebanyakan orang berhenti mencatat karena repot. Kemanaduit dibuat supaya mencatat cukup beberapa detik, di aplikasi chat yang sudah kamu buka tiap hari.",
+      "cols": {
+        "apps": "Aplikasi pencatat biasa",
+        "sheet": "Spreadsheet"
+      },
+      "rows": {
+        "how": {
+          "label": "Cara mencatat",
+          "us": "Kirim chat, selesai",
+          "apps": "Buka aplikasi, isi formulir",
+          "sheet": "Buka file, isi baris baru"
+        },
+        "category": {
+          "label": "Kategori",
+          "us": "Ditebak otomatis dari kalimatmu",
+          "apps": "Biasanya dipilih manual",
+          "sheet": "Diketik manual"
+        },
+        "install": {
+          "label": "Yang perlu dipasang",
+          "us": "Tidak ada: cukup Telegram atau browser",
+          "apps": "Aplikasi terpisah di HP",
+          "sheet": "Excel atau Google Sheets"
+        },
+        "together": {
+          "label": "Catat bareng keluarga",
+          "us": "Grup bersama, terpisah dari catatan pribadi",
+          "apps": "Tidak selalu tersedia",
+          "sheet": "Berbagi file, rawan tertimpa"
+        },
+        "insight": {
+          "label": "Insight dan pengingat",
+          "us": "Otomatis, ringkasan tiap Senin",
+          "apps": "Tergantung aplikasinya",
+          "sheet": "Harus bikin rumus sendiri"
+        },
+        "import": {
+          "label": "Struk dan mutasi bank",
+          "us": "Scan struk, impor CSV, PDF, atau screenshot",
+          "apps": "Tergantung aplikasinya",
+          "sheet": "Disalin satu per satu"
+        }
+      }
+    }
   }
 }

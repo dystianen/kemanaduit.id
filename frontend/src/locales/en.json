@@ -1201,5 +1201,220 @@
     "nowDesc": "Every amount becomes Rp•••••. Also available from the eye icon at the top.",
     "onOpen": "Always hide when the app opens",
     "onOpenDesc": "The app always opens with amounts hidden. Tap the eye icon to see them."
+  },
+  "landing": {
+    "login": "Log in",
+    "hero": {
+      "title": "Track your money as easily as sending a chat.",
+      "body": "Send “coffee 18k” to the Kemanaduit Telegram bot. The amount, category and wallet are filled in for you, and it shows up on your dashboard right away.",
+      "telegram": "Start on Telegram",
+      "web": "Log in on the web",
+      "note": "Log in with Telegram or Google. Nothing to install."
+    },
+    "demo": {
+      "label": "Example conversation with the Kemanaduit bot",
+      "typing": "typing…",
+      "placeholder": "Message",
+      "changeCategory": "✏️ Change category",
+      "changeWallet": "💼 Change wallet",
+      "delete": "🗑 Delete"
+    },
+    "steps": {
+      "title": "Get started in three steps",
+      "login": {
+        "title": "Log in with Telegram or Google",
+        "body": "Your account is ready at once, with a Cash wallet and the everyday categories."
+      },
+      "chat": {
+        "title": "Send your spending to the bot",
+        "body": "Write it the way you'd say it, like “lunch 25k”. The bot records it and replies in seconds."
+      },
+      "see": {
+        "title": "See where your money goes",
+        "body": "Open the dashboard for daily, weekly and monthly summaries by category."
+      }
+    },
+    "examples": {
+      "title": "Write it the way you'd say it",
+      "body": "No forms. The bot picks out the amount, category and wallet from an ordinary sentence.",
+      "single": {
+        "message": "iced coffee 18k",
+        "result": "Rp18,000 recorded under Food & Drinks."
+      },
+      "many": {
+        "message": "lunch 25k, parking 2k",
+        "result": "Two transactions at once: Food & Drinks and Transport."
+      },
+      "wallet": {
+        "message": "fuel 50k with bca",
+        "result": "Taken from your BCA wallet instead of Cash."
+      },
+      "income": {
+        "message": "+freelance 400k",
+        "result": "A + in front makes it income."
+      },
+      "receipt": {
+        "message": "📷 receipt photo",
+        "result": "The total is read from the photo for you."
+      },
+      "summary": {
+        "message": "/month",
+        "result": "This month's summary: income, spending and the biggest categories."
+      }
+    },
+    "features": {
+      "title": "And plenty more",
+      "body": "Small things that keep the habit going.",
+      "budget": {
+        "title": "Budgets per category",
+        "body": "The bot tells you when a budget is nearly used up and when it's gone over."
+      },
+      "bills": {
+        "title": "Recurring bills",
+        "body": "Electricity, internet, subscriptions, salary: recorded for you or announced when due."
+      },
+      "groups": {
+        "title": "Shared groups",
+        "body": "Track family or business money together, apart from your personal records."
+      },
+      "afford": {
+        "title": "Can I buy it?",
+        "body": "Type /canibuy shoes 800k and the bot checks whether it's safe until your next payday."
+      },
+      "challenges": {
+        "title": "Weekly saving challenges",
+        "body": "Pick one challenge a week, built from your own habits. Win it, earn XP."
+      },
+      "streak": {
+        "title": "Levels and streaks",
+        "body": "Earn XP every time you record and keep your daily streak alive."
+      },
+      "transfer": {
+        "title": "Transfers between wallets",
+        "body": "Move money from BCA to GoPay without it counting as spending, admin fee included."
+      },
+      "receipt": {
+        "title": "Receipt scanning",
+        "body": "Send a photo of a receipt to the bot and the total is read for you."
+      },
+      "reminders": {
+        "title": "Reminders and notifications",
+        "body": "A daily nudge if you haven't recorded yet and a weekly summary every Monday, on Telegram or as phone notifications."
+      },
+      "payday": {
+        "title": "Periods that follow payday",
+        "body": "Start your monthly period on payday instead of always on the 1st."
+      },
+      "install": {
+        "title": "Install on your phone",
+        "body": "Add the dashboard to your home screen and open it like an app."
+      },
+      "language": {
+        "title": "Indonesian and English",
+        "body": "The bot and the dashboard speak both."
+      }
+    },
+    "privacy": {
+      "title": "Privacy built in from the start",
+      "identity": {
+        "title": "Account identity is encrypted",
+        "body": "Names and Telegram IDs are stored encrypted, so the database doesn't reveal who an account belongs to."
+      },
+      "names": {
+        "title": "Names are masked",
+        "body": "Names from Telegram or Google are only stored masked, like “An*** S***”."
+      },
+      "messages": {
+        "title": "Your original messages aren't kept",
+        "body": "The bot keeps only the result: amount, category, wallet and note."
+      },
+      "hide": {
+        "title": "Hide amounts",
+        "body": "One tap on the eye icon masks every figure when you open the dashboard in public."
+      }
+    },
+    "cta": {
+      "title": "Record your first expense today."
+    },
+    "footer": "Personal and family money tracking, right from chat.",
+    "dashboard": {
+      "title": "Here's the dashboard",
+      "body": "Everything you record in chat lands here, in order: balance, income, spending, budgets, bills and your daily streak. Tidy on a laptop and on your phone.",
+      "altDesktop": "Kemanaduit Overview on a laptop: this month's net, income, spending, total balance, XP level, this week's challenge and budgets per category",
+      "altMobile": "Kemanaduit Overview on a phone"
+    },
+    "tour": {
+      "title": "Main features",
+      "summary": {
+        "title": "Know where your money goes",
+        "body": "Summaries from a day to a year, six months of cash flow, and insights found for you: categories that grew, habits that repeat, even your priciest days.",
+        "bot": "/insight",
+        "alt": "Summary page with spending insights and a six-month cash flow chart"
+      },
+      "goals": {
+        "title": "Save toward a clear goal",
+        "body": "Set goals like a holiday or an emergency fund. Kemanaduit works out how much to put aside each month to get there on time.",
+        "bot": "/save holiday 200k",
+        "alt": "Savings goals page with progress on three goals"
+      },
+      "transactions": {
+        "title": "Your full history, easy to search",
+        "body": "Search and filter by category, wallet or date. Import bank statements from CSV, PDF or a screenshot, and export to Excel any time.",
+        "bot": "/edit KYS03 30k",
+        "alt": "Transactions page with filters, statement import and Excel export"
+      },
+      "debts": {
+        "title": "Debts, loans and split bills",
+        "body": "Track who borrowed from whom and the repayments. After a meal together, split the bill: your share is an expense, your friends' shares are owed to you.",
+        "bot": "/split dinner 300k andi budi",
+        "alt": "Debts page listing money owed to you and money you owe"
+      }
+    },
+    "compare": {
+      "title": "Why Kemanaduit?",
+      "body": "Most people stop tracking because it's a chore. Kemanaduit makes a record take seconds, in the chat app you already open every day.",
+      "cols": {
+        "apps": "Typical budgeting app",
+        "sheet": "Spreadsheet"
+      },
+      "rows": {
+        "how": {
+          "label": "How you record",
+          "us": "Send a chat, done",
+          "apps": "Open the app, fill in a form",
+          "sheet": "Open the file, add a row"
+        },
+        "category": {
+          "label": "Categories",
+          "us": "Guessed from your sentence",
+          "apps": "Usually picked by hand",
+          "sheet": "Typed by hand"
+        },
+        "install": {
+          "label": "What to install",
+          "us": "Nothing: Telegram or a browser is enough",
+          "apps": "A separate phone app",
+          "sheet": "Excel or Google Sheets"
+        },
+        "together": {
+          "label": "Track with family",
+          "us": "Shared groups, apart from your own records",
+          "apps": "Not always available",
+          "sheet": "A shared file that's easy to overwrite"
+        },
+        "insight": {
+          "label": "Insights and reminders",
+          "us": "Automatic, with a summary every Monday",
+          "apps": "Depends on the app",
+          "sheet": "Build your own formulas"
+        },
+        "import": {
+          "label": "Receipts and bank statements",
+          "us": "Scan receipts, import CSV, PDF or screenshots",
+          "apps": "Depends on the app",
+          "sheet": "Copied one by one"
+        }
+      }
+    }
   }
 }

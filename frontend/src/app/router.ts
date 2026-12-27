@@ -20,7 +20,12 @@ declare module 'vue-router' {
 }
 
 export const routes: RouteRecordRaw[] = [
-  { path: '/', redirect: '/dashboard' },
+  {
+    path: '/',
+    name: 'landing',
+    component: () => import('@/features/landing/pages/LandingPage.vue'),
+    meta: { guestOnly: true },
+  },
   {
     path: '/login',
     name: 'login',

@@ -69,6 +69,8 @@ export default defineConfig({
         // Push notifications (daily reminder, budget alerts): public/push-sw.js.
         importScripts: ['push-sw.js'],
         globPatterns: ['**/*.{js,css,html,svg,woff2,webp,png}'],
+        // Landing-page screenshots: only guests see them, so the app shell doesn't carry them.
+        globIgnores: ['landing/**'],
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [BACKEND],
         cleanupOutdatedCaches: true,

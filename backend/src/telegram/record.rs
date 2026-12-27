@@ -380,12 +380,18 @@ pub async fn handle_prompt_category(
             return prompt_expired(lang);
         }
     };
+    // The picker offers both kinds; the chosen category decides which one.
+    let kind = match categories::get(&state.pool, gid, category_id).await {
+        Ok(c) => c.kind,
+        Err(AppError::NotFound) => p.kind, // create() rejects it below
+        Err(e) => return Err(app_err(e)),
+    };
     let tx = match transactions::create(
         &state.pool,
         &state.crypto,
         gid,
         NewTx {
-            kind: p.kind,
+            kind,
             amount: p.amount,
             category_id: Some(category_id),
             wallet_id: p.wallet_id,

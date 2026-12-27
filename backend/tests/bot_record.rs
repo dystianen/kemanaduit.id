@@ -203,6 +203,27 @@ async fn callback_set_category(pool: PgPool) {
 }
 
 #[sqlx::test(migrations = "./migrations")]
+async fn callback_set_income_category_flips_kind(pool: PgPool) {
+    let app = TestApp::new(pool.clone()).await;
+    let id = record_one(&app).await;
+    let cat: i64 = sqlx::query_scalar("SELECT id FROM categories WHERE name = 'Gaji'")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    app.send_update(tg_callback(11, TG, &format!("ts:{id}:{cat}"), 77))
+        .await;
+    let sent = app.bot.take();
+    assert!(sent.iter().any(|s| s.kind == SentKind::Edit));
+    let (kind, got): (String, Option<i64>) =
+        sqlx::query_as("SELECT kind, category_id FROM transactions WHERE id = $1")
+            .bind(id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!((kind.as_str(), got), ("income", Some(cat)));
+}
+
+#[sqlx::test(migrations = "./migrations")]
 async fn callback_on_tx_of_left_group(pool: PgPool) {
     let app = TestApp::new(pool.clone()).await;
     let (_owner, owner_cookie) = app.login(1, "Owner").await;
@@ -353,7 +374,7 @@ async fn ts_with_other_group_category_is_invalid(pool: PgPool) {
 async fn tc_with_no_categories_answers_without_edit(pool: PgPool) {
     let app = TestApp::new(pool.clone()).await;
     let id = record_one(&app).await;
-    sqlx::query("DELETE FROM categories WHERE kind = 'expense'")
+    sqlx::query("DELETE FROM categories")
         .execute(&pool)
         .await
         .unwrap();

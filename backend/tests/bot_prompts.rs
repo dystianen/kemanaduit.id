@@ -266,13 +266,23 @@ async fn other_users_prompt_is_expired_answer(pool: PgPool) {
 }
 
 #[sqlx::test(migrations = "./migrations")]
-async fn wrong_kind_category_is_rejected(pool: PgPool) {
+async fn picking_an_income_category_records_income(pool: PgPool) {
     let app = TestApp::new(pool.clone()).await;
     start(&app).await;
-    app.send_update(tg_text(2, TG, "bayar arisan 200rb")).await;
-    app.bot.take();
+    app.send_update(tg_text(2, TG, "freelance 400k")).await;
+    let sent = app.bot.take();
     let pid = prompt_id(&pool, "category").await;
     let gaji = cat_id(&pool, "Gaji").await;
+    let lain = cat_id(&pool, "Lainnya").await;
+    // Both kinds are offered, the guessed (expense) kind first.
+    let data = callback_data(&sent);
+    let pos = |id| {
+        data.iter()
+            .position(|d| *d == Callback::PromptCategory(pid, id).encode())
+            .expect("button")
+    };
+    assert!(pos(lain) < pos(gaji));
+
     app.send_update(tg_callback(
         3,
         TG,
@@ -280,9 +290,15 @@ async fn wrong_kind_category_is_rejected(pool: PgPool) {
         77,
     ))
     .await;
-    assert_eq!(tx_count(&pool).await, 0);
+    let (kind, cat): (String, i64) = sqlx::query_as("SELECT kind, category_id FROM transactions")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!((kind.as_str(), cat), ("income", gaji));
     let sent = app.bot.take();
-    assert!(sent.iter().any(|s| s.text == "Kategori tidak valid."));
+    assert!(sent
+        .iter()
+        .any(|s| s.text.starts_with("✅ Pemasukan tercatat")));
 }
 
 #[test]

@@ -566,7 +566,16 @@ async fn process_callback(state: &AppState, cb: &CallbackQuery) -> anyhow::Resul
                 .await?;
         }
         Callback::TxSetCategory(_, cat_id) => {
+            // The transaction takes the category's kind (expense <-> income).
+            let cat_kind = match categories::get(&state.pool, gid, cat_id).await {
+                Ok(c) => c.kind,
+                Err(AppError::NotFound) => {
+                    return Ok(Some(Text::CategoryUnusable.get(lang).into()))
+                }
+                Err(e) => return Err(app_err(e)),
+            };
             let patch = transactions::TxPatch {
+                kind: Some(cat_kind),
                 category_id: Some(Some(cat_id)),
                 ..Default::default()
             };

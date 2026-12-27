@@ -43,14 +43,19 @@ pub fn wallet_picker(wallets: &[WalletRef], current: i64, tx_id: i64) -> Keyboar
     buttons.chunks(2).map(<[_]>::to_vec).collect()
 }
 
+/// Every category, two per row: those of `kind` first, then the other kind,
+/// so a message the parser guessed wrong (e.g. "freelance 400k" read as an
+/// expense) can still be filed as income. Picking one sets the kind too.
 pub fn category_picker(
     cats: &[Category],
     kind: TxKind,
     make: impl Fn(i64) -> Callback,
 ) -> Keyboard {
-    let buttons: Vec<InlineButton> = cats
+    let ordered = cats
         .iter()
         .filter(|c| c.kind == kind)
+        .chain(cats.iter().filter(|c| c.kind != kind));
+    let buttons: Vec<InlineButton> = ordered
         .map(|c| InlineButton::Callback {
             text: format!("{} {}", c.icon, c.name),
             data: make(c.id).encode(),

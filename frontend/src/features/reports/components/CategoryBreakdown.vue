@@ -5,7 +5,7 @@ import { computed, onMounted, ref } from 'vue'
 import { RouterLink, type RouteLocationRaw } from 'vue-router'
 import type { CategoryTotal } from '@/shared/api/types'
 import { token, withAlpha } from '@/shared/lib/color'
-import { formatRupiah } from '@/shared/lib/format'
+import { formatRupiah, formatRupiahShort } from '@/shared/lib/format'
 import { prefersReducedMotion } from '@/shared/lib/motion'
 import { allocationSegments, formatPercent } from '../lib/series'
 
@@ -133,8 +133,9 @@ const tile = (color: string) => ({ backgroundColor: withAlpha(color, 0.14) })
               </span>
               <span
                 class="ml-auto shrink-0 pl-2 text-right text-sm font-semibold text-fg tabular-nums"
+                :title="formatRupiah(c.total)"
               >
-                {{ formatRupiah(c.total) }}
+                {{ formatRupiahShort(c.total) }}
               </span>
             </div>
             <div

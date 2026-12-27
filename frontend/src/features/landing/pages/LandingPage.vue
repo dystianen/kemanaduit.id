@@ -6,6 +6,8 @@ import {
   CalendarDays,
   Camera,
   Check,
+  Minus,
+  X,
   Flame,
   Languages,
   ReceiptText,
@@ -69,6 +71,19 @@ const features: { key: string; icon: LucideIcon }[] = [
 ]
 const compareRows = ['how', 'category', 'install', 'together', 'insight', 'import'] as const
 const compareCols = ['apps', 'sheet'] as const
+type Verdict = 'no' | 'some'
+/** How the other ways fare on each point: missing (✕) or only in some apps (–). */
+const verdicts: Record<
+  (typeof compareRows)[number],
+  Record<(typeof compareCols)[number], Verdict>
+> = {
+  how: { apps: 'no', sheet: 'no' },
+  category: { apps: 'no', sheet: 'no' },
+  install: { apps: 'no', sheet: 'no' },
+  together: { apps: 'some', sheet: 'no' },
+  insight: { apps: 'some', sheet: 'no' },
+  import: { apps: 'some', sheet: 'no' },
+}
 const privacy = ['identity', 'names', 'messages', 'hide'] as const
 const year = new Date().getFullYear()
 </script>
@@ -81,7 +96,7 @@ const year = new Date().getFullYear()
     >
       <RouterLink to="/" class="flex items-center gap-3 rounded-control" aria-label="kemanaduit.id">
         <AppLogo :size="40" />
-        <span class="font-display text-lg">kemanaduit.id</span>
+        <span class="wordmark font-display text-lg">kemanaduit.id</span>
       </RouterLink>
       <div class="flex items-center gap-2">
         <div class="glass flex rounded-full p-1" role="group" :aria-label="t('auth.language')">
@@ -109,7 +124,7 @@ const year = new Date().getFullYear()
         <div class="max-w-xl">
           <h1 class="hero-title font-display text-fg">{{ t('landing.hero.title') }}</h1>
           <p class="mt-6 text-lg leading-relaxed text-fg-muted">{{ t('landing.hero.body') }}</p>
-          <div class="mt-9 flex flex-wrap gap-3">
+          <div class="cta mt-9">
             <AppButton v-if="botUrl" variant="accent" size="lg" :href="botUrl">
               {{ t('landing.hero.telegram') }}
             </AppButton>
@@ -325,9 +340,20 @@ const year = new Date().getFullYear()
                 <td
                   v-for="c in compareCols"
                   :key="c"
-                  class="border-t border-glass-border px-5 py-4 text-fg-muted"
+                  class="border-t border-glass-border px-5 py-4 text-fg-subtle"
                 >
-                  {{ t(`landing.compare.rows.${r}.${c}`) }}
+                  <span class="flex gap-2.5">
+                    <component
+                      :is="verdicts[r][c] === 'no' ? X : Minus"
+                      :size="18"
+                      :class="[
+                        'mt-0.5 shrink-0',
+                        verdicts[r][c] === 'no' ? 'text-expense' : 'text-warn',
+                      ]"
+                      :aria-label="t(`landing.compare.verdict.${verdicts[r][c]}`)"
+                    />
+                    {{ t(`landing.compare.rows.${r}.${c}`) }}
+                  </span>
                 </td>
               </tr>
             </tbody>
@@ -346,10 +372,23 @@ const year = new Date().getFullYear()
               <Check :size="18" class="mt-0.5 shrink-0" aria-hidden="true" />
               {{ t(`landing.compare.rows.${r}.us`) }}
             </p>
-            <dl class="mt-3 space-y-1.5 text-sm">
-              <div v-for="c in compareCols" :key="c" class="flex gap-2">
-                <dt class="shrink-0 text-fg-subtle">{{ t(`landing.compare.cols.${c}`) }}:</dt>
-                <dd class="text-fg-muted">{{ t(`landing.compare.rows.${r}.${c}`) }}</dd>
+            <dl class="mt-3 space-y-2 text-sm">
+              <div v-for="c in compareCols" :key="c" class="flex gap-2.5">
+                <component
+                  :is="verdicts[r][c] === 'no' ? X : Minus"
+                  :size="16"
+                  :class="[
+                    'mt-0.5 shrink-0',
+                    verdicts[r][c] === 'no' ? 'text-expense' : 'text-warn',
+                  ]"
+                  :aria-label="t(`landing.compare.verdict.${verdicts[r][c]}`)"
+                />
+                <div>
+                  <dt class="text-fg-subtle">{{ t(`landing.compare.cols.${c}`) }}</dt>
+                  <dd class="text-fg-muted">
+                    {{ t(`landing.compare.rows.${r}.${c}`) }}
+                  </dd>
+                </div>
               </div>
             </dl>
           </li>
@@ -376,7 +415,7 @@ const year = new Date().getFullYear()
         <h2 id="cta-title" class="closing-title max-w-3xl font-display">
           {{ t('landing.cta.title') }}
         </h2>
-        <div class="mt-8 flex flex-wrap gap-3">
+        <div class="cta mt-8">
           <AppButton v-if="botUrl" variant="accent" size="lg" :href="botUrl">
             {{ t('landing.hero.telegram') }}
           </AppButton>
@@ -416,6 +455,46 @@ const year = new Date().getFullYear()
   .hero {
     min-height: calc(100dvh - 5rem);
     padding-block: 3rem;
+  }
+}
+
+/*
+ * Nothing may stick out sideways: a wider page makes phones zoom out to fit it (the phone
+ * mockup slides in from the right).
+ */
+.landing {
+  overflow-x: clip;
+}
+
+/* The wordmark gives way on narrow phones so the language switch and "Masuk" still fit. */
+@media (max-width: 399px) {
+  .wordmark {
+    display: none;
+  }
+}
+
+/* Call-to-action pair: side by side, even on phones. */
+.cta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+@media (max-width: 519px) {
+  .cta {
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    gap: 0.5rem;
+  }
+  .cta > * {
+    height: 3.25rem;
+    padding-inline: 0.5rem;
+    font-size: 15px;
+  }
+}
+@media (max-width: 359px) {
+  .cta > * {
+    font-size: 14px;
   }
 }
 
@@ -468,10 +547,8 @@ const year = new Date().getFullYear()
   border-radius: 28px;
 }
 @media (max-width: 640px) {
-  .showcase {
-    padding-bottom: 0;
-  }
   .phone {
+    right: 0;
     width: 34%;
     bottom: -14%;
     border-radius: 18px;
@@ -597,6 +674,9 @@ const year = new Date().getFullYear()
 .us {
   background: var(--color-accent);
   vertical-align: top;
+  box-shadow:
+    -14px 0 40px -18px rgb(212 247 92 / 0.45),
+    14px 0 40px -18px rgb(212 247 92 / 0.45);
 }
 .compare-row .us {
   border-top: 1px solid rgb(0 0 0 / 0.1);

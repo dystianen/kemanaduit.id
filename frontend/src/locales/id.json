@@ -1414,6 +1414,10 @@
           "apps": "Tergantung aplikasinya",
           "sheet": "Disalin satu per satu"
         }
+      },
+      "verdict": {
+        "no": "Tidak bisa",
+        "some": "Tergantung aplikasi"
       }
     }
   }

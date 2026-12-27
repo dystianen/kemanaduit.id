@@ -1414,6 +1414,10 @@
           "apps": "Depends on the app",
           "sheet": "Copied one by one"
         }
+      },
+      "verdict": {
+        "no": "Not possible",
+        "some": "Depends on the app"
       }
     }
   }

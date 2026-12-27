@@ -1029,7 +1029,7 @@
     "days": "day | days",
     "streakAria": "{n}-day streak | {n}-day streak",
     "xpAria": "{xp} of {next} XP",
-    "weekAria": "This week",
+    "weekAria": "Streak, 7 days",
     "day": {
       "done": "recorded",
       "off": "day off (forgiven)",

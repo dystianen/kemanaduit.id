@@ -85,7 +85,7 @@ pub fn reminder_streak(lang: Lang, streak: i32) -> String {
     }
 }
 
-/// `/xp`: level, XP to the next level, streak and this week (Mon–Sun).
+/// `/xp`: level, XP to the next level, streak and the streak's dots (from where it began).
 pub fn summary(lang: Lang, p: &Progress) -> String {
     let week: String = p
         .week

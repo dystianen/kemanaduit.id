@@ -204,12 +204,19 @@ pub fn best_streak(days: &BTreeSet<NaiveDate>) -> i32 {
     best
 }
 
+/// Seven dots for the streak, like a habit app: they start on the day the current streak began
+/// (today, with no streak yet) and fill to the right; later days show as upcoming. Once the
+/// streak is a week or longer, the last seven days end with today.
 pub fn week_marks(days: &BTreeSet<NaiveDate>, today: NaiveDate) -> Vec<DayMark> {
     let (_, off) = streak_at(days, today);
-    let monday = today - Duration::days(i64::from(today.weekday().num_days_from_monday()));
+    let in_run = |d: NaiveDate| days.contains(&d) || off.contains(&d);
+    let mut start = today;
+    while start > today - Duration::days(6) && in_run(start - Duration::days(1)) {
+        start -= Duration::days(1);
+    }
     (0..7)
         .map(|i| {
-            let day = monday + Duration::days(i);
+            let day = start + Duration::days(i);
             let state = if day > today {
                 DayState::Upcoming
             } else if days.contains(&day) {
@@ -550,7 +557,7 @@ mod tests {
         ]);
         assert_eq!(best_streak(&days), 3);
         let days = set(&["2026-12-21", "2026-12-23"]);
-        // Thursday 24 Dec: the calendar week Mon 21 .. Sun 27.
+        // Thursday 24 Dec, streak since Monday (Tuesday forgiven): starts on Monday.
         let week = week_marks(&days, d("2026-12-24"));
         assert_eq!(week.len(), 7);
         assert_eq!(week[0].day, d("2026-12-21"));
@@ -560,11 +567,32 @@ mod tests {
         assert_eq!(week[3].state, DayState::Pending);
         assert_eq!(week[4].state, DayState::Upcoming);
         assert_eq!(week[6].day, d("2026-12-27"));
-        assert_eq!(week[6].state, DayState::Upcoming);
-        // Before the week's first record, earlier days are missed.
+        // A new streak starts at the left.
         let week = week_marks(&set(&["2026-12-26"]), d("2026-12-27"));
-        assert_eq!(week[4].state, DayState::Missed);
-        assert_eq!(week[5].state, DayState::Done);
-        assert_eq!(week[6].state, DayState::Pending);
+        assert_eq!(week[0].day, d("2026-12-26"));
+        assert_eq!(week[0].state, DayState::Done);
+        assert_eq!(week[1].state, DayState::Pending);
+        assert_eq!(week[2].state, DayState::Upcoming);
+        // No streak: today is first.
+        let week = week_marks(&set(&["2026-12-20"]), d("2026-12-27"));
+        assert_eq!(week[0].day, d("2026-12-27"));
+        assert_eq!(week[0].state, DayState::Pending);
+        // A long streak: the last seven days, ending today.
+        let long = set(&[
+            "2026-12-18",
+            "2026-12-19",
+            "2026-12-20",
+            "2026-12-21",
+            "2026-12-22",
+            "2026-12-23",
+            "2026-12-24",
+            "2026-12-25",
+            "2026-12-26",
+            "2026-12-27",
+        ]);
+        let week = week_marks(&long, d("2026-12-27"));
+        assert_eq!(week[0].day, d("2026-12-21"));
+        assert_eq!(week[6].day, d("2026-12-27"));
+        assert!(week.iter().all(|m| m.state == DayState::Done));
     }
 }

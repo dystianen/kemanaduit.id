@@ -1029,7 +1029,7 @@
     "days": "hari | hari",
     "streakAria": "Runtutan {n} hari | Runtutan {n} hari",
     "xpAria": "{xp} dari {next} XP",
-    "weekAria": "Minggu ini",
+    "weekAria": "Runtutan 7 hari",
     "day": {
       "done": "tercatat",
       "off": "libur (dimaafkan)",

@@ -40,7 +40,7 @@ function weekday(iso: string) {
   return short[new Date(`${iso}T00:00:00`).getDay()] ?? ''
 }
 
-/** The calendar week (Mon–Sun) runs past today: today is the last day that isn't upcoming. */
+/** The dots run past today: today is the last day that isn't upcoming. */
 const todayIso = computed(() => p.value?.week.filter((d) => d.state !== 'upcoming').at(-1)?.day)
 
 function dayLabel(iso: string, state: DayState) {

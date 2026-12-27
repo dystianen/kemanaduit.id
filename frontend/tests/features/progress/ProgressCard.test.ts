@@ -77,7 +77,7 @@ describe('ProgressCard', () => {
     expect(w.text()).toContain('Catat hari ini biar runtutan tidak putus.')
     expect(w.text()).toContain('Jatah libur minggu ini sudah terpakai')
     expect(w.findAll('li[aria-label]').length).toBeGreaterThanOrEqual(7)
-    // The calendar week, Monday first, two-letter days; today (Thursday) highlighted.
+    // From the streak's first day (Monday here), two-letter days; today (Thursday) highlighted.
     expect(w.findAll('[data-test="weekday"]').map((d) => d.text())).toEqual([
       'Sn',
       'Sl',

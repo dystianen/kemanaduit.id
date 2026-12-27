@@ -85,7 +85,7 @@ pub fn reminder_streak(lang: Lang, streak: i32) -> String {
     }
 }
 
-/// `/xp`: level, XP to the next level, streak and the last 7 days.
+/// `/xp`: level, XP to the next level, streak and this week (Mon–Sun).
 pub fn summary(lang: Lang, p: &Progress) -> String {
     let week: String = p
         .week
@@ -95,6 +95,7 @@ pub fn summary(lang: Lang, p: &Progress) -> String {
             crate::domain::progress::DayState::Off => '🟨',
             crate::domain::progress::DayState::Missed => '⬛',
             crate::domain::progress::DayState::Pending => '⬜',
+            crate::domain::progress::DayState::Upcoming => '◽',
         })
         .collect();
     let left = p.next_level_xp - p.xp;

@@ -1029,12 +1029,13 @@
     "days": "day | days",
     "streakAria": "{n}-day streak | {n}-day streak",
     "xpAria": "{xp} of {next} XP",
-    "weekAria": "Last 7 days",
+    "weekAria": "This week",
     "day": {
       "done": "recorded",
       "off": "day off (forgiven)",
       "missed": "missed",
-      "pending": "not recorded yet"
+      "pending": "not recorded yet",
+      "upcoming": "coming up"
     },
     "todayDone": "Today is recorded 👍",
     "keepGoing": "Record something today to keep your streak.",
@@ -1063,7 +1064,8 @@
       "savvy": "Savvy",
       "boss": "Boss",
       "tycoon": "Tycoon"
-    }
+    },
+    "weekdays": "Su,Mo,Tu,We,Th,Fr,Sa"
   },
   "challenge": {
     "title": "This week's challenge",

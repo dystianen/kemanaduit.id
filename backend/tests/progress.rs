@@ -45,7 +45,8 @@ async fn xp_and_streak_from_recording(pool: PgPool) {
     assert_eq!(p["xp"], 0);
     assert_eq!(p["level"], 1);
     assert_eq!(p["streak"], 0);
-    assert_eq!(p["week"][6]["state"], "pending");
+    assert_eq!(p["week"][0]["state"], "pending");
+    assert_eq!(p["week"][6]["state"], "upcoming");
 
     // 6 records: only 5 earn XP, plus a streak bonus of 2.
     for _ in 0..6 {
@@ -72,7 +73,7 @@ async fn xp_and_streak_from_recording(pool: PgPool) {
     let p = progress(&app, &cookie).await;
     assert_eq!(p["streak"], 3);
     assert_eq!(p["day_off_used"], true);
-    assert_eq!(p["week"][5]["state"], "off");
+    assert_eq!(p["week"][2]["state"], "off");
 
     // Skip Friday too: only one miss per week is forgiven (the latest), so
     // the streak restarts after Wednesday: Thu + Sat.

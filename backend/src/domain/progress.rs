@@ -94,6 +94,8 @@ pub enum DayState {
     Missed,
     /// Today, nothing recorded yet.
     Pending,
+    /// Later this week.
+    Upcoming,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -204,11 +206,13 @@ pub fn best_streak(days: &BTreeSet<NaiveDate>) -> i32 {
 
 pub fn week_marks(days: &BTreeSet<NaiveDate>, today: NaiveDate) -> Vec<DayMark> {
     let (_, off) = streak_at(days, today);
+    let monday = today - Duration::days(i64::from(today.weekday().num_days_from_monday()));
     (0..7)
-        .rev()
         .map(|i| {
-            let day = today - Duration::days(i);
-            let state = if days.contains(&day) {
+            let day = monday + Duration::days(i);
+            let state = if day > today {
+                DayState::Upcoming
+            } else if days.contains(&day) {
                 DayState::Done
             } else if off.contains(&day) {
                 DayState::Off
@@ -546,12 +550,21 @@ mod tests {
         ]);
         assert_eq!(best_streak(&days), 3);
         let days = set(&["2026-12-21", "2026-12-23"]);
+        // Thursday 24 Dec: the calendar week Mon 21 .. Sun 27.
         let week = week_marks(&days, d("2026-12-24"));
         assert_eq!(week.len(), 7);
-        assert_eq!(week[6].state, DayState::Pending);
+        assert_eq!(week[0].day, d("2026-12-21"));
+        assert_eq!(week[0].state, DayState::Done);
+        assert_eq!(week[1].state, DayState::Off);
+        assert_eq!(week[2].state, DayState::Done);
+        assert_eq!(week[3].state, DayState::Pending);
+        assert_eq!(week[4].state, DayState::Upcoming);
+        assert_eq!(week[6].day, d("2026-12-27"));
+        assert_eq!(week[6].state, DayState::Upcoming);
+        // Before the week's first record, earlier days are missed.
+        let week = week_marks(&set(&["2026-12-26"]), d("2026-12-27"));
+        assert_eq!(week[4].state, DayState::Missed);
         assert_eq!(week[5].state, DayState::Done);
-        assert_eq!(week[4].state, DayState::Off);
-        assert_eq!(week[3].state, DayState::Done);
-        assert_eq!(week[2].state, DayState::Missed);
+        assert_eq!(week[6].state, DayState::Pending);
     }
 }

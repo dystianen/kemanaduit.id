@@ -34,9 +34,14 @@ const hint = computed(() => {
   return v.streak > 0 ? t('progress.keepGoing') : t('progress.start')
 })
 
+/** Two letters, so Senin, Selasa and Sabtu don't all read "S". */
 function weekday(iso: string) {
-  return new Date(`${iso}T00:00:00`).toLocaleDateString(locale.value, { weekday: 'narrow' })
+  const short = t('progress.weekdays').split(',')
+  return short[new Date(`${iso}T00:00:00`).getDay()] ?? ''
 }
+
+/** The calendar week (Mon–Sun) runs past today: today is the last day that isn't upcoming. */
+const todayIso = computed(() => p.value?.week.filter((d) => d.state !== 'upcoming').at(-1)?.day)
 
 function dayLabel(iso: string, state: DayState) {
   const date = new Date(`${iso}T00:00:00`).toLocaleDateString(locale.value, {
@@ -119,6 +124,7 @@ const members = computed(() => (props.shared ? (board.data.value ?? []) : []))
           :key="d.day"
           class="flex flex-col items-center gap-1"
           :aria-label="dayLabel(d.day, d.state)"
+          :aria-current="d.day === todayIso ? 'date' : undefined"
         >
           <span
             :class="[
@@ -126,16 +132,23 @@ const members = computed(() => (props.shared ? (board.data.value ?? []) : []))
               d.state === 'done' && 'bg-fg text-on-accent',
               d.state === 'off' && 'bg-fg/15 text-fg',
               d.state === 'missed' && 'bg-glass-strong',
-              d.state === 'pending' && 'border border-dashed border-fg/30',
+              d.state === 'pending' && 'border-2 border-dashed border-accent/60',
+              d.state === 'upcoming' && 'border border-glass-border bg-glass',
             ]"
             aria-hidden="true"
           >
             <Check v-if="d.state === 'done'" :size="16" :stroke-width="2.5" />
             <Coffee v-else-if="d.state === 'off'" :size="14" :stroke-width="2" />
           </span>
-          <span class="text-[11px] text-fg-subtle uppercase" aria-hidden="true">{{
-            weekday(d.day)
-          }}</span>
+          <span
+            :class="[
+              'text-[11px]',
+              d.day === todayIso ? 'font-bold text-accent' : 'text-fg-subtle',
+            ]"
+            aria-hidden="true"
+            data-test="weekday"
+            >{{ weekday(d.day) }}</span
+          >
         </li>
       </ol>
 

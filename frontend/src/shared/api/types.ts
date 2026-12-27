@@ -489,7 +489,7 @@ export interface SplitResult {
   debts: Debt[]
 }
 
-export type DayState = 'done' | 'off' | 'missed' | 'pending'
+export type DayState = 'done' | 'off' | 'missed' | 'pending' | 'upcoming'
 
 export interface Progress {
   xp: number

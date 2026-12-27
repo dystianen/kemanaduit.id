@@ -19,13 +19,13 @@ const progress: Progress = {
   today_done: false,
   day_off_used: true,
   week: [
-    { day: '2026-12-19', state: 'missed' },
-    { day: '2026-12-20', state: 'done' },
     { day: '2026-12-21', state: 'done' },
     { day: '2026-12-22', state: 'off' },
     { day: '2026-12-23', state: 'done' },
-    { day: '2026-12-24', state: 'done' },
-    { day: '2026-12-25', state: 'pending' },
+    { day: '2026-12-24', state: 'pending' },
+    { day: '2026-12-25', state: 'upcoming' },
+    { day: '2026-12-26', state: 'upcoming' },
+    { day: '2026-12-27', state: 'upcoming' },
   ],
 }
 const board: MemberProgress[] = [
@@ -77,6 +77,19 @@ describe('ProgressCard', () => {
     expect(w.text()).toContain('Catat hari ini biar runtutan tidak putus.')
     expect(w.text()).toContain('Jatah libur minggu ini sudah terpakai')
     expect(w.findAll('li[aria-label]').length).toBeGreaterThanOrEqual(7)
+    // The calendar week, Monday first, two-letter days; today (Thursday) highlighted.
+    expect(w.findAll('[data-test="weekday"]').map((d) => d.text())).toEqual([
+      'Sn',
+      'Sl',
+      'Rb',
+      'Km',
+      'Jm',
+      'Sb',
+      'Mg',
+    ])
+    const today = w.find('li[aria-current="date"]')
+    expect(today.attributes('aria-label')).toContain('belum dicatat')
+    expect(today.find('[data-test="weekday"]').classes()).toContain('text-accent')
     const rows = w.findAll('[data-test="progress-board"] li')
     expect(rows).toHaveLength(2)
     expect(rows[0]!.text()).toContain('Budi (kamu)')

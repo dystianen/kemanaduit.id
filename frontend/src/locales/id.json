@@ -1029,12 +1029,13 @@
     "days": "hari | hari",
     "streakAria": "Runtutan {n} hari | Runtutan {n} hari",
     "xpAria": "{xp} dari {next} XP",
-    "weekAria": "7 hari terakhir",
+    "weekAria": "Minggu ini",
     "day": {
       "done": "tercatat",
       "off": "libur (dimaafkan)",
       "missed": "terlewat",
-      "pending": "belum dicatat"
+      "pending": "belum dicatat",
+      "upcoming": "belum tiba"
     },
     "todayDone": "Hari ini sudah tercatat 👍",
     "keepGoing": "Catat hari ini biar runtutan tidak putus.",
@@ -1063,7 +1064,8 @@
       "savvy": "Cermat",
       "boss": "Juragan",
       "tycoon": "Sultan"
-    }
+    },
+    "weekdays": "Mg,Sn,Sl,Rb,Km,Jm,Sb"
   },
   "challenge": {
     "title": "Tantangan minggu ini",

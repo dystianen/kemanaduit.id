@@ -24,7 +24,7 @@
 	# engines and the first paint get the real page. Other paths keep the empty app shell.
 	handle / {
 		header Cache-Control "no-cache"
-		rewrite * /landing.html
+		try_files /landing.html /index.html
 		file_server
 	}
 

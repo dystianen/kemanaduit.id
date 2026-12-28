@@ -1,0 +1,33 @@
+# Auto deploy ke produksi setiap push ke main (repo GitHub, dijalankan GitLab CI).
+# Build dilakukan di server oleh scripts/deploy.sh: backup DB, build image yang
+# berubah saja, up --wait, rollback otomatis kalau tidak healthy.
+# Test tetap di GitHub Actions (.github/workflows/ci.yml).
+#
+# Variabel CI/CD yang perlu diisi di GitLab (Settings > CI/CD > Variables):
+#   SSH_PRIVATE_KEY  (tipe File, Protected)  private key deploy
+#   SSH_KNOWN_HOSTS  (tipe File)             hasil: ssh-keyscan -p <port> <host>
+#   DEPLOY_HOST      contoh: 103.127.134.246
+#   DEPLOY_PORT      contoh: 2211
+#   DEPLOY_USER      contoh: ubuntu
+
+stages: [deploy]
+
+default:
+  tags: [local]
+
+deploy:
+  stage: deploy
+  image: alpine:3.22
+  environment: production
+  resource_group: production
+  before_script:
+    - apk add --no-cache openssh-client
+    - chmod 600 "$SSH_PRIVATE_KEY"
+  script:
+    - >
+      ssh -i "$SSH_PRIVATE_KEY"
+      -o UserKnownHostsFile="$SSH_KNOWN_HOSTS" -o StrictHostKeyChecking=yes
+      -p "${DEPLOY_PORT:-22}" "$DEPLOY_USER@$DEPLOY_HOST"
+      "bash -s $CI_COMMIT_SHA" < scripts/deploy.sh
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"

@@ -12,7 +12,8 @@ const { t } = useI18n()
 // Follows both navigation and language switches.
 watchEffect(() => {
   const key = route.meta.titleKey
-  document.title = key ? `${t(key)} · kemanaduit.id` : 'kemanaduit.id'
+  if (route.meta.fullTitleKey) document.title = t(route.meta.fullTitleKey)
+  else document.title = key ? `${t(key)} · kemanaduit.id` : 'kemanaduit.id'
 })
 </script>
 

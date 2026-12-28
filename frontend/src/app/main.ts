@@ -27,4 +27,10 @@ app.use(VueQueryPlugin, { queryClient })
 installUnauthorizedHandler(router, pinia)
 installChunkReload(router)
 
-app.mount('#app')
+// After the first route (and its lazy page) is ready: on `/` the prerendered landing page
+// stays on screen until the live one replaces it, with no blank frame in between.
+// A failed first navigation (chunkReload handles it) still mounts the app.
+void router
+  .isReady()
+  .catch(() => {})
+  .then(() => app.mount('#app'))

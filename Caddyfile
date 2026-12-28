@@ -20,6 +20,14 @@
 		file_server
 	}
 
+	# The landing page, prerendered at build time (frontend/scripts/prerender.mjs), so search
+	# engines and the first paint get the real page. Other paths keep the empty app shell.
+	handle / {
+		header Cache-Control "no-cache"
+		rewrite * /landing.html
+		file_server
+	}
+
 	# Everything else (index.html, sw.js, registerSW.js, manifest.webmanifest, icons) must be
 	# revalidated, so a new deploy and a new service worker are picked up right away.
 	handle {

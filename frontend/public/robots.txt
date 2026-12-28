@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Disallow: /dashboard
+Disallow: /auth/
+Disallow: /undangan/
+Disallow: /api/
+Disallow: /telegram/
+
+Sitemap: https://kemanaduit.id/sitemap.xml

@@ -13,6 +13,8 @@ declare module 'vue-router' {
   interface RouteMeta {
     /** i18n key of the page title shown in the TopBar and document title. */
     titleKey?: string
+    /** i18n key of a complete document title, without the " · kemanaduit.id" suffix (landing). */
+    fullTitleKey?: string
     requiresAuth?: boolean
     /** Logged-in users are sent on to the dashboard. */
     guestOnly?: boolean
@@ -24,7 +26,7 @@ export const routes: RouteRecordRaw[] = [
     path: '/',
     name: 'landing',
     component: () => import('@/features/landing/pages/LandingPage.vue'),
-    meta: { guestOnly: true },
+    meta: { guestOnly: true, fullTitleKey: 'landing.seoTitle' },
   },
   {
     path: '/login',

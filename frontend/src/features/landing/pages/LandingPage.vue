@@ -17,7 +17,7 @@ import {
   Users,
   type LucideIcon,
 } from 'lucide-vue-next'
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppConfig } from '@/features/auth/api'
 import AppBackground from '@/layouts/AppBackground.vue'
@@ -26,6 +26,7 @@ import { setLocale, type Locale } from '@/shared/i18n'
 import AppButton from '@/shared/ui/AppButton.vue'
 import AppLogo from '@/shared/ui/AppLogo.vue'
 import ChatDemo from '../components/ChatDemo.vue'
+import StackTour from '../components/StackTour.vue'
 import { vReveal } from '../reveal'
 
 const { t, locale } = useI18n()
@@ -47,13 +48,6 @@ function pickLanguage(l: Locale) {
 
 const steps = ['login', 'chat', 'see'] as const
 const examples = ['single', 'many', 'wallet', 'income', 'receipt', 'summary'] as const
-/** Screens shown big, each with a picture; the order alternates text left / right. */
-const tour = [
-  { key: 'summary', h: 1385 },
-  { key: 'goals', h: 992 },
-  { key: 'transactions', h: 1385 },
-  { key: 'debts', h: 900 },
-] as const
 /** Everything else, in a compact list. */
 const features: { key: string; icon: LucideIcon }[] = [
   { key: 'budget', icon: ReceiptText },
@@ -86,6 +80,37 @@ const verdicts: Record<
 }
 const privacy = ['identity', 'names', 'messages', 'hide'] as const
 const year = new Date().getFullYear()
+
+/*
+ * The dashboard showcase follows the scroll: the laptop screen lies tilted back as it
+ * enters and stands up flat as it reaches the middle of the screen, with the phone rising
+ * into place a little later. Progress goes to `--p` (0..1); the CSS does the rest.
+ */
+const showcase = ref<HTMLElement | null>(null)
+let raf = 0
+function scrub() {
+  raf = 0
+  const el = showcase.value
+  if (!el) return
+  const r = el.getBoundingClientRect()
+  const vh = window.innerHeight
+  const p = Math.min(1, Math.max(0, (vh - r.top) / (vh * 0.75)))
+  el.style.setProperty('--p', p.toFixed(3))
+}
+function onScroll() {
+  if (!raf) raf = requestAnimationFrame(scrub)
+}
+onMounted(() => {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  window.addEventListener('scroll', onScroll, { passive: true })
+  window.addEventListener('resize', onScroll)
+  scrub()
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('scroll', onScroll)
+  window.removeEventListener('resize', onScroll)
+  if (raf) cancelAnimationFrame(raf)
+})
 </script>
 
 <template>
@@ -193,9 +218,8 @@ const year = new Date().getFullYear()
           </p>
         </div>
         <!-- Desktop and phone side by side: the same account on both. -->
-        <div class="showcase relative mt-12">
+        <div ref="showcase" class="showcase relative mt-12">
           <img
-            v-reveal="'tilt'"
             src="/landing/overview.webp"
             width="1920"
             height="1200"
@@ -205,7 +229,6 @@ const year = new Date().getFullYear()
             class="shot w-full"
           />
           <img
-            v-reveal="'phone'"
             src="/landing/overview-mobile.webp"
             width="780"
             height="1688"
@@ -219,42 +242,7 @@ const year = new Date().getFullYear()
 
       <section class="wrap section" aria-labelledby="tour-title">
         <h2 id="tour-title" class="sr-only">{{ t('landing.tour.title') }}</h2>
-        <div class="flex flex-col gap-20 lg:gap-28">
-          <article
-            v-for="(f, i) in tour"
-            :key="f.key"
-            :class="[
-              'grid items-center gap-8 lg:gap-14',
-              i % 2 === 1
-                ? 'lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]'
-                : 'lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]',
-            ]"
-          >
-            <div v-reveal :class="['max-w-lg', i % 2 === 1 && 'lg:order-2']">
-              <h3 class="tour-title font-display">{{ t(`landing.tour.${f.key}.title`) }}</h3>
-              <p class="mt-4 text-lg leading-relaxed text-fg-muted">
-                {{ t(`landing.tour.${f.key}.body`) }}
-              </p>
-              <p class="mt-5 text-[15px] text-fg-subtle">
-                <span class="rounded-md bg-glass px-2 py-1 text-fg">{{
-                  t(`landing.tour.${f.key}.bot`)
-                }}</span>
-              </p>
-            </div>
-            <!-- Observed on the wrapper: a clipped element reads as invisible to the observer. -->
-            <div v-reveal="i % 2 === 1 ? 'wipe-right' : 'wipe-left'">
-              <img
-                :src="`/landing/${f.key}.webp`"
-                width="1800"
-                :height="f.h"
-                loading="lazy"
-                decoding="async"
-                :alt="t(`landing.tour.${f.key}.alt`)"
-                class="shot w-full"
-              />
-            </div>
-          </article>
-        </div>
+        <StackTour />
       </section>
 
       <section class="wrap section" aria-labelledby="features-title">
@@ -537,7 +525,19 @@ const year = new Date().getFullYear()
 }
 
 .showcase {
-  padding-right: 0;
+  --p: 1;
+  perspective: 1800px;
+}
+.showcase > .shot:first-child {
+  transform-origin: 50% 100%;
+  transform: rotateX(calc((1 - var(--p)) * 24deg)) scale(calc(0.88 + var(--p) * 0.12));
+  opacity: calc(0.35 + var(--p) * 0.65);
+}
+.showcase > .phone {
+  transform: translateY(calc((1 - min(1, var(--p) * 1.25)) * 140px))
+    rotate(calc((1 - var(--p)) * 8deg));
+  animation: float 6s ease-in-out infinite;
+  animation-composition: add;
 }
 .phone {
   position: absolute;
@@ -555,13 +555,6 @@ const year = new Date().getFullYear()
   }
 }
 
-.tour-title {
-  font-size: clamp(1.6rem, 2.8vw, 2.2rem);
-  line-height: 1.12;
-  letter-spacing: -0.02em;
-  text-wrap: balance;
-}
-
 .closing-title {
   font-size: clamp(2.2rem, 5vw, 3.75rem);
   line-height: 1.05;
@@ -569,9 +562,9 @@ const year = new Date().getFullYear()
   text-wrap: balance;
 }
 /*
- * Scroll entrances (see reveal.ts). Each kind fits what it shows: the dashboard tilts up
- * flat like a laptop lid, the phone slides in after it, screenshots wipe open from the
- * side their text is on, chat examples pop in like messages. Played once.
+ * One-shot scroll entrances (see reveal.ts) for the small things: steps and features rise,
+ * chat examples pop in like messages, comparison rows follow one another. The dashboard
+ * showcase and the feature cards are tied to the scroll position instead.
  */
 [data-reveal] {
   transition:
@@ -583,42 +576,6 @@ const year = new Date().getFullYear()
 [data-reveal='rise']:not(.is-in) {
   opacity: 0;
   transform: translateY(28px);
-}
-[data-reveal='tilt'] {
-  transform-origin: 50% 100%;
-}
-[data-reveal='tilt']:not(.is-in) {
-  opacity: 0;
-  transform: perspective(1600px) rotateX(16deg) translateY(48px) scale(0.94);
-}
-[data-reveal='phone'] {
-  transition-delay: 450ms;
-}
-[data-reveal='phone']:not(.is-in) {
-  opacity: 0;
-  transform: translate(48px, 36px) rotate(6deg);
-}
-[data-reveal='phone'].is-in {
-  animation: float 6s ease-in-out 1.6s infinite;
-}
-[data-reveal^='wipe'] img {
-  transition:
-    opacity 700ms var(--ease-out),
-    transform 1000ms var(--ease-out),
-    clip-path 1000ms var(--ease-out);
-}
-[data-reveal='wipe-left']:not(.is-in) img {
-  opacity: 0.2;
-  clip-path: inset(0 0 0 100% round var(--radius-inner));
-  transform: scale(1.04);
-}
-[data-reveal='wipe-right']:not(.is-in) img {
-  opacity: 0.2;
-  clip-path: inset(0 100% 0 0 round var(--radius-inner));
-  transform: scale(1.04);
-}
-[data-reveal^='wipe'].is-in img {
-  clip-path: inset(0 0 0 0 round var(--radius-inner));
 }
 [data-reveal='chat'] .ex-msg,
 [data-reveal='chat'] .ex-result {

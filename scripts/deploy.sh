@@ -76,7 +76,7 @@ main() {
   if [ -f "$D" ]; then
     sed -i "s|^- Commit aktif: \([0-9a-f]*\) (update [^)]*); sebelumnya |- Commit aktif: $C (update $NOW); sebelumnya \1, |" "$D"
     sed -i "s|^- Release: \`[^\`]*\`|- Release: \`$R\`|" "$D"
-    ENTRY="- $NOW: $PREV -> $C ($MSG). Otomatis via CI. Backup: shared/backups/$(basename "$BACKUP").\n  Rollback: arahkan current ke releases/$PREV_REL lalu dc up -d --no-build --wait."
+    ENTRY="- $NOW: $PREV -> $C ($MSG). Via scripts/deploy.sh. Backup: shared/backups/$(basename "$BACKUP").\n  Rollback: arahkan current ke releases/$PREV_REL lalu dc up -d --no-build --wait."
     # Sisipkan setelah entri riwayat deploy terakhir (baris "  Rollback: ...").
     LAST=$(grep -n '^  Rollback:' "$D" | tail -1 | cut -d: -f1)
     if [ -n "$LAST" ]; then
@@ -88,7 +88,8 @@ main() {
 
   # Simpan 5 release terakhir; image dari release yang dihapus ikut dibuang.
   cd "$B/releases"
-  ls -1d */ | sed 's|/$||' | sort | head -n -5 | while read -r old; do
+  # Urut menurut waktu dibuat (nama folder tidak urut dalam satu tanggal).
+  ls -1dt */ | sed 's|/$||' | tail -n +6 | while read -r old; do
     [ "$old" = "$REL" ] || [ "$old" = "$PREV_REL" ] && continue
     t=${old##*-}
     log "hapus release lama $old"

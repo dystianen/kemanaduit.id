@@ -234,7 +234,8 @@
       "search": "Cari “{q}”"
     },
     "scan": {
-      "button": "Scan struk",
+      "camera": "Foto struk",
+      "gallery": "Dari galeri",
       "reading": "Membaca struk…",
       "filled": "Terisi dari struk {merchant}. Cek lagi sebelum disimpan.",
       "unreadable": "Total belanja tidak terbaca. Coba foto lebih dekat dan terang.",

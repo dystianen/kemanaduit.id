@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Camera, LoaderCircle } from 'lucide-vue-next'
+import { Camera, Images, LoaderCircle } from 'lucide-vue-next'
 import { ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useSessionStore } from '@/features/auth/store'
@@ -10,8 +10,11 @@ import { prepareReceiptImage } from '../receiptImage'
 const emit = defineEmits<{ scanned: [result: ReceiptScan] }>()
 const session = useSessionStore()
 const { t } = useI18n()
-const input = useTemplateRef<HTMLInputElement>('input')
+const camera = useTemplateRef<HTMLInputElement>('camera')
+const gallery = useTemplateRef<HTMLInputElement>('gallery')
 const busy = ref(false)
+const btn =
+  'flex h-12 items-center justify-center gap-2 rounded-control border border-dashed border-fg-subtle/40 text-sm font-semibold text-fg-muted transition-colors hover:border-accent hover:text-fg'
 const error = ref<string | null>(null)
 
 async function onPick(e: Event) {
@@ -37,26 +40,37 @@ async function onPick(e: Event) {
 
 <template>
   <div class="flex flex-col gap-1.5">
-    <button
-      type="button"
-      data-test="receipt-scan"
-      class="flex h-12 items-center justify-center gap-2 rounded-control border border-dashed border-fg-subtle/40 text-sm font-semibold text-fg-muted transition-colors hover:border-accent hover:text-fg disabled:opacity-70"
-      :disabled="busy"
-      :aria-busy="busy"
-      @click="input?.click()"
+    <div
+      v-if="busy"
+      class="flex h-12 items-center justify-center gap-2 rounded-control border border-dashed border-fg-subtle/40 text-sm font-semibold text-fg-muted"
+      role="status"
+      aria-live="polite"
     >
-      <LoaderCircle
-        v-if="busy"
-        class="animate-spin"
-        :size="18"
-        :stroke-width="1.75"
-        aria-hidden="true"
-      />
-      <Camera v-else :size="18" :stroke-width="1.75" aria-hidden="true" />
-      {{ busy ? t('transactions.scan.reading') : t('transactions.scan.button') }}
-    </button>
+      <LoaderCircle class="animate-spin" :size="18" :stroke-width="1.75" aria-hidden="true" />
+      {{ t('transactions.scan.reading') }}
+    </div>
+    <div v-else class="grid grid-cols-2 gap-2">
+      <button type="button" data-test="receipt-scan" :class="btn" @click="camera?.click()">
+        <Camera :size="18" :stroke-width="1.75" aria-hidden="true" />
+        {{ t('transactions.scan.camera') }}
+      </button>
+      <button type="button" data-test="receipt-gallery" :class="btn" @click="gallery?.click()">
+        <Images :size="18" :stroke-width="1.75" aria-hidden="true" />
+        {{ t('transactions.scan.gallery') }}
+      </button>
+    </div>
+    <!-- capture opens the camera straight away; without it Android's installed app only offers the gallery -->
     <input
-      ref="input"
+      ref="camera"
+      type="file"
+      accept="image/*"
+      capture="environment"
+      class="hidden"
+      data-test="receipt-camera-file"
+      @change="onPick"
+    />
+    <input
+      ref="gallery"
       type="file"
       accept="image/*"
       class="hidden"

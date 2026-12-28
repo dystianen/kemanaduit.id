@@ -1,7 +1,7 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { computed, toValue, type MaybeRefOrGetter } from 'vue'
 import { api, withQuery } from '@/shared/api/client'
-import type { Tx, TxFilter, TxInput, TxPage, TxPatch } from '@/shared/api/types'
+import type { QuickParse, Tx, TxFilter, TxInput, TxPage, TxPatch } from '@/shared/api/types'
 
 type Gid = MaybeRefOrGetter<number | null | undefined>
 
@@ -77,5 +77,20 @@ export function useRestoreTransaction(gid: Gid) {
     mutationFn: (id: number) =>
       api<Tx>('POST', `/groups/${toValue(gid)}/transactions/${id}/restore`),
     onSuccess: invalidate,
+  })
+}
+
+/** Reads quick-entry text with the bot's parser; saves nothing. */
+export function parseQuick(gid: number, text: string) {
+  return api<QuickParse>('POST', `/groups/${gid}/quick/parse`, { text })
+}
+
+/** "Remember this word" for a category (the bot's learn-keyword answer). */
+export function useAddKeyword(gid: Gid) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ categoryId, keyword }: { categoryId: number; keyword: string }) =>
+      api<void>('POST', `/groups/${toValue(gid)}/categories/${categoryId}/keywords`, { keyword }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['categories', toValue(gid)] }),
   })
 }

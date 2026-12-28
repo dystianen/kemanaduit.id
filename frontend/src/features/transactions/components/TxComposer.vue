@@ -11,6 +11,7 @@ import { useToast } from '@/shared/ui/useToast'
 import { useCreateTransaction, useUpdateTransaction } from '../api'
 import { useTxComposer } from '../composer'
 import { txPatch, type TxFormPayload } from '../patch'
+import QuickEntryModal from './QuickEntryModal.vue'
 import TxFormModal from './TxFormModal.vue'
 
 const session = useSessionStore()
@@ -32,8 +33,8 @@ const error = ref<string | null>(null)
 const submitting = computed(() => create.isPending.value || update.isPending.value)
 
 watch(
-  () => composer.open.value,
-  (open) => {
+  () => [composer.open.value, composer.mode.value] as const,
+  ([open]) => {
     if (open) wanted.value = true
     error.value = null
   },
@@ -81,9 +82,19 @@ const config = useAppConfig()
 </script>
 
 <template>
+  <QuickEntryModal
+    :open="composer.open.value && composer.mode.value === 'quick'"
+    :gid="gid"
+    :categories="categories.data.value ?? []"
+    :wallets="wallets.data.value ?? []"
+    :scan="config.data.value?.receipt_scan === true"
+    @full="composer.openForm"
+    @close="composer.close()"
+  />
   <TxFormModal
-    :open="composer.open.value"
+    :open="composer.open.value && composer.mode.value === 'form'"
     :initial="composer.editing.value ?? undefined"
+    :draft="composer.draft.value"
     :categories="categories.data.value ?? []"
     :wallets="wallets.data.value ?? []"
     :error="error"

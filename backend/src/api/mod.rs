@@ -17,6 +17,7 @@ pub mod imports;
 pub mod me;
 pub mod notifications;
 pub mod progress;
+pub mod quick;
 pub mod receipts;
 pub mod recurring;
 pub mod reports;
@@ -87,6 +88,11 @@ pub fn router(dev_login: bool) -> Router<AppState> {
             "/groups/{gid}/categories/{id}/budget",
             put(categories::set_budget),
         )
+        .route(
+            "/groups/{gid}/categories/{id}/keywords",
+            post(quick::add_keyword),
+        )
+        .route("/groups/{gid}/quick/parse", post(quick::parse))
         .route(
             "/groups/{gid}/transactions",
             get(transactions::list).post(transactions::create),

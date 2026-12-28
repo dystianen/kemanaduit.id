@@ -11,6 +11,7 @@ import ProgressCard from '@/features/progress/components/ProgressCard.vue'
 import BillsCard from '@/features/recurring/components/BillsCard.vue'
 import { useSessionStore } from '@/features/auth/store'
 import TxList from '@/features/transactions/components/TxList.vue'
+import QuickEntryBar from '@/features/transactions/components/QuickEntryBar.vue'
 import { useTxComposer } from '@/features/transactions/composer'
 import { walletIcons, walletKindKey } from '@/features/wallets/kinds'
 import { telegramUrl } from '@/layouts/nav'
@@ -198,6 +199,7 @@ const trendDelta = computed(() => {
               />
             </div>
           </div>
+          <QuickEntryBar />
         </div>
       </GlassCard>
 

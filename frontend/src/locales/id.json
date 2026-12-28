@@ -240,6 +240,24 @@
       "filled": "Terisi dari struk {merchant}. Cek lagi sebelum disimpan.",
       "unreadable": "Total belanja tidak terbaca. Coba foto lebih dekat dan terang.",
       "failed": "Struk gagal dibaca. Coba lagi."
+    },
+    "quick": {
+      "title": "Catat cepat",
+      "placeholder": "Ketik seperti chat, mis. kopi 18rb",
+      "hint": "Pisahkan dengan koma atau baris baru. Tanda + untuk pemasukan. Enter untuk simpan.",
+      "bar": "Ketik transaksi… mis. kopi 18rb",
+      "pickCategory": "Pilih kategori",
+      "remember": "Ingat “{word}” sebagai {category}",
+      "noAmount": "Belum ada nominal. Contoh: kopi 18rb",
+      "skipped": "Dilewati (tanpa nominal): {list}",
+      "today": "Hari ini",
+      "yesterday": "Kemarin",
+      "full": "Isi form lengkap",
+      "saveMany": "Simpan {n}",
+      "savedMany": "{n} transaksi tercatat",
+      "partlySaved": "{done} dari {total} tersimpan. Sisanya gagal: {msg}",
+      "parseFailed": "Gagal membaca teks. Coba lagi.",
+      "needCategory": "Pilih kategori untuk {n} transaksi dulu."
     }
   },
   "wallets": {

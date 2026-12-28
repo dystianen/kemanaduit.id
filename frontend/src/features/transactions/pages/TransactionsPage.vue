@@ -40,6 +40,7 @@ import ExportXlsxModal from '../components/ExportXlsxModal.vue'
 import ImportModal from '../components/ImportModal.vue'
 import TxFilterFields from '../components/TxFilterFields.vue'
 import TxList from '../components/TxList.vue'
+import QuickEntryBar from '../components/QuickEntryBar.vue'
 import { useTxComposer } from '../composer'
 import {
   activeFilterCount,
@@ -257,6 +258,8 @@ const errorMessage = (e: unknown) =>
         </AppButton>
       </div>
     </div>
+
+    <QuickEntryBar />
 
     <GlassCard padding="sm" class="flex flex-col gap-4">
       <!-- Mobile: search gets the full width; filter, import and export sit on their own row. -->

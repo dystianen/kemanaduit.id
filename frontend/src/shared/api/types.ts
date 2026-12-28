@@ -577,3 +577,20 @@ export interface NotificationFeed {
   items: AppNotification[]
   unread: number
 }
+
+/** One transaction read from quick-entry text (`POST /groups/{gid}/quick/parse`). */
+export interface QuickItem {
+  kind: TxKind
+  amount: number
+  note: string
+  category_id: number | null
+  wallet_id: number | null
+  /** Word to remember for the category the user picks (only when none was found). */
+  keyword: string | null
+}
+
+export interface QuickParse {
+  items: QuickItem[]
+  /** Parts without an amount, as typed. */
+  skipped: string[]
+}

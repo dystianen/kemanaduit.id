@@ -240,6 +240,24 @@
       "filled": "Filled from the {merchant} receipt. Check it before saving.",
       "unreadable": "Couldn't read the total. Try a closer, brighter photo.",
       "failed": "Couldn't read the receipt. Please try again."
+    },
+    "quick": {
+      "title": "Quick entry",
+      "placeholder": "Type it like a chat, e.g. coffee 18k",
+      "hint": "Separate with commas or new lines. Use + for income. Press Enter to save.",
+      "bar": "Type a transaction… e.g. coffee 18k",
+      "pickCategory": "Pick a category",
+      "remember": "Remember “{word}” as {category}",
+      "noAmount": "No amount yet. Example: coffee 18k",
+      "skipped": "Skipped (no amount): {list}",
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "full": "Use the full form",
+      "saveMany": "Save {n}",
+      "savedMany": "{n} transactions saved",
+      "partlySaved": "{done} of {total} saved. The rest failed: {msg}",
+      "parseFailed": "Couldn't read the text. Try again.",
+      "needCategory": "Pick a category first ({n} left)."
     }
   },
   "wallets": {

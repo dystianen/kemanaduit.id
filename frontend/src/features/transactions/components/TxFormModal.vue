@@ -25,8 +25,10 @@ const props = withDefaults(
     submitting?: boolean
     /** Offer "Scan a receipt" (server has scanning configured); new entries only. */
     scan?: boolean
+    /** Prefill for a new entry (what quick entry had read). */
+    draft?: Partial<TxFormPayload> | null
   }>(),
-  { initial: undefined, error: null, submitting: false, scan: false },
+  { initial: undefined, error: null, submitting: false, scan: false, draft: null },
 )
 const emit = defineEmits<{ submit: [payload: TxFormPayload]; close: [] }>()
 
@@ -72,12 +74,13 @@ const defaultWallet = () =>
 
 function reset() {
   const tx = props.initial
-  kind.value = tx?.kind ?? 'expense'
-  amount.setValue(tx ? tx.amount : null)
-  categoryId.value = tx?.category?.id ?? null
-  walletId.value = tx?.wallet.id ?? defaultWallet()
-  date.value = tx?.occurred_on ?? today()
-  note.value = tx?.note ?? ''
+  const d = tx ? null : props.draft
+  kind.value = tx?.kind ?? d?.kind ?? 'expense'
+  amount.setValue(tx ? tx.amount : (d?.amount ?? null))
+  categoryId.value = tx?.category?.id ?? d?.category_id ?? null
+  walletId.value = tx?.wallet.id ?? d?.wallet_id ?? defaultWallet()
+  date.value = tx?.occurred_on ?? d?.occurred_on ?? today()
+  note.value = tx?.note ?? d?.note ?? ''
   amountError.value = null
   dateError.value = null
   walletError.value = null

@@ -1,20 +1,16 @@
 <script setup lang="ts">
 import {
-  ArrowLeftRight,
-  Bell,
-  CalendarClock,
-  CalendarDays,
-  Camera,
+  BellRing,
+  ChartPie,
   Check,
+  HandCoins,
+  MessageSquareText,
   Minus,
-  X,
-  Flame,
-  Languages,
-  ReceiptText,
-  ShoppingCart,
-  Smartphone,
-  Trophy,
+  PiggyBank,
+  Repeat,
   Users,
+  Wallet,
+  X,
   type LucideIcon,
 } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
@@ -49,20 +45,96 @@ function pickLanguage(l: Locale) {
 
 const steps = ['login', 'chat', 'see'] as const
 const examples = ['single', 'many', 'wallet', 'income', 'receipt', 'summary'] as const
-/** Everything else, in a compact list. */
-const features: { key: string; icon: LucideIcon }[] = [
-  { key: 'budget', icon: ReceiptText },
-  { key: 'bills', icon: CalendarClock },
-  { key: 'groups', icon: Users },
-  { key: 'afford', icon: ShoppingCart },
-  { key: 'challenges', icon: Trophy },
-  { key: 'streak', icon: Flame },
-  { key: 'transfer', icon: ArrowLeftRight },
-  { key: 'receipt', icon: Camera },
-  { key: 'reminders', icon: Bell },
-  { key: 'payday', icon: CalendarDays },
-  { key: 'install', icon: Smartphone },
-  { key: 'language', icon: Languages },
+/**
+ * Every feature, grouped as in the app. `cmd` is the matching bot command, shown as a chip.
+ * Copy lives in landing.catalog.groups.<group>.items.<key>.
+ */
+const catalog: { key: string; icon: LucideIcon; items: { key: string; cmd?: string }[] }[] = [
+  {
+    key: 'record',
+    icon: MessageSquareText,
+    items: [
+      { key: 'chat' },
+      { key: 'quick' },
+      { key: 'receipt' },
+      { key: 'import' },
+      { key: 'keywords' },
+      { key: 'fix', cmd: '/undo' },
+    ],
+  },
+  {
+    key: 'wallets',
+    icon: Wallet,
+    items: [
+      { key: 'wallets', cmd: '/saldo' },
+      { key: 'alias' },
+      { key: 'transfer', cmd: '/transfer' },
+      { key: 'worth' },
+    ],
+  },
+  {
+    key: 'recurring',
+    icon: Repeat,
+    items: [
+      { key: 'recurring', cmd: '/rutin' },
+      { key: 'auto' },
+      { key: 'plans' },
+      { key: 'commit' },
+    ],
+  },
+  {
+    key: 'plan',
+    icon: PiggyBank,
+    items: [
+      { key: 'budget', cmd: '/budget' },
+      { key: 'goals', cmd: '/nabung' },
+      { key: 'goalWallet', cmd: '/ambil' },
+      { key: 'afford', cmd: '/bolehbeli' },
+      { key: 'cycle', cmd: '/gajian' },
+    ],
+  },
+  {
+    key: 'debts',
+    icon: HandCoins,
+    items: [
+      { key: 'debts', cmd: '/piutang' },
+      { key: 'payments', cmd: '/bayar' },
+      { key: 'split', cmd: '/patungan' },
+    ],
+  },
+  {
+    key: 'reports',
+    icon: ChartPie,
+    items: [
+      { key: 'overview' },
+      { key: 'summary', cmd: '/bulan' },
+      { key: 'insights', cmd: '/insight' },
+      { key: 'weekly' },
+      { key: 'search' },
+      { key: 'export' },
+    ],
+  },
+  {
+    key: 'together',
+    icon: Users,
+    items: [
+      { key: 'groups', cmd: '/grup' },
+      { key: 'xp', cmd: '/xp' },
+      { key: 'challenges', cmd: '/tantangan' },
+    ],
+  },
+  {
+    key: 'app',
+    icon: BellRing,
+    items: [
+      { key: 'bell' },
+      { key: 'push', cmd: '/pengingat' },
+      { key: 'hide' },
+      { key: 'install' },
+      { key: 'login' },
+      { key: 'language', cmd: '/bahasa' },
+    ],
+  },
 ]
 const compareRows = ['how', 'category', 'install', 'together', 'insight', 'import'] as const
 const compareCols = ['apps', 'sheet'] as const
@@ -250,35 +322,44 @@ onBeforeUnmount(() => {
         <StackTour />
       </section>
 
-      <section class="wrap section" aria-labelledby="features-title">
+      <section id="fitur" class="wrap section" aria-labelledby="catalog-title">
         <div class="max-w-2xl">
-          <h2 id="features-title" class="section-title font-display">
-            {{ t('landing.features.title') }}
+          <h2 id="catalog-title" class="section-title font-display">
+            {{ t('landing.catalog.title') }}
           </h2>
-          <p class="mt-4 text-lg leading-relaxed text-fg-muted">{{ t('landing.features.body') }}</p>
+          <p class="mt-4 text-lg leading-relaxed text-fg-muted">{{ t('landing.catalog.body') }}</p>
         </div>
-        <ul class="mt-10 grid gap-x-10 gap-y-9 sm:grid-cols-2 lg:grid-cols-3">
-          <li
-            v-for="(f, i) in features"
-            :key="f.key"
+        <div class="catalog mt-10">
+          <section
+            v-for="(g, gi) in catalog"
+            :key="g.key"
             v-reveal
-            :style="{ '--d': `${(i % 3) * 90}ms` }"
-            class="flex gap-4"
+            :style="{ '--d': `${(gi % 2) * 90}ms` }"
+            :aria-labelledby="`catalog-${g.key}`"
+            class="catalog-group glass rounded-card p-6 sm:p-7"
           >
-            <component
-              :is="f.icon"
-              :size="24"
-              class="mt-0.5 shrink-0 text-accent-2"
-              aria-hidden="true"
-            />
-            <div>
-              <h3 class="font-display text-lg">{{ t(`landing.features.${f.key}.title`) }}</h3>
-              <p class="mt-1.5 leading-relaxed text-fg-muted">
-                {{ t(`landing.features.${f.key}.body`) }}
-              </p>
-            </div>
-          </li>
-        </ul>
+            <h3 :id="`catalog-${g.key}`" class="flex items-center gap-3 font-display text-xl">
+              <component :is="g.icon" :size="22" class="shrink-0 text-accent" aria-hidden="true" />
+              {{ t(`landing.catalog.groups.${g.key}.title`) }}
+            </h3>
+            <ul class="mt-5 grid gap-5">
+              <li v-for="it in g.items" :key="it.key">
+                <h4 class="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold text-fg">
+                  {{ t(`landing.catalog.groups.${g.key}.items.${it.key}.title`) }}
+                  <code
+                    v-if="it.cmd"
+                    class="rounded-md bg-glass-strong px-1.5 py-0.5 text-xs font-medium text-accent-2"
+                    :title="t('landing.catalog.command')"
+                    >{{ it.cmd }}</code
+                  >
+                </h4>
+                <p class="mt-1 text-[15px] leading-relaxed text-fg-muted">
+                  {{ t(`landing.catalog.groups.${g.key}.items.${it.key}.body`) }}
+                </p>
+              </li>
+            </ul>
+          </section>
+        </div>
       </section>
 
       <section class="wrap section" aria-labelledby="compare-title">
@@ -635,6 +716,26 @@ onBeforeUnmount(() => {
     transition: none !important;
     animation: none !important;
   }
+}
+
+/* Feature catalogue: cards of different lengths packed into columns. */
+.catalog {
+  columns: 1;
+  column-gap: 1.5rem;
+}
+@media (min-width: 768px) {
+  .catalog {
+    columns: 2;
+  }
+}
+@media (min-width: 1200px) {
+  .catalog {
+    columns: 3;
+  }
+}
+.catalog-group {
+  break-inside: avoid;
+  margin-bottom: 1.5rem;
 }
 
 /* The lime Kemanaduit column of the comparison table. */

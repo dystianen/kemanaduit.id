@@ -1283,56 +1283,199 @@
         "result": "This month's summary: income, spending and the biggest categories."
       }
     },
-    "features": {
-      "title": "And plenty more",
-      "body": "Small things that keep the habit going.",
-      "budget": {
-        "title": "Budgets per category",
-        "body": "The bot tells you when a budget is nearly used up and when it's gone over."
-      },
-      "bills": {
-        "title": "Recurring bills",
-        "body": "Electricity, internet, subscriptions, salary: recorded for you or announced when due."
-      },
+    "catalog": {
+      "title": "Everything in Kemanaduit",
+      "body": "From logging a single coffee to running the family budget. All from chat, all laid out in the dashboard.",
+      "command": "Bot command",
       "groups": {
-        "title": "Shared groups",
-        "body": "Track family or business money together, apart from your personal records."
-      },
-      "afford": {
-        "title": "Can I buy it?",
-        "body": "Type /canibuy shoes 800k and the bot checks whether it's safe until your next payday."
-      },
-      "challenges": {
-        "title": "Weekly saving challenges",
-        "body": "Pick one challenge a week, built from your own habits. Win it, earn XP."
-      },
-      "streak": {
-        "title": "Levels and streaks",
-        "body": "Earn XP every time you record and keep your daily streak alive."
-      },
-      "transfer": {
-        "title": "Transfers between wallets",
-        "body": "Move money from BCA to GoPay without it counting as spending, admin fee included."
-      },
-      "receipt": {
-        "title": "Receipt scanning",
-        "body": "Send a photo of a receipt to the bot and the total is read for you."
-      },
-      "reminders": {
-        "title": "Reminders and notifications",
-        "body": "A daily nudge if you haven't recorded yet and a weekly summary every Monday, on Telegram or as phone notifications."
-      },
-      "payday": {
-        "title": "Periods that follow payday",
-        "body": "Start your monthly period on payday instead of always on the 1st."
-      },
-      "install": {
-        "title": "Install on your phone",
-        "body": "Add the dashboard to your home screen and open it like an app."
-      },
-      "language": {
-        "title": "Indonesian and English",
-        "body": "The bot and the dashboard speak both."
+        "record": {
+          "title": "Recording",
+          "items": {
+            "chat": {
+              "title": "Record by Telegram chat",
+              "body": "Send “coffee 18k”, or several at once: “lunch 25k, parking 2k”. Amount, category and wallet are worked out for you."
+            },
+            "quick": {
+              "title": "Quick entry in the app",
+              "body": "Type the same sentences in the web app, no form needed. The full form is still there when you want it."
+            },
+            "receipt": {
+              "title": "Receipt scan",
+              "body": "Send or snap a photo of a receipt; the total and store name are read for you."
+            },
+            "import": {
+              "title": "Bank statement import",
+              "body": "Bring in history from internet banking or e-wallets as CSV, PDF or screenshots. Likely duplicates are flagged."
+            },
+            "keywords": {
+              "title": "Categories that learn",
+              "body": "Set up your own categories and icons. Teach a new word once and it lands in the right category from then on."
+            },
+            "fix": {
+              "title": "Edit and undo",
+              "body": "Change the category or wallet with one tap, fix the amount, or undo the last entry."
+            }
+          }
+        },
+        "wallets": {
+          "title": "Wallets & balances",
+          "items": {
+            "wallets": {
+              "title": "Wallets",
+              "body": "Cash, bank accounts, e-wallets and more, each with its own balance."
+            },
+            "alias": {
+              "title": "Wallet aliases",
+              "body": "Write “with bca” or “gopay” in a message and the entry comes out of that wallet. Your main wallet is used otherwise."
+            },
+            "transfer": {
+              "title": "Transfers between wallets",
+              "body": "Move money, say top up GoPay from your bank or withdraw cash, without it counting as spending. Admin fees are recorded too."
+            },
+            "worth": {
+              "title": "Net worth",
+              "body": "All wallets plus money owed to you and goal savings, minus debts, in one number."
+            }
+          }
+        },
+        "recurring": {
+          "title": "Recurring & bills",
+          "items": {
+            "recurring": {
+              "title": "Recurring entries",
+              "body": "Bills, subscriptions, rent or salary that repeat weekly, monthly or yearly."
+            },
+            "auto": {
+              "title": "Record automatically or remind",
+              "body": "Per bill, choose: recorded on its date, or a reminder a few days before."
+            },
+            "plans": {
+              "title": "Instalments",
+              "body": "Instalment plans show how many payments are done and what is left in total."
+            },
+            "commit": {
+              "title": "Monthly commitments",
+              "body": "Your monthly total of bills, subscriptions and instalments, and its share of your average income."
+            }
+          }
+        },
+        "plan": {
+          "title": "Budgets & savings",
+          "items": {
+            "budget": {
+              "title": "Category budgets",
+              "body": "Set a monthly limit. You are told at 80% and when it is passed."
+            },
+            "goals": {
+              "title": "Savings goals",
+              "body": "A holiday, an emergency fund or a new gadget. Kemanaduit works out how much to set aside each month."
+            },
+            "goalWallet": {
+              "title": "Save in any wallet",
+              "body": "Set money aside in a regular wallet, use a dedicated savings wallet, or track it separately. Withdraw whenever you need."
+            },
+            "afford": {
+              "title": "Can I afford it?",
+              "body": "Check before you buy: based on balances, usual spending, bills and debts until your next payday."
+            },
+            "cycle": {
+              "title": "Payday periods",
+              "body": "Months start on your payday instead of the 1st, across the dashboard, bot and exports."
+            }
+          }
+        },
+        "debts": {
+          "title": "Debts & splits",
+          "items": {
+            "debts": {
+              "title": "Debts and loans",
+              "body": "Track who owes whom, with due dates."
+            },
+            "payments": {
+              "title": "Debt payments",
+              "body": "Each payment moves money in the wallet you used, and what is left is worked out for you."
+            },
+            "split": {
+              "title": "Split bills",
+              "body": "After a shared meal, split the bill: your share is spending, your friends' shares become money owed to you."
+            }
+          }
+        },
+        "reports": {
+          "title": "Reports & insights",
+          "items": {
+            "overview": {
+              "title": "Overview",
+              "body": "This month's balance, every wallet, a 30-day trend, budgets and upcoming bills on one screen."
+            },
+            "summary": {
+              "title": "Daily to yearly summaries",
+              "body": "Spending by category, income sources and six months of cash flow. Tap a category to see its transactions."
+            },
+            "insights": {
+              "title": "Automatic insights",
+              "body": "Categories on the rise, repeating habits, weekend spending and your biggest purchases."
+            },
+            "weekly": {
+              "title": "Weekly recap",
+              "body": "Every Monday morning: last week's total, top category and how it compares."
+            },
+            "search": {
+              "title": "Search and filter",
+              "body": "Search transactions and filter by category, wallet, type or date."
+            },
+            "export": {
+              "title": "Excel export",
+              "body": "Download transactions with a summary as an .xlsx file for any period."
+            }
+          }
+        },
+        "together": {
+          "title": "Together & habits",
+          "items": {
+            "groups": {
+              "title": "Shared groups",
+              "body": "Track family, couple or business money together via an invite link, apart from your personal records. Tag #group in a message."
+            },
+            "xp": {
+              "title": "Levels and streaks",
+              "body": "Earn XP for recording, saving and paying bills on time. One missed day a week is forgiven."
+            },
+            "challenges": {
+              "title": "Weekly saving challenges",
+              "body": "Pick one challenge a week, built from your own habits, with a group leaderboard."
+            }
+          }
+        },
+        "app": {
+          "title": "Notifications, privacy & access",
+          "items": {
+            "bell": {
+              "title": "Notification centre",
+              "body": "The in-app bell collects budget alerts, due bills, debts and reached goals."
+            },
+            "push": {
+              "title": "Phone notifications and daily reminders",
+              "body": "A nudge on days you have not recorded yet, on Telegram or as a phone notification, no Telegram needed. You choose the channel."
+            },
+            "hide": {
+              "title": "Hide amounts",
+              "body": "Blur every number with one tap, or have the app always open hidden."
+            },
+            "install": {
+              "title": "Install on your phone",
+              "body": "No app store needed: add the dashboard to your home screen and open it like any app."
+            },
+            "login": {
+              "title": "Sign in with Telegram or Google",
+              "body": "One account for both. A setup guide helps you add wallets, budgets and bills at the start."
+            },
+            "language": {
+              "title": "Indonesian and English",
+              "body": "The bot and dashboard speak both languages."
+            }
+          }
+        }
       }
     },
     "privacy": {

@@ -1284,36 +1284,29 @@
       }
     },
     "catalog": {
-      "title": "Semua fitur Kemanaduit",
-      "body": "Dari mencatat satu kopi sampai mengatur keuangan keluarga. Semua bisa dari chat, semua tersusun di dashboard.",
+      "title": "Daftar lengkap fitur",
       "command": "Perintah bot",
       "groups": {
         "record": {
           "title": "Mencatat",
           "items": {
             "chat": {
-              "title": "Catat lewat chat Telegram",
-              "body": "Tulis “kopi 18rb” atau beberapa sekaligus: “makan 25rb, parkir 2k”. Nominal, kategori, dan kantong ditebak sendiri."
+              "title": "Catat lewat chat Telegram"
             },
             "quick": {
-              "title": "Ketik cepat di aplikasi",
-              "body": "Kalimat yang sama bisa diketik di aplikasi web, tanpa formulir. Tetap ada formulir lengkap kalau perlu."
+              "title": "Ketik cepat di aplikasi"
             },
             "receipt": {
-              "title": "Scan struk",
-              "body": "Kirim atau ambil foto struk, total dan nama tokonya dibaca otomatis."
+              "title": "Scan struk"
             },
             "import": {
-              "title": "Impor mutasi bank",
-              "body": "Masukkan riwayat dari internet banking atau e-wallet lewat CSV, PDF, atau screenshot. Transaksi ganda ditandai."
+              "title": "Impor mutasi bank"
             },
             "keywords": {
-              "title": "Kategori yang belajar",
-              "body": "Atur kategori dan ikonnya sendiri. Kata baru cukup diajarkan sekali, berikutnya langsung masuk kategori yang benar."
+              "title": "Kategori yang belajar"
             },
             "fix": {
-              "title": "Ubah dan batalkan",
-              "body": "Ganti kategori atau kantong dengan satu ketukan, ubah nominal, atau batalkan catatan terakhir."
+              "title": "Ubah dan batalkan"
             }
           }
         },
@@ -1321,20 +1314,16 @@
           "title": "Kantong & saldo",
           "items": {
             "wallets": {
-              "title": "Kantong uang",
-              "body": "Tunai, rekening bank, e-wallet, atau lainnya, masing-masing dengan saldonya sendiri."
+              "title": "Kantong uang"
             },
             "alias": {
-              "title": "Alias kantong",
-              "body": "Tulis “pake bca” atau “gopay” di pesan, dan transaksi diambil dari kantong itu. Kantong utama dipakai kalau tidak disebut."
+              "title": "Alias kantong"
             },
             "transfer": {
-              "title": "Transfer antar kantong",
-              "body": "Pindah saldo, misalnya isi GoPay dari BCA atau tarik tunai, tanpa tercatat sebagai pengeluaran. Biaya admin ikut dicatat."
+              "title": "Transfer antar kantong"
             },
             "worth": {
-              "title": "Kekayaan bersih",
-              "body": "Semua kantong ditambah piutang dan tabungan target, dikurangi hutang, dalam satu angka."
+              "title": "Kekayaan bersih"
             }
           }
         },
@@ -1342,20 +1331,16 @@
           "title": "Rutin & tagihan",
           "items": {
             "recurring": {
-              "title": "Transaksi rutin",
-              "body": "Tagihan, langganan, kos, atau gaji yang berulang mingguan, bulanan, atau tahunan."
+              "title": "Transaksi rutin"
             },
             "auto": {
-              "title": "Catat otomatis atau ingatkan",
-              "body": "Pilih per tagihan: langsung dicatat di tanggalnya, atau diingatkan dulu beberapa hari sebelumnya."
+              "title": "Catat otomatis atau ingatkan"
             },
             "plans": {
-              "title": "Cicilan",
-              "body": "Cicilan dengan jumlah bulan tertentu menunjukkan sudah bayar ke berapa dan sisa totalnya."
+              "title": "Cicilan"
             },
             "commit": {
-              "title": "Komitmen bulanan",
-              "body": "Total tagihan, langganan, dan cicilan per bulan, serta porsinya dari rata-rata pemasukan."
+              "title": "Komitmen bulanan"
             }
           }
         },
@@ -1363,24 +1348,19 @@
           "title": "Anggaran & tabungan",
           "items": {
             "budget": {
-              "title": "Budget per kategori",
-              "body": "Tentukan batas bulanan. Kamu diberi tahu saat terpakai 80% dan saat sudah lewat."
+              "title": "Budget per kategori"
             },
             "goals": {
-              "title": "Target tabungan",
-              "body": "Liburan, dana darurat, atau gadget baru. Kemanaduit menghitung berapa yang perlu disisihkan tiap bulan."
+              "title": "Target tabungan"
             },
             "goalWallet": {
-              "title": "Tabungan di kantong mana saja",
-              "body": "Sisihkan di kantong biasa, pakai kantong tabungan khusus, atau catat terpisah. Bisa diambil lagi kapan saja."
+              "title": "Tabungan di kantong mana saja"
             },
             "afford": {
-              "title": "Boleh beli nggak?",
-              "body": "Cek sebelum checkout: dihitung dari saldo, pengeluaran biasa, tagihan, dan hutang sampai gajian berikutnya."
+              "title": "Boleh beli nggak?"
             },
             "cycle": {
-              "title": "Periode ikut gajian",
-              "body": "Bulan dihitung mulai tanggal gajianmu, bukan selalu tanggal 1, di dashboard, bot, dan ekspor."
+              "title": "Periode ikut gajian"
             }
           }
         },
@@ -1388,16 +1368,13 @@
           "title": "Hutang & patungan",
           "items": {
             "debts": {
-              "title": "Hutang dan piutang",
-              "body": "Catat siapa pinjam ke siapa, lengkap dengan jatuh tempo."
+              "title": "Hutang dan piutang"
             },
             "payments": {
-              "title": "Cicilan hutang",
-              "body": "Setiap pembayaran tercatat di kantong yang dipakai, dan sisanya dihitung otomatis."
+              "title": "Cicilan hutang"
             },
             "split": {
-              "title": "Patungan",
-              "body": "Habis makan bareng, bagi tagihannya: bagianmu jadi pengeluaran, bagian teman jadi piutang."
+              "title": "Patungan"
             }
           }
         },
@@ -1405,28 +1382,22 @@
           "title": "Laporan & insight",
           "items": {
             "overview": {
-              "title": "Overview",
-              "body": "Selisih bulan ini, saldo tiap kantong, tren 30 hari, budget, dan tagihan terdekat di satu layar."
+              "title": "Overview"
             },
             "summary": {
-              "title": "Summary harian sampai tahunan",
-              "body": "Pengeluaran per kategori, sumber pemasukan, dan arus kas 6 bulan. Ketuk kategori untuk melihat transaksinya."
+              "title": "Summary harian sampai tahunan"
             },
             "insights": {
-              "title": "Insight otomatis",
-              "body": "Kategori yang naik, kebiasaan yang berulang, pengeluaran akhir pekan, sampai transaksi terbesar."
+              "title": "Insight otomatis"
             },
             "weekly": {
-              "title": "Ringkasan mingguan",
-              "body": "Tiap Senin pagi: total minggu lalu, kategori terbesar, dan perbandingannya."
+              "title": "Ringkasan mingguan"
             },
             "search": {
-              "title": "Cari dan saring",
-              "body": "Cari transaksi, saring per kategori, kantong, jenis, atau tanggal."
+              "title": "Cari dan saring"
             },
             "export": {
-              "title": "Ekspor ke Excel",
-              "body": "Unduh transaksi beserta ringkasannya sebagai file .xlsx untuk periode apa pun."
+              "title": "Ekspor ke Excel"
             }
           }
         },
@@ -1434,16 +1405,13 @@
           "title": "Bareng & kebiasaan",
           "items": {
             "groups": {
-              "title": "Grup bersama",
-              "body": "Catat keuangan keluarga, pasangan, atau usaha bareng lewat tautan undangan, terpisah dari catatan pribadi. Pakai tag #grup di pesan."
+              "title": "Grup bersama"
             },
             "xp": {
-              "title": "Level dan runtutan",
-              "body": "Dapat XP tiap mencatat, setor tabungan, atau bayar tagihan tepat waktu. Bolos satu hari per minggu dimaafkan."
+              "title": "Level dan runtutan"
             },
             "challenges": {
-              "title": "Tantangan hemat mingguan",
-              "body": "Pilih satu tantangan tiap minggu, dibuat dari kebiasaanmu sendiri, lengkap dengan papan skor grup."
+              "title": "Tantangan hemat mingguan"
             }
           }
         },
@@ -1451,28 +1419,22 @@
           "title": "Notifikasi, privasi & akses",
           "items": {
             "bell": {
-              "title": "Pusat notifikasi",
-              "body": "Lonceng di aplikasi mengumpulkan peringatan budget, tagihan jatuh tempo, hutang, dan target tercapai."
+              "title": "Pusat notifikasi"
             },
             "push": {
-              "title": "Notifikasi HP dan pengingat harian",
-              "body": "Pengingat kalau hari itu belum mencatat, lewat Telegram atau notifikasi HP tanpa Telegram. Pilih salurannya sendiri."
+              "title": "Notifikasi HP dan pengingat harian"
             },
             "hide": {
-              "title": "Sembunyikan nominal",
-              "body": "Samarkan semua angka dengan satu ketukan, atau atur supaya aplikasi selalu terbuka dalam keadaan tersembunyi."
+              "title": "Sembunyikan nominal"
             },
             "install": {
-              "title": "Pasang di HP",
-              "body": "Tanpa toko aplikasi: pasang dashboard di layar utama dan buka seperti aplikasi biasa."
+              "title": "Pasang di HP"
             },
             "login": {
-              "title": "Masuk dengan Telegram atau Google",
-              "body": "Satu akun untuk keduanya. Panduan setup membantu mengatur kantong, budget, dan tagihan di awal."
+              "title": "Masuk dengan Telegram atau Google"
             },
             "language": {
-              "title": "Indonesia dan Inggris",
-              "body": "Bot dan dashboard tersedia dalam dua bahasa."
+              "title": "Indonesia dan Inggris"
             }
           }
         }
@@ -1507,31 +1469,59 @@
       "altDesktop": "Halaman Overview Kemanaduit di laptop: selisih bulan ini, pemasukan, pengeluaran, total saldo, level XP, tantangan minggu ini, dan budget per kategori",
       "altMobile": "Halaman Overview Kemanaduit di HP"
     },
-    "tour": {
-      "title": "Fitur utama",
-      "summary": {
-        "title": "Tahu ke mana duitmu pergi",
-        "body": "Summary harian sampai tahunan, arus kas 6 bulan, dan insight otomatis: kategori yang naik, kebiasaan yang berulang, sampai hari paling boros.",
-        "bot": "/insight",
-        "alt": "Halaman Summary dengan insight pengeluaran dan grafik arus kas 6 bulan"
-      },
-      "goals": {
-        "title": "Nabung dengan target yang jelas",
-        "body": "Buat target seperti liburan atau dana darurat. Kemanaduit menghitung berapa yang perlu disisihkan tiap bulan supaya tepat waktu.",
-        "bot": "/nabung liburan 200rb",
-        "alt": "Halaman Target Tabungan dengan progres tiga target"
-      },
-      "transactions": {
-        "title": "Riwayat lengkap, gampang dicari",
-        "body": "Cari dan saring per kategori, kantong, atau tanggal. Impor mutasi bank dari CSV, PDF, atau screenshot, dan ekspor ke Excel kapan saja.",
-        "bot": "/edit KYS03 30rb",
-        "alt": "Halaman Transaksi dengan filter, impor mutasi, dan ekspor Excel"
-      },
-      "debts": {
-        "title": "Utang, piutang, dan patungan",
-        "body": "Catat siapa pinjam ke siapa dan cicilannya. Habis makan bareng, bagi tagihannya: bagianmu jadi pengeluaran, bagian teman jadi piutang.",
-        "bot": "/patungan makan 300rb andi budi",
-        "alt": "Halaman Hutang-Piutang dengan daftar piutang dan hutang"
+    "flow": {
+      "title": "Satu aplikasi untuk semua alur uangmu",
+      "steps": {
+        "quick": {
+          "short": "Catat",
+          "title": "Ketik seperti chat",
+          "body": "“kopi 18rb, parkir 2k” langsung jadi catatan, lengkap dengan kategori dan kantongnya. Lewat Telegram atau di aplikasi."
+        },
+        "wallets": {
+          "short": "Kantong",
+          "title": "Semua kantong, satu layar",
+          "body": "Tunai, BCA, GoPay: saldo tiap kantong terhitung sendiri."
+        },
+        "transfer": {
+          "short": "Transfer",
+          "title": "Pindah saldo tanpa ribet",
+          "body": "Isi GoPay dari BCA atau tarik tunai. Tidak dihitung sebagai pengeluaran, biaya admin ikut tercatat."
+        },
+        "recurring": {
+          "short": "Rutin",
+          "title": "Tagihan rutin dan cicilan",
+          "body": "Kos, Netflix, gaji, cicilan HP: dicatat otomatis atau diingatkan sebelum jatuh tempo."
+        },
+        "budget": {
+          "short": "Budget",
+          "title": "Budget yang mengingatkan",
+          "body": "Lihat sisa jatah tiap kategori, lalu cek “boleh beli nggak?” sebelum checkout."
+        },
+        "goals": {
+          "short": "Tabungan",
+          "title": "Nabung punya target",
+          "body": "Liburan, dana darurat, laptop baru, lengkap dengan berapa yang perlu disisihkan tiap bulan."
+        },
+        "debts": {
+          "short": "Hutang",
+          "title": "Hutang, piutang, patungan",
+          "body": "Siapa pinjam ke siapa dan sisanya berapa. Bagi tagihan makan bareng dalam sekali catat."
+        },
+        "summary": {
+          "short": "Laporan",
+          "title": "Tahu ke mana duitmu pergi",
+          "body": "Summary harian sampai tahunan, plus insight otomatis: apa yang naik, apa yang lebih hemat."
+        },
+        "family": {
+          "short": "Keluarga",
+          "title": "Catat bareng keluarga",
+          "body": "Satu grup untuk rumah tangga. Setiap catatan menyimpan siapa yang bayar."
+        },
+        "privacy": {
+          "short": "Privasi",
+          "title": "Aman dibuka di mana saja",
+          "body": "Satu ketukan di ikon mata menyamarkan semua nominal."
+        }
       }
     },
     "compare": {

@@ -1284,36 +1284,29 @@
       }
     },
     "catalog": {
-      "title": "Everything in Kemanaduit",
-      "body": "From logging a single coffee to running the family budget. All from chat, all laid out in the dashboard.",
+      "title": "The full feature list",
       "command": "Bot command",
       "groups": {
         "record": {
           "title": "Recording",
           "items": {
             "chat": {
-              "title": "Record by Telegram chat",
-              "body": "Send “coffee 18k”, or several at once: “lunch 25k, parking 2k”. Amount, category and wallet are worked out for you."
+              "title": "Record by Telegram chat"
             },
             "quick": {
-              "title": "Quick entry in the app",
-              "body": "Type the same sentences in the web app, no form needed. The full form is still there when you want it."
+              "title": "Quick entry in the app"
             },
             "receipt": {
-              "title": "Receipt scan",
-              "body": "Send or snap a photo of a receipt; the total and store name are read for you."
+              "title": "Receipt scan"
             },
             "import": {
-              "title": "Bank statement import",
-              "body": "Bring in history from internet banking or e-wallets as CSV, PDF or screenshots. Likely duplicates are flagged."
+              "title": "Bank statement import"
             },
             "keywords": {
-              "title": "Categories that learn",
-              "body": "Set up your own categories and icons. Teach a new word once and it lands in the right category from then on."
+              "title": "Categories that learn"
             },
             "fix": {
-              "title": "Edit and undo",
-              "body": "Change the category or wallet with one tap, fix the amount, or undo the last entry."
+              "title": "Edit and undo"
             }
           }
         },
@@ -1321,20 +1314,16 @@
           "title": "Wallets & balances",
           "items": {
             "wallets": {
-              "title": "Wallets",
-              "body": "Cash, bank accounts, e-wallets and more, each with its own balance."
+              "title": "Wallets"
             },
             "alias": {
-              "title": "Wallet aliases",
-              "body": "Write “with bca” or “gopay” in a message and the entry comes out of that wallet. Your main wallet is used otherwise."
+              "title": "Wallet aliases"
             },
             "transfer": {
-              "title": "Transfers between wallets",
-              "body": "Move money, say top up GoPay from your bank or withdraw cash, without it counting as spending. Admin fees are recorded too."
+              "title": "Transfers between wallets"
             },
             "worth": {
-              "title": "Net worth",
-              "body": "All wallets plus money owed to you and goal savings, minus debts, in one number."
+              "title": "Net worth"
             }
           }
         },
@@ -1342,20 +1331,16 @@
           "title": "Recurring & bills",
           "items": {
             "recurring": {
-              "title": "Recurring entries",
-              "body": "Bills, subscriptions, rent or salary that repeat weekly, monthly or yearly."
+              "title": "Recurring entries"
             },
             "auto": {
-              "title": "Record automatically or remind",
-              "body": "Per bill, choose: recorded on its date, or a reminder a few days before."
+              "title": "Record automatically or remind"
             },
             "plans": {
-              "title": "Instalments",
-              "body": "Instalment plans show how many payments are done and what is left in total."
+              "title": "Instalments"
             },
             "commit": {
-              "title": "Monthly commitments",
-              "body": "Your monthly total of bills, subscriptions and instalments, and its share of your average income."
+              "title": "Monthly commitments"
             }
           }
         },
@@ -1363,24 +1348,19 @@
           "title": "Budgets & savings",
           "items": {
             "budget": {
-              "title": "Category budgets",
-              "body": "Set a monthly limit. You are told at 80% and when it is passed."
+              "title": "Category budgets"
             },
             "goals": {
-              "title": "Savings goals",
-              "body": "A holiday, an emergency fund or a new gadget. Kemanaduit works out how much to set aside each month."
+              "title": "Savings goals"
             },
             "goalWallet": {
-              "title": "Save in any wallet",
-              "body": "Set money aside in a regular wallet, use a dedicated savings wallet, or track it separately. Withdraw whenever you need."
+              "title": "Save in any wallet"
             },
             "afford": {
-              "title": "Can I afford it?",
-              "body": "Check before you buy: based on balances, usual spending, bills and debts until your next payday."
+              "title": "Can I afford it?"
             },
             "cycle": {
-              "title": "Payday periods",
-              "body": "Months start on your payday instead of the 1st, across the dashboard, bot and exports."
+              "title": "Payday periods"
             }
           }
         },
@@ -1388,16 +1368,13 @@
           "title": "Debts & splits",
           "items": {
             "debts": {
-              "title": "Debts and loans",
-              "body": "Track who owes whom, with due dates."
+              "title": "Debts and loans"
             },
             "payments": {
-              "title": "Debt payments",
-              "body": "Each payment moves money in the wallet you used, and what is left is worked out for you."
+              "title": "Debt payments"
             },
             "split": {
-              "title": "Split bills",
-              "body": "After a shared meal, split the bill: your share is spending, your friends' shares become money owed to you."
+              "title": "Split bills"
             }
           }
         },
@@ -1405,28 +1382,22 @@
           "title": "Reports & insights",
           "items": {
             "overview": {
-              "title": "Overview",
-              "body": "This month's balance, every wallet, a 30-day trend, budgets and upcoming bills on one screen."
+              "title": "Overview"
             },
             "summary": {
-              "title": "Daily to yearly summaries",
-              "body": "Spending by category, income sources and six months of cash flow. Tap a category to see its transactions."
+              "title": "Daily to yearly summaries"
             },
             "insights": {
-              "title": "Automatic insights",
-              "body": "Categories on the rise, repeating habits, weekend spending and your biggest purchases."
+              "title": "Automatic insights"
             },
             "weekly": {
-              "title": "Weekly recap",
-              "body": "Every Monday morning: last week's total, top category and how it compares."
+              "title": "Weekly recap"
             },
             "search": {
-              "title": "Search and filter",
-              "body": "Search transactions and filter by category, wallet, type or date."
+              "title": "Search and filter"
             },
             "export": {
-              "title": "Excel export",
-              "body": "Download transactions with a summary as an .xlsx file for any period."
+              "title": "Excel export"
             }
           }
         },
@@ -1434,16 +1405,13 @@
           "title": "Together & habits",
           "items": {
             "groups": {
-              "title": "Shared groups",
-              "body": "Track family, couple or business money together via an invite link, apart from your personal records. Tag #group in a message."
+              "title": "Shared groups"
             },
             "xp": {
-              "title": "Levels and streaks",
-              "body": "Earn XP for recording, saving and paying bills on time. One missed day a week is forgiven."
+              "title": "Levels and streaks"
             },
             "challenges": {
-              "title": "Weekly saving challenges",
-              "body": "Pick one challenge a week, built from your own habits, with a group leaderboard."
+              "title": "Weekly saving challenges"
             }
           }
         },
@@ -1451,28 +1419,22 @@
           "title": "Notifications, privacy & access",
           "items": {
             "bell": {
-              "title": "Notification centre",
-              "body": "The in-app bell collects budget alerts, due bills, debts and reached goals."
+              "title": "Notification centre"
             },
             "push": {
-              "title": "Phone notifications and daily reminders",
-              "body": "A nudge on days you have not recorded yet, on Telegram or as a phone notification, no Telegram needed. You choose the channel."
+              "title": "Phone notifications and daily reminders"
             },
             "hide": {
-              "title": "Hide amounts",
-              "body": "Blur every number with one tap, or have the app always open hidden."
+              "title": "Hide amounts"
             },
             "install": {
-              "title": "Install on your phone",
-              "body": "No app store needed: add the dashboard to your home screen and open it like any app."
+              "title": "Install on your phone"
             },
             "login": {
-              "title": "Sign in with Telegram or Google",
-              "body": "One account for both. A setup guide helps you add wallets, budgets and bills at the start."
+              "title": "Sign in with Telegram or Google"
             },
             "language": {
-              "title": "Indonesian and English",
-              "body": "The bot and dashboard speak both languages."
+              "title": "Indonesian and English"
             }
           }
         }
@@ -1507,31 +1469,59 @@
       "altDesktop": "Kemanaduit Overview on a laptop: this month's net, income, spending, total balance, XP level, this week's challenge and budgets per category",
       "altMobile": "Kemanaduit Overview on a phone"
     },
-    "tour": {
-      "title": "Main features",
-      "summary": {
-        "title": "Know where your money goes",
-        "body": "Summaries from a day to a year, six months of cash flow, and insights found for you: categories that grew, habits that repeat, even your priciest days.",
-        "bot": "/insight",
-        "alt": "Summary page with spending insights and a six-month cash flow chart"
-      },
-      "goals": {
-        "title": "Save toward a clear goal",
-        "body": "Set goals like a holiday or an emergency fund. Kemanaduit works out how much to put aside each month to get there on time.",
-        "bot": "/save holiday 200k",
-        "alt": "Savings goals page with progress on three goals"
-      },
-      "transactions": {
-        "title": "Your full history, easy to search",
-        "body": "Search and filter by category, wallet or date. Import bank statements from CSV, PDF or a screenshot, and export to Excel any time.",
-        "bot": "/edit KYS03 30k",
-        "alt": "Transactions page with filters, statement import and Excel export"
-      },
-      "debts": {
-        "title": "Debts, loans and split bills",
-        "body": "Track who borrowed from whom and the repayments. After a meal together, split the bill: your share is an expense, your friends' shares are owed to you.",
-        "bot": "/split dinner 300k andi budi",
-        "alt": "Debts page listing money owed to you and money you owe"
+    "flow": {
+      "title": "One app for every way your money moves",
+      "steps": {
+        "quick": {
+          "short": "Record",
+          "title": "Type it like a chat",
+          "body": "“coffee 18k, parking 2k” becomes entries with category and wallet filled in. On Telegram or in the app."
+        },
+        "wallets": {
+          "short": "Wallets",
+          "title": "Every wallet on one screen",
+          "body": "Cash, bank, e-wallet: each balance keeps itself up to date."
+        },
+        "transfer": {
+          "short": "Transfers",
+          "title": "Move money between wallets",
+          "body": "Top up an e-wallet or withdraw cash. Not counted as spending; admin fees are recorded."
+        },
+        "recurring": {
+          "short": "Recurring",
+          "title": "Bills and instalments",
+          "body": "Rent, subscriptions, salary, a phone instalment: recorded automatically or a reminder before it is due."
+        },
+        "budget": {
+          "short": "Budgets",
+          "title": "Budgets that speak up",
+          "body": "See what is left in each category, and ask “can I afford it?” before you buy."
+        },
+        "goals": {
+          "short": "Savings",
+          "title": "Savings with a goal",
+          "body": "A holiday, an emergency fund, a new laptop, with how much to set aside each month."
+        },
+        "debts": {
+          "short": "Debts",
+          "title": "Debts, loans and splits",
+          "body": "Who owes whom and what is left. Split a shared bill in one go."
+        },
+        "summary": {
+          "short": "Reports",
+          "title": "See where your money goes",
+          "body": "Daily to yearly summaries, plus automatic insights: what went up, where you saved."
+        },
+        "family": {
+          "short": "Family",
+          "title": "Track it together",
+          "body": "One group for the household. Every entry remembers who paid."
+        },
+        "privacy": {
+          "short": "Privacy",
+          "title": "Safe to open anywhere",
+          "body": "One tap on the eye icon hides every amount."
+        }
       }
     },
     "compare": {

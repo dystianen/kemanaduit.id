@@ -25,6 +25,7 @@ import { queryClient } from '@/shared/api/queryClient'
 import { setLocale, type Locale } from '@/shared/i18n'
 import AppButton from '@/shared/ui/AppButton.vue'
 import AppLogo from '@/shared/ui/AppLogo.vue'
+import SiteFooter from '@/features/guides/components/SiteFooter.vue'
 import ChatDemo from '../components/ChatDemo.vue'
 import StackTour from '../components/StackTour.vue'
 import { vReveal } from '../reveal'
@@ -79,7 +80,8 @@ const verdicts: Record<
   import: { apps: 'some', sheet: 'no' },
 }
 const privacy = ['identity', 'names', 'messages', 'hide'] as const
-const year = new Date().getFullYear()
+/** Also sent to search engines as FAQPage data (src/app/prerender.ts). */
+const faq = ['q1', 'q2', 'q3', 'q4', 'q5', 'q6'] as const
 
 /*
  * The dashboard showcase follows the scroll: the laptop screen lies tilted back as it
@@ -147,6 +149,9 @@ onBeforeUnmount(() => {
     <main>
       <section class="wrap hero grid items-center gap-12 lg:grid-cols-[1.05fr_1fr] lg:gap-16">
         <div class="max-w-xl">
+          <p class="mb-5 text-sm font-semibold tracking-wide text-accent">
+            {{ t('landing.hero.eyebrow') }}
+          </p>
           <h1 class="hero-title font-display text-fg">{{ t('landing.hero.title') }}</h1>
           <p class="mt-6 text-lg leading-relaxed text-fg-muted">{{ t('landing.hero.body') }}</p>
           <div class="cta mt-9">
@@ -399,6 +404,16 @@ onBeforeUnmount(() => {
         </div>
       </section>
 
+      <section class="wrap section" aria-labelledby="faq-title">
+        <h2 id="faq-title" class="section-title font-display">{{ t('landing.faq.title') }}</h2>
+        <dl class="mt-8 grid max-w-4xl gap-x-12 md:grid-cols-2">
+          <div v-for="f in faq" :key="f" class="border-t border-glass-border py-6">
+            <dt class="font-display text-lg">{{ t(`landing.faq.${f}.q`) }}</dt>
+            <dd class="mt-2 leading-relaxed text-fg-muted">{{ t(`landing.faq.${f}.a`) }}</dd>
+          </div>
+        </dl>
+      </section>
+
       <section class="wrap section closing" aria-labelledby="cta-title">
         <h2 id="cta-title" class="closing-title max-w-3xl font-display">
           {{ t('landing.cta.title') }}
@@ -414,12 +429,7 @@ onBeforeUnmount(() => {
       </section>
     </main>
 
-    <footer
-      class="wrap flex flex-wrap items-center justify-between gap-3 border-t border-glass-border py-8 pb-[max(2rem,env(safe-area-inset-bottom))] text-sm text-fg-subtle"
-    >
-      <span>© {{ year }} kemanaduit.id</span>
-      <span>{{ t('landing.footer') }}</span>
-    </footer>
+    <SiteFooter class="wrap" />
   </div>
 </template>
 

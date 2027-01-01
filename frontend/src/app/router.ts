@@ -6,6 +6,7 @@ import {
   type RouterHistory,
 } from 'vue-router'
 import { useSessionStore } from '@/features/auth/store'
+import { guides } from '@/features/guides/content'
 import { t } from '@/shared/i18n'
 import { useToast } from '@/shared/ui/useToast'
 
@@ -15,6 +16,8 @@ declare module 'vue-router' {
     titleKey?: string
     /** i18n key of a complete document title, without the " · kemanaduit.id" suffix (landing). */
     fullTitleKey?: string
+    /** A complete document title as plain text (the Indonesian-only guide pages). */
+    documentTitle?: string
     requiresAuth?: boolean
     /** Logged-in users are sent on to the dashboard. */
     guestOnly?: boolean
@@ -28,6 +31,13 @@ export const routes: RouteRecordRaw[] = [
     component: () => import('@/features/landing/pages/LandingPage.vue'),
     meta: { guestOnly: true, fullTitleKey: 'landing.seoTitle' },
   },
+  // Public pages for search engines; open to everyone, logged in or not.
+  ...guides.map((g): RouteRecordRaw => ({
+    path: g.path,
+    name: `guide:${g.path.slice(1)}`,
+    component: () => import('@/features/guides/pages/GuidePage.vue'),
+    meta: { documentTitle: g.title },
+  })),
   {
     path: '/login',
     name: 'login',

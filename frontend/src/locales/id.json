@@ -1222,9 +1222,10 @@
     "onOpenDesc": "App selalu terbuka dalam keadaan tersembunyi. Ketuk ikon mata untuk melihat."
   },
   "landing": {
-    "seoTitle": "Kemanaduit — Aplikasi Catat Keuangan Lewat Chat Telegram",
+    "seoTitle": "Kemana Duit — Aplikasi Catat Keuangan Gratis Lewat Telegram · Kemanaduit",
     "login": "Masuk",
     "hero": {
+      "eyebrow": "Kemana Duit · aplikasi catat keuangan gratis",
       "title": "Catat duit semudah kirim chat.",
       "body": "Kirim “kopi 18rb” ke bot Telegram Kemanaduit. Nominal, kategori, dan kantongnya tercatat sendiri, lalu langsung muncul di dashboard.",
       "telegram": "Mulai di Telegram",
@@ -1438,6 +1439,33 @@
       "verdict": {
         "no": "Tidak bisa",
         "some": "Tergantung aplikasi"
+      }
+    },
+    "faq": {
+      "title": "Pertanyaan yang sering ditanyakan",
+      "q1": {
+        "q": "Apa itu Kemanaduit?",
+        "a": "Kemanaduit (sering juga ditulis “Kemana Duit”) adalah aplikasi catat keuangan pribadi dan keluarga. Kamu cukup mengirim chat seperti “kopi 18rb” ke bot Telegram atau mengetiknya di aplikasi web, lalu nominal, kategori, dan kantongnya tercatat otomatis."
+      },
+      "q2": {
+        "q": "Apakah Kemanaduit gratis?",
+        "a": "Ya, Kemanaduit bisa dipakai gratis, lewat bot Telegram maupun aplikasi web."
+      },
+      "q3": {
+        "q": "Perlu install aplikasi?",
+        "a": "Tidak. Kemanaduit berjalan di Telegram dan browser, jadi bisa dipakai di Android, iPhone, maupun laptop. Kalau mau, dashboard bisa dipasang di layar utama HP."
+      },
+      "q4": {
+        "q": "Bagaimana cara catat keuangan lewat Telegram?",
+        "a": "Buka bot {'@'}kemanaduitid_bot, tekan Start, lalu kirim pengeluaranmu seperti biasa, misalnya “makan siang 25rb”. Tambahkan tanda + untuk pemasukan, misalnya “+gaji 6jt”."
+      },
+      "q5": {
+        "q": "Bisa dipakai bareng pasangan atau keluarga?",
+        "a": "Bisa. Buat grup, undang anggota lewat tautan, dan catat pengeluaran rumah tangga bersama. Catatan pribadimu tetap terpisah."
+      },
+      "q6": {
+        "q": "Apakah data saya aman?",
+        "a": "Identitas akun disimpan terenkripsi dan nama hanya disimpan dalam bentuk tersamar. Pesan aslimu tidak disimpan, hanya hasil catatannya."
       }
     }
   }

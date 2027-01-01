@@ -1225,6 +1225,7 @@
     "seoTitle": "Kemanaduit — Track Your Money by Chatting on Telegram",
     "login": "Log in",
     "hero": {
+      "eyebrow": "Kemanaduit · a free money tracker on Telegram",
       "title": "Track your money as easily as sending a chat.",
       "body": "Send “coffee 18k” to the Kemanaduit Telegram bot. The amount, category and wallet are filled in for you, and it shows up on your dashboard right away.",
       "telegram": "Start on Telegram",
@@ -1438,6 +1439,33 @@
       "verdict": {
         "no": "Not possible",
         "some": "Depends on the app"
+      }
+    },
+    "faq": {
+      "title": "Frequently asked questions",
+      "q1": {
+        "q": "What is Kemanaduit?",
+        "a": "Kemanaduit (also written “Kemana Duit”, Indonesian for “where did the money go”) is a personal and family money tracker. Send a chat like “coffee 18k” to the Telegram bot or type it in the web app, and the amount, category and wallet are recorded for you."
+      },
+      "q2": {
+        "q": "Is Kemanaduit free?",
+        "a": "Yes, Kemanaduit is free to use, on the Telegram bot and in the web app."
+      },
+      "q3": {
+        "q": "Do I need to install an app?",
+        "a": "No. Kemanaduit runs in Telegram and the browser, so it works on Android, iPhone and laptops. You can add the dashboard to your home screen if you like."
+      },
+      "q4": {
+        "q": "How do I track money on Telegram?",
+        "a": "Open {'@'}kemanaduitid_bot, tap Start, and send your spending as you would say it, like “lunch 25k”. Put a + in front for income, like “+salary 6m”."
+      },
+      "q5": {
+        "q": "Can I use it with my partner or family?",
+        "a": "Yes. Create a group, invite members with a link, and track household spending together. Your personal records stay separate."
+      },
+      "q6": {
+        "q": "Is my data safe?",
+        "a": "Account identity is stored encrypted and names are stored only in masked form. Your original messages are not kept, only the recorded result."
       }
     }
   }
